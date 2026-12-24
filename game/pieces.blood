@@ -88,7 +88,8 @@ fn Piece.default_height(v: Piece, r: Room) -> f32 {
         return clamp(match v.kind() {
             CURTAIN | BLIND => r.h - v.h - 0.04
             UPPER | HOOD => 1.45
-            SPLASH => 0.925
+            SPLASH => 0.965
+            MIRROR => 1.116
             WINDOW => 0.35
             _ => 1.56 - v.h * 0.5
         }, 0.0, r.h - v.h)

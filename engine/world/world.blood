@@ -59,6 +59,8 @@ pub struct World {
     pub fixtures: Vec<Fixture> = []
     /// User-built rooms can grow without limit. Bound the work sent to each view.
     pub limit_view: bool = false
+    /// A cached light pass needs off-camera casters on its first frame.
+    pub all_casters: bool = false
     pub reflection: u32 = 0
     /// Where the player's room stands in this world. Changing it moves the player from the next
     /// frame on. Leave it alone in AR, or things stop lining up with the real room.

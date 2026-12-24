@@ -52,8 +52,13 @@ pub fn bxr_frame(
     s.world.rig.apply(mut f)
     bxr.input.write_views(f, mut input)
     s.world.begin()
+    let old = s.game.draw_id
     update(mut s.game, mut s.world, f)
+    s.world.all_casters = s.game.draw_id != old
     s.world.finish(f, mut out, mut inst, mut draws, mut events, mut env)
+    out[18] = s.game.draw_id
+    out[19] = s.game.revision
+    out[20] = s.world.dropped().to_u32()
     close(move lease, move s)
 }
 

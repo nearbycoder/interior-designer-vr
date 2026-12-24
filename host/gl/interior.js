@@ -1,0 +1,281 @@
+// The interior extension shares Blood XR's instancing, view blocks, materials, multiview and targets.
+// All distances in this file are in metres unless a miniature root is active.
+export const LANDSCAPE = `
+uniform mediump sampler2D u_landscape;
+vec3 landscape(highp vec3 ray, float blur) {
+  float daylight = e_rooms[14].x;
+  highp vec2 uv = vec2(0.5 + atan(ray.x,-ray.z) * 0.405, 0.493 - asin(clamp(ray.y,-1.,1.)) * 0.946);
+  vec3 film = textureLod(u_landscape, vec2(uv.x,clamp(uv.y,0.002,0.998)), blur).rgb;
+  vec3 blue = vec3(0.08,0.14,0.28);
+  vec3 sun = mix(blue,vec3(1.0,0.985,0.96),daylight);
+  vec3 outside = mix(film * 0.17,film * (1.27 / max(vec3(1.0)-film*0.89,0.15)),daylight) * sun;
+  outside += mix(vec3(0.005,0.012,0.026),vec3(0.104,0.09,0.068),daylight);
+  return mix(outside,e_top.rgb*1.24,smoothstep(0.42,0.8,ray.y));
+}
+`
+
+export const INTERIOR = `
+#if SHADE == LIT
+in highp vec3 design_world;
+in highp vec3 design_local;
+in highp vec3 design_unit;
+in mediump vec3 design_normal;
+uniform mediump sampler2D u_noise;
+uniform highp sampler2DShadow u_solar;
+uniform mediump sampler3D u_occlusion;
+uniform mediump sampler2D u_timber;
+uniform mediump samplerCube u_probe;
+${LANDSCAPE}
+
+highp float randomCell(highp vec2 p) {
+  highp vec3 a = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
+  a += dot(a,a.yzx+33.33);
+  return fract((a.x+a.y)*a.z);
+}
+
+// Position in the cached orthographic shadow map. Its axis is chosen from the same sun as the BRDF.
+float sunExposure(highp vec3 p, vec3 n) {
+  highp vec3 l=e_sun.xyz;
+  highp vec3 right=normalize(vec3(l.z,0.,-l.x));
+  highp vec3 up=cross(l,right);
+  highp float span=length(e_rooms[1].xyz)*2.055;
+  highp vec3 local=(p-e_rooms[0].xyz)+n*(span*0.00061);
+  highp vec3 q=vec3(dot(local,right),dot(local,up),-0.5*dot(local,l))/span+0.5;
+  q.z-=0.00016;
+  if (max(abs(q.x-0.5),abs(q.y-0.5))>0.499) return 0.0;
+  highp vec2 d=vec2(0.94,0.41)/float(textureSize(u_solar,0).x);
+  vec3 offset=vec3(d,0.);
+  vec3 across=vec3(-d.y,d.x,0.);
+  return (texture(u_solar,q+offset)+texture(u_solar,q-offset)+texture(u_solar,q+across)+texture(u_solar,q-across))*0.25;
+}
+
+vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
+  int k=int(m_params.x+0.5);
+  vec3 an=abs(design_normal);
+  highp vec2 st=an.y>max(an.z,an.x) ? design_local.xz : an.x>an.z ? design_local.zy : design_local.xy;
+  highp vec2 uv=an.y>max(an.z,an.x) ? design_unit.xz : an.x>an.z ? design_unit.zy : design_unit.xy;
+  highp vec2 p=st;
+  vec4 noise=texture(u_noise,p*0.84);
+  float fine=texture(u_noise,p*12.0).g-0.5;
+  float far=1.0-smoothstep(0.002,0.03,length(fwidth(st)));
+  float bump=0.0;
+  if(k==4 || k==5 || k==12 || k==13 || k==18 || k==31) {
+    float join=0.;
+    float plank=1.;
+    if(k==12 || k==13 || k==31) {
+      if(k==13) {
+        // Two alternating families of diagonal parquet fingers, with aspect ratio 6:1.
+        highp vec2 a=vec2(st.x+st.y,st.y-st.x)*5.05;
+        highp vec2 cell=floor(a);
+        float orientation=step(6.0,mod(cell.x-cell.y,12.0));
+        highp float along=mix(mod(a.x-cell.y,12.),mod(a.y-cell.x+5.,12.),orientation);
+        highp float shortSide=mix(fract(a.y),fract(a.x),orientation);
+        highp vec2 pair=mix(vec2(cell.y,floor((cell.x-cell.y)/12.)),vec2(cell.x+145.,floor((cell.y-cell.x+5.)/12.)),orientation);
+        float index=randomCell(pair);
+        highp vec2 edge=vec2(min(shortSide,1.-shortSide),min(along,6.0-along));
+        join=1.-smoothstep(0.001,0.014+length(fwidth(st))*3.6,min(edge.x,edge.y));
+        plank=0.84+0.28*index;
+        st=vec2(along*0.121+index*1.13,shortSide*0.137+index*2.6);
+      } else {
+        highp vec2 a=(k==31 ? p.yx : p)/vec2(1.91,0.185);
+        if(k==12) a.x+=floor(a.y)*0.43;
+        else a.x*=0.05;
+        highp vec2 edge=(0.5-abs(fract(a)-0.5))*vec2(1.91,0.185);
+        join=1.-smoothstep(0.0004,0.0017+length(fwidth(st))*0.44,k==31?edge.y:min(edge.x,edge.y));
+        float index=randomCell(floor(a));
+        plank=0.858+index*0.253;
+        st=vec2(a.x*1.71,a.y*0.185+index*1.33);
+      }
+    } else if(k==18) {
+      highp float flute=fract(st.x*21.);
+      plank=0.55+0.52*smoothstep(0.,0.22,sin(flute*3.14159));
+      st=st.yx;
+    } else if(an.y < 0.7 && abs(design_unit.y)>0.01 && abs(design_normal.z)>0.1) st=st.yx;
+    vec3 grain=texture(u_timber,st*vec2(0.66,1.74)).rgb;
+    color*=plank*(1.-0.38*join)*(0.52+0.97*grain.r);
+    color*=mix(vec3(0.96,0.907,0.825),vec3(1.05,1.1,1.14),grain.g);
+    roughness+=0.21*(grain.r-0.5)+join*0.23;
+    bump=0.018;
+  } else if(k==6 || k==7) {
+    highp vec2 warp=(noise.ba-0.5)*0.052;
+    vec4 clouds=texture(u_noise,p*0.45+warp);
+    vec4 vein=texture(u_noise,p*1.03+warp*0.51);
+    float veins=(1.-smoothstep(0.008,0.041,clouds.r))+(1.-smoothstep(0.,0.024,vein.r))*0.53;
+    if(k==6) {
+      vec3 line=mix(vec3(0.85,0.673,0.47),vec3(0.096,0.071,0.053),step(1.15,dot(color,vec3(1.))));
+      color=mix(color*(0.69+clouds.g*0.53+vein.g*0.11),line,clamp(veins*(0.26+noise.g*0.69),0.,0.88));
+    } else {
+      color*=0.823+0.28*texture(u_noise,st*vec2(0.3,3.2)).g+0.126*noise.g+0.105*fine;
+      bump=0.023;
+    }
+  } else if(k==14 || k==15 || k==29 || k==26) {
+    highp vec2 a=st/(k==15 ? vec2(0.135,0.245) : k==14 ? vec2(0.433) : vec2(0.615));
+    if(k==15) a.x+=mod(floor(a.y),2.)*0.5;
+    if(k==14) a=vec2(a.x+a.y,a.y-a.x)*0.70711;
+    highp vec2 edge=0.5-abs(fract(a)-0.5);
+    float seam=1.-smoothstep(0.003,0.008+min(0.07,length(fwidth(a))*0.54),min(edge.x,edge.y));
+    float index=randomCell(floor(a));
+    if(k==14 && mod(floor(a.x)+floor(a.y),2.)>0.5) color=vec3(0.68,0.59,0.48);
+    if(k==26) {
+      highp vec2 v=fract(st*47.)-0.5;
+      color=mix(color,vec3(index,0.23,0.09),0.5*(1.-smoothstep(0.13,0.16,length(v)))*far);
+    }
+    color=mix(color*(0.83+0.27*index+0.12*noise.g),vec3(0.145,0.122,0.106),seam*0.83);
+    roughness+=seam*0.35;
+    bump=k==15 ? 0.081 : 0.027;
+  } else if(k==16 || k==17) {
+    highp vec2 a=vec2(st.x*5.,st.y*2.6);
+    float stripe=abs(fract(a.x)-0.5);
+    float line=1.-smoothstep(0.021,0.039,stripe);
+    if(k==16) {
+      a.x+=0.14*sin(a.y*6.28318);
+      highp vec2 b=fract(a)-0.5;
+      b.x=abs(b.x);
+      float leaf=length(vec2(b.x-0.18,b.y-(b.x-0.18)*0.9)*vec2(4.7,8.));
+      line=1.-smoothstep(0.93,1.04,leaf);
+    }
+    color*=1.-line*0.39+0.04*fine;
+  } else if(k==22) {
+    // Cut paper, terracotta fields and a thin drawn horizon.
+    highp vec2 a=uv+0.5;
+    vec3 ink=color;
+    color=vec3(0.763,0.681,0.521);
+    if(a.y<0.62+sin(a.x*5.4)*0.11) color=ink*1.18;
+    if(length((a-vec2(0.66,0.683))*vec2(1.3,1.))<0.174) color=vec3(0.67,0.266,0.104);
+    if(a.y<0.3+sin(a.x*3.88+2.7)*0.186) color=vec3(0.047,0.061,0.054);
+    if(abs(length((a-0.25)*vec2(1.3,1.))-0.41)<0.005) color=vec3(0.854,0.621,0.354);
+    color*=0.92+0.16*noise.g+fine*0.108;
+  } else if(k==20) {
+    color*=0.81+0.29*noise.g+0.14*uv.y;
+    color+=vec3(0.011,0.018,0.002)*(1.0-smoothstep(0.0,0.014,abs(uv.x)));
+  } else if(k==0 || k==19) {
+    color*=(1.0+(noise.g-0.5)*(k==19?0.29:0.067)+fine*0.041);
+    bump=0.018;
+  } else if(k==1 || k==2 || k==3 || k==11 || k==25 || k==27 || k==30) {
+    highp vec2 grid=p*vec2(k==27?81.:235.,k==27?61.:309.);
+    float weave=sin(grid.x*3.14159)*sin(grid.y*3.14159);
+    float grain=randomCell(floor(p*589.))-0.5;
+    float fluff=texture(u_noise,p*28.31).g-0.5;
+    float hair=(k==11||k==30)?0.3:0.182;
+    color*=1.+hair*(grain+fluff)*far+0.04*weave*far+0.08*fine;
+    if(k==25) {
+      highp vec2 tile=abs(fract(st*2.23)-0.5);
+      float diamond=abs(tile.x+tile.y-0.29);
+      color=mix(color,vec3(0.59,0.368,0.199),1.-smoothstep(0.04,0.06,diamond));
+    }
+    if(k==27) color*=1.-0.39*smoothstep(0.23,0.65,abs(weave))*far;
+    bump=k==3?0.036:0.058;
+  }
+  if(bump>0.0) {
+    vec3 j=texture(u_noise,p*16.17).bga-0.5;
+    n=normalize(n+(j-n*dot(j,n))*bump*far);
+  }
+  return max(color,vec3(0.0004));
+}
+
+// A box-projected probe of the window bays. Its solid angle shrinks properly with distance.
+vec3 reflectionProbe(highp vec3 p,vec3 dir,float r,vec3 ambient) {
+  highp vec3 box=e_rooms[1].xyz;
+  highp vec3 pos=p-e_rooms[0].xyz;
+  highp vec3 t=(sign(dir)*box-pos)/(dir+vec3(0.000001));
+  highp float closest=min(t.x,min(t.y,t.z));
+  highp vec3 where=(pos+dir*closest)/box;
+  if(e_rooms[13].w>0.5 && closest>0.) {
+    highp vec3 ray=p+dir*closest-e_rooms[13].xyz;
+    vec3 result=textureLod(u_probe,ray,clamp((r-0.1)*7.1,0.,6.)).rgb;
+    result=pow(result,vec3(2.2));
+    return result*(0.64+0.54/(1.135-result));
+  }
+  float window=0.;
+  if(closest==t.x) window=dir.x>0.?e_rooms[15].z:e_rooms[12].z;
+  else if(closest==t.z) window=dir.z<0.?e_rooms[12].x:e_rooms[12].y;
+  float top=1.-smoothstep(0.77-r*0.34,0.95+r*0.4,abs(where.y));
+  float openSky=(window==2. || window==5.)?top:0.;
+  vec3 soft=ambient*(0.34+0.13*dir.y);
+  soft+=vec3(0.74,0.59,0.43)*smoothstep(0.87-r*0.4,1.05,dir.y)*0.4;
+  return mix(soft,landscape(dir,r*8.)*1.16,openSky*(1.-r*0.73));
+}
+
+vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
+  float mode=e_rooms[14].y;
+  float day=e_rooms[14].x;
+  highp vec3 p=design_world;
+  highp vec3 bounds=e_rooms[1].xyz;
+  highp float scale=max(e_rooms[15].x,0.001);
+  highp vec3 center=e_rooms[0].xyz;
+  highp vec3 local=(p-center)/bounds;
+  float rough=m_info.w;
+  float metal=m_emissive.w;
+  vec3 albedo=surfaceColor(pow(max(inputColor,vec3(0.003)),vec3(2.2)),rough,n);
+  rough=clamp(rough,0.123,0.98);
+  int k=int(m_params.x+0.5);
+  if(k==21) {
+    float rim=pow(1.0-clamp(dot(v,n),0.,1.),2.0);
+    return albedo*(13.0-day*4.0)*(1.0-rim*0.53)*(0.91+0.09*n.y);
+  }
+  float ndv=clamp(dot(v,n),0.001,1.0);
+  vec3 sun=e_sun.xyz;
+  float direct=max(0.,dot(sun,n));
+  float visibility=mode==5.?0.63:mode==4.?0.43:sunExposure(p,n);
+  float focus=1.0-step(1.04,max(abs(local.x),abs(local.z)));
+  highp vec3 edge=max((vec3(1.)-abs(local))*bounds/scale,vec3(0.));
+  vec3 wall=1.-abs(n);
+  vec3 corner=exp(-edge*6.5)*clamp(wall,0.,1.);
+  float occlusion=1.0;
+  if(mode<2. || mode==6.) {
+    vec3 uvw=local*0.5+0.5+n*(0.079*scale)/bounds;
+    float near=textureLod(u_occlusion,uvw,0.45).r;
+    float around=textureLod(u_occlusion,uvw+n*0.036,1.6).r;
+    occlusion=1.-focus*clamp(near*0.87+around*0.44,0.,0.69);
+    occlusion*=1.-focus*min(0.51,dot(corner,vec3(0.26,0.33,0.26)));
+  }
+  float sky=e_rooms[15].z==2. || e_rooms[15].z==5. ? 1.0:0.26;
+  float window=0.29+sky*0.358*(local.x+1.)+0.29*max(0.,dot(n,vec3(0.96,0.17,0.02)));
+  if(e_rooms[12].x==2. || e_rooms[12].x==5.) window+=0.17*(1.-local.z);
+  window=clamp(window,0.42,1.32);
+  if(mode==5. || mode==4.) window=0.93;
+  if(mode>0. && mode<4.) window=1.01;
+  vec3 indirect=mix(e_below.rgb,e_above.rgb,0.5+n.y*0.44)*window*0.808;
+  indirect+=vec3(0.209,0.117,0.066)*day*max(0.,0.62-n.y*0.28);
+  vec3 brdf=mix(vec3(0.033),albedo,metal);
+  vec3 h=normalize(v+sun);
+  float nh=max(dot(n,h),0.0);
+  float a2=rough*rough;
+  a2*=a2;
+  float denominator=1.+(a2-1.)*nh*nh;
+  float spec=min(10.,a2/(3.14159*denominator*denominator+0.00001));
+  float diffuse=1.0-metal;
+  vec3 result=albedo*indirect*occlusion*diffuse;
+  result+=(albedo*diffuse+brdf*spec)*direct*visibility*e_sun_color.rgb;
+  for(int i=1;i<=5;i++){
+    vec3 lamp=e_rooms[i*2+1].xyz;
+    if(lamp.r<=0.) continue;
+    highp vec3 dist=e_rooms[i*2].xyz-p;
+    highp float l2=max(dot(dist,dist),0.0001);
+    vec3 l=dist*inversesqrt(l2);
+    vec3 e=lamp*(1.0-0.73*day)/(l2+0.295*scale*scale);
+    float glint=pow(max(0.,dot(n,normalize(l+v))),max(2.,83.*(1.-rough)));
+    result+=e*(albedo*diffuse*(max(0.,dot(n,l))+0.18)+brdf*glint*1.56)*occlusion;
+  }
+  vec3 ray=reflect(-v,n);
+  vec3 mirror=reflectionProbe(p,ray,rough,indirect);
+  vec3 fresnel=brdf+(1.-brdf)*pow(1.-ndv,5.);
+  if(k==24) {
+    fresnel=vec3(0.93)*mix(vec3(1.),inputColor,0.137);
+    result*=0.14;
+  }
+  if(metal<0.5 && k!=10) fresnel*=mix(0.8,0.235,rough);
+  if(k==10) { result*=0.15; fresnel=vec3(0.78); }
+  result+=mirror*fresnel*(1.-rough*0.77)*occlusion;
+  if(k==1 || k==2 || k==11 || k==30) result+=albedo*indirect*pow(1.-ndv,2.)*(k==2?0.79:0.259);
+  if(k==20) result+=albedo*0.44*day;
+  // A shoulder for sunlit material highlights. Blood XR performs the final sRGB conversion.
+  vec3 c=result*0.724;
+  if(mode==5.) c*=0.947;
+  c*=vec3(1.003,0.993,0.97);
+  c=mix(c,vec3(dot(c,vec3(0.21,0.72,0.07))),0.095);
+  vec3 mapped=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.,0.994);
+  return mapped/(1.-mapped);
+}
+#endif
+`

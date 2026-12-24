@@ -1,0 +1,108 @@
+namespace maison
+
+// Owner 0 is scenery, ordinary IDs are pieces, surface IDs encode the room and face.
+const SURFACE_ID: u32 = 16000000
+
+struct Drawing {
+    owners: Vec<u32> = []
+    local: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    root: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    scale: f32 = 1.0
+    owner: u32 = 0
+    invalid: bool = false
+    simple: bool = false
+    lights: u64 = 0
+    focus: u32 = 0
+    cut: u32 = 0
+}
+
+fn tint(rgb: u32) -> u32 {
+    0xff000000 | ((rgb&255) << 16) | (rgb & 0xff00) | ((rgb>>16)&255)
+}
+
+fn lerp_color(a: u32, b: u32, mix: f32) -> u32 {
+    let result = 0u32
+    for j in 0..3u64 {
+        let bits = j.to_u32()*8
+        let x = ((a >> bits)&255).to_f32()
+        let y = ((b >> bits)&255).to_f32()
+        result = result | (uint(x+(y-x)*mix,255) << bits)
+    }
+    result
+}
+
+fn Drawing.at(mut d: Drawing, p: math.Vec3, yaw: f32, owner: u32) {
+    d.local = bxr.input.Pose { pos: d.root.point(p.scale(d.scale)), rot: d.root.rot.mul(math.Quat.from_rotation_y(radians(yaw))) }
+    d.owner = owner
+}
+
+fn Drawing.part(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u32,
+                p: math.Vec3, size: math.Vec3, q: math.Quat, round: f32 = 0.0) {
+    if size.x <= 0.0001 || size.y <= 0.0001 || size.z <= 0.0001 || d.owners.len() >= 16100 { return }
+    let offset = if shape == ROUND || shape == ROD { 32u32 } else { 0u32 }
+    let e = w.spawn(bxr.MeshId {raw: shape},bxr.MaterialId {raw: mat+offset}, d.local.point(p.scale(d.scale)))
+    w.set_scale(e,size.scale(d.scale))
+    w.set_rot(e,d.local.rot.mul(q))
+    w.set_color(e,tint(if d.invalid { lerp_color(color,0xd63a32,0.7) } else { color }))
+    if round > 0.0 {
+        let least = std.f32.min(size.z,std.f32.min(size.x,size.y))
+        w.set_param(e,std.f32.min(round,0.49*least)*d.scale)
+    }
+    if d.owner == 0 { w.set_pickable(e,false) }
+    d.owners.push(d.owner)
+}
+
+fn Drawing.box(mut d: Drawing, mut w: bxr.World, mat: u32, color: u32,
+    x: f32, y: f32, z: f32, width: f32, height: f32, depth: f32, radius: f32 = 0.0,
+    yaw: f32 = 0.0, pitch: f32 = 0.0, roll: f32 = 0.0) {
+    let soft = radius > 0.0001 && (!d.simple || radius > 0.04)
+    d.part(mut w,if soft { ROUND } else { BLOCK },mat,color,xyz(x,y,z),xyz(width,height,depth),orientation(yaw,pitch,roll),if soft { radius } else { 0.0 })
+}
+
+fn Drawing.rod(mut d: Drawing, mut w: bxr.World, mat: u32,color: u32,
+    x: f32,y: f32,z: f32,width: f32,height: f32,depth: f32,radius: f32 = 0.0,
+    yaw: f32 = 0.0,pitch: f32 = 0.0,roll: f32 = 0.0) {
+    let slim = (width < 0.069 && depth < 0.069) || (d.simple && width < 0.15)
+    d.part(mut w,if slim { STEM } else { ROD },mat,color,xyz(x,y,z),xyz(width,height,depth),orientation(yaw,pitch,roll),if slim { 0.0 } else { radius })
+}
+
+fn Drawing.form(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u32,
+    x: f32,y: f32,z: f32,width: f32,height: f32,depth: f32,
+    yaw: f32 = 0.0,pitch: f32 = 0.0,roll: f32 = 0.0) {
+    d.part(mut w,shape,mat,color,xyz(x,y,z),xyz(width,height,depth),orientation(yaw,pitch,roll))
+}
+
+fn Drawing.bar(mut d: Drawing, mut w: bxr.World, mat: u32, color: u32, a: math.Vec3,b: math.Vec3, diameter: f32) {
+    let dir = b.sub(a)
+    let length = dir.length()
+    if length < 0.0001 { return }
+    d.part(mut w,STEM,mat,color,a.lerp(b,0.5),xyz(diameter,length,diameter),math.Quat.from_rotation_arc(math.Vec3.Y,dir))
+}
+
+fn Drawing.hit(d: Drawing, w: bxr.World, mut a: [f32]) -> u32 {
+    let o = xyz(a[0],a[1],a[2])
+    let dir = xyz(a[3],a[4],a[5]).normalize_or_zero()
+    let .Some(hit) = w.pick(o,dir,160.0) else { a[0]=0.0; return 0 }
+    let k = hit.entity.slot.to_u64()
+    if k >= d.owners.len() { a[0]=0.0; return 0 }
+    let p = d.root.rot.conjugate().mul_vec3(o.add(dir.scale(hit.distance)).sub(d.root.pos)).scale(1.0/d.scale)
+    a[0] = d.owners[k].to_f32()
+    a[1] = p.x
+    a[2] = p.y
+    a[3] = p.z
+    a[4] = hit.distance
+    0
+}
+
+fn sign_at(k: u64) -> f32 { if k%2 == 0 { -1.0 } else { 1.0 } }
+fn unit(value: u32) -> f32 { (mix_seed(value) % 10000).to_f32() * 0.0001 }
+fn wood_of(v: Piece) -> u32 { collection(v.style()).palette[2] }
+fn dark(color: u32) -> u32 { lerp_color(color,0x1c1109,0.25) }
+fn pale(color: u32) -> u32 { lerp_color(color,0xfff8ea,0.23) }
+
+fn Drawing.shadow(mut d: Drawing, mut w: bxr.World, x: f32,z: f32,width: f32,depth: f32,y: f32 = 0.008) {
+    let owner = d.owner
+    d.owner = 0
+    d.form(mut w,QUAD,CONTACT,0x1d0f09,x,y,z,width,depth,1.0,0.0,-90.0)
+    d.owner = owner
+}

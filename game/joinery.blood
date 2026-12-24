@@ -1,0 +1,209 @@
+namespace maison
+
+fn Drawing.table(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let wood = wood_of(v)
+    let id = v.kind()
+    let round = id == SIDE || id == CAFE || (curved(v) && id != DESK && id != CONSOLE)
+    let drum = (id == COFFEE || id == SIDE) && (v.form() == 1 || v.style() is 4 | 11 | 15)
+    let thick = if drum { y*0.26 } else { clamp(y*0.073,0.032,0.085) }
+    let top = y-thick
+    if round {
+        d.rod(mut w,v.finish,v.color,0.0,y-thick*0.5,0.0,x,thick,z,thick*0.22)
+    } else {
+        d.box(mut w,v.finish,v.color,0.0,y-thick*0.5,0.0,x,thick,z,thick*0.24)
+    }
+    if drum {
+        d.rod(mut w,v.finish,v.color,0.0,y*0.449,0.0,x*0.987,y*0.607,z*0.985,thick*0.19)
+        d.rod(mut w,8,v.metal,0.0,y*0.08,0.0,x*0.81,y*0.16,z*0.81,0.007)
+    } else if round && v.form() != 2 {
+        let count = if x>1.4 { 2u64 } else { 1u64 }
+        let leg = std.f32.min(x,z)*if id == CAFE {0.11f32} else {0.397f32}
+        for i in 0..count {
+            let a = if count==1 {0.0f32} else {sign_at(i)*x*0.242}
+            d.rod(mut w,5,wood,a,top*0.5,0.0,leg,top,leg,0.008)
+            if !d.simple && id != CAFE && (v.style()==4 || v.style()==9) {
+                for j in 0..20u64 {
+                    let t = j.to_f32()*PI/10.0
+                    let dz = std.f32.cos(t)*leg*0.494
+                    d.rod(mut w,5,wood,a+std.f32.sin(t)*leg*0.494,top*0.5,dz,leg*0.13,top,leg*0.13)
+                }
+            }
+            let foot = if id == CAFE { z*0.618 } else {leg*1.17}
+            d.rod(mut w,8,v.metal,a,0.019,0.0,foot,0.038,foot,0.008)
+        }
+    } else if v.form() == 2 {
+        for j in 0..2u64 {
+            d.box(mut w,4,wood,sign_at(j)*x*0.355,top*0.5,0.0,x*0.044,top,z*0.85,0.009)
+        }
+    } else {
+        d.feet(mut w,v,wood,x*0.852,z*0.799,top,clamp(y*0.103,0.035,0.087))
+        if id == DESK || id == CONSOLE {
+            d.box(mut w,4,wood,0.0,top-0.066,0.0,x*0.92,0.135,z*0.85,0.012)
+            for j in 0..2u64 {
+                d.box(mut w,4,pale(wood),sign_at(j)*x*0.228,top-0.063,z*0.43,x*0.45,0.112,0.02,0.006)
+                d.box(mut w,8,v.metal,sign_at(j)*x*0.228,top-0.063,z*0.45,0.144,0.012,0.03,0.005)
+            }
+        }
+    }
+}
+
+fn Drawing.front(mut d: Drawing, mut w: bxr.World, v: Piece, x: f32,y: f32,z: f32,
+                 width: f32,height: f32, drawer: bool, right: bool) {
+    let color = v.color
+    let inset = classic(v) || v.form() == 3
+    let f = v.finish
+    d.box(mut w,f,color,x,y,z,width-0.006,height-0.007,0.025,0.004)
+    if inset && height > 0.17 && width > 0.18 && !d.simple {
+        d.box(mut w,f,dark(color),x,y,z+0.013,width-0.092,height-0.088,0.005)
+        d.box(mut w,f,color,x,y,z+0.016,width-0.101,height-0.097,0.006,0.003)
+    }
+    if v.style() == 15 || v.form()==2 {
+        d.box(mut w,23,dark(color),x,y+height*0.413,z+0.019,width*0.81,0.012,0.013)
+    } else {
+        let dx = if drawer {0.0f32} else if right {width*0.36} else {-width*0.36}
+        let dy = if drawer {0.0f32} else if v.kind()==UPPER {-height*0.32} else {height*0.25}
+        if v.style() is 0 | 5 | 13 {
+            d.form(mut w,BALL,8,v.metal,x+dx,y+dy,z+0.036,0.038,0.036,0.045)
+        } else {
+            let l = clamp(std.f32.min(width,height)*0.44,0.06,0.25)
+            d.box(mut w,8,v.metal,x+dx,y+dy,z+0.039,if drawer {l} else {0.014},if drawer {0.014} else {l},0.025,0.006)
+        }
+    }
+}
+
+fn Drawing.storage(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let f = v.finish
+    let c = v.color
+    let id = v.kind()
+    if id == SHELF {
+        d.box(mut w,f,c,0.0,y*0.5,0.0,x,y,z,0.008)
+        for j in 0..2u64 {
+            d.box(mut w,8,v.metal,sign_at(j)*x*0.35,y*0.35,0.0,0.03,y*0.7,z*1.01)
+        }
+        return
+    }
+    let shelves = id is LIBRARY | BUILTIN | DISPLAY
+    let plinth = if id==UPPER { 0.0f32 } else { clamp(y*0.13,0.048,0.145) }
+    let wood = if id == DISPLAY { wood_of(v) } else { c }
+    let case_mat = if id == DISPLAY { 4u32 } else { f }
+    let bottom = if !shelves {y} else if id == BUILTIN {y*0.287} else {plinth+0.04}
+    if plinth > 0.0 {
+        if id == CREDENZA || id == NIGHTSTAND { d.feet(mut w,v,dark(wood),x*0.82,z*0.74,plinth,0.043) }
+        else { d.box(mut w,5,dark(wood),0.0,plinth*0.5,-0.021,x*0.968,plinth,z*0.86,0.005) }
+    }
+    d.box(mut w,case_mat,dark(wood),0.0,(plinth+bottom)*0.5,-0.024,x,bottom-plinth,z-0.049,0.009)
+    let drawers = id is NIGHTSTAND | CHEST
+    let count = if drawers {if id==CHEST {4u64} else {2u64}} else if x > 1.7 {4} else if x > 0.73 {2} else {1}
+    if !shelves || id==BUILTIN {
+        for j in 0..count {
+            let a = (j.to_f32()+0.5)/count.to_f32()
+            let dx = if drawers { 0.0f32 } else {x*(a-0.5)}
+            let dy = if drawers { plinth+(bottom-plinth)*a } else { (bottom+plinth)*0.5 }
+            let ww = if drawers {x} else {x/count.to_f32()}
+            let hh = if drawers {(bottom-plinth)/count.to_f32()} else {bottom-plinth}
+            d.front(mut w,v,dx,dy,z*0.5-0.029,ww,hh,drawers,j%2==0)
+        }
+    }
+    d.box(mut w,case_mat,wood,0.0,y-0.017,0.0,x,0.034,z,0.008)
+    if !shelves { return }
+    let columns = if x>1.5 {3u64} else {2u64}
+    let rows = if id==DISPLAY {3u64} else {5u64}
+    let wide = x/columns.to_f32()
+    let tall = (y-bottom)/rows.to_f32()
+    let frame = if id==DISPLAY { 8u32 } else { case_mat }
+    if id != DISPLAY {
+        d.box(mut w,5,dark(wood),0.0,(y+bottom)*0.5,-z*0.47,x,y-bottom,z*0.056)
+    }
+    for j in 0..=columns {
+        let dx = (j.to_f32()/columns.to_f32()-0.5)*(x-0.04)
+        d.box(mut w,frame,wood,dx,(y+bottom)*0.5,-0.012,0.04,y-bottom,z*0.94,0.004)
+    }
+    for j in 0..rows {
+        let at = bottom + j.to_f32()*tall
+        d.box(mut w,f,c,0.0,at,0.0,x,0.033,z,0.004)
+        if id==BUILTIN { d.box(mut w,21,0xffcc83,0.0,at+tall-0.027,-z*0.38,x*0.96,0.009,0.012) }
+        if d.simple { continue }
+        for k in 0..columns {
+            let dx = (k.to_f32()+0.5)*wide - x*0.5
+            let seed = (j*columns+k).to_u32() + v.sku*23
+            if unit(seed)>0.54 && id != DISPLAY {
+                for n in 0..5u64 {
+                    let item = seed*10+n.to_u32()
+                    let height = (0.52+unit(item)*0.32)*tall
+                    let hue = match item%5 { 0 => 0xd4b790, 1 => 0x85614e, 2 => 0xb3a38a, 3 => v.accent, _ => 0x4c4538 }
+                    let tx = dx+(n.to_f32()-2.37)*0.057
+                    d.box(mut w,1,hue,tx,at+0.018+height*0.5,0.01,0.051,height,z*0.59,0.002)
+                    d.box(mut w,8,v.metal,tx,at+0.06,z*0.295+0.011,0.041,0.005,0.004)
+                }
+            } else {
+                let height = tall*(0.31+0.48*unit(seed+4))
+                let width = std.f32.min(wide*0.47,z*0.66)
+                let obj = if unit(seed+6)<0.4 {DISH} else {URN}
+                d.form(mut w,obj,9,if seed%3==0 {v.accent} else {0xd3c2a5},dx,at+height*0.5+0.017,0.02,width,height,width)
+            }
+        }
+    }
+}
+
+fn Drawing.tap(mut d: Drawing, mut w: bxr.World, metal: u32, x: f32,y: f32,z: f32, h: f32) {
+    d.rod(mut w,8,metal,x,y+h*0.48,z,0.032,h*0.954,0.032)
+    d.rod(mut w,8,metal,x,y+h*0.952,z+0.09,0.028,0.208,0.028,0.009,0.0,90.0)
+    d.rod(mut w,8,metal,x,y+h*0.87,z+0.18,0.035,h*0.192,0.035)
+    d.rod(mut w,8,metal,x+0.09,y+0.041,z,0.044,0.082,0.044,0.006)
+}
+
+fn Drawing.cabinet(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id = v.kind()
+    let x=v.w
+    let z=v.d
+    let y = if id==SINK { v.h*0.719 } else if id==VANITY {v.h*0.78} else {v.h}
+    let wood = wood_of(v)
+    let c = collection(v.style())
+    let counter = id is ISLAND | COUNTER
+    let case_color = if counter { wood } else {v.color}
+    let f = if counter { 4u32 } else {v.finish}
+    let top = if counter { v.color } else { c.palette[4] }
+    if id==SPLASH {
+        d.box(mut w,v.finish,v.color,0.0,y*0.5,0.0,x,y,z)
+        return
+    }
+    if id==RECEPTION {
+        d.box(mut w,5,wood,0.0,y*0.424,0.0,x*0.9,y*0.829,z*0.83,0.025)
+        d.box(mut w,v.finish,v.color,0.0,y*0.49,z*0.394,x*0.977,y*0.941,z*0.164,0.035)
+        d.box(mut w,6,c.palette[4],0.0,y*0.96,z*0.311,x,y*0.08,z*0.378,0.021)
+        d.box(mut w,8,v.metal,0.0,y*0.114,z*0.478,x*0.974,0.027,0.009)
+        return
+    }
+    let cab_z = if id==ISLAND { z*0.76 } else { z*0.966 }
+    d.box(mut w,5,dark(wood),0.0,y*0.047,-0.03,x*0.964,y*0.094,cab_z*0.844)
+    d.box(mut w,f,dark(case_color),0.0,y*0.52,-0.016,x*0.994,y*0.854,cab_z-0.035,0.005)
+    let count = if x > 1.6 { 3u64 } else if x>0.724 { 2u64 } else { 1u64 }
+    let front = Piece {color: case_color,finish: f,..v}
+    for j in 0..count {
+        let wide = x/count.to_f32()
+        let at = (j.to_f32()+0.5)*wide-x*0.5
+        d.front(mut w,front,at,y*0.411,cab_z*0.5-0.019,wide,y*0.632,false,j%2==0)
+        d.front(mut w,front,at,y*0.839,cab_z*0.5-0.019,wide,y*0.221,true,false)
+    }
+    let surface = if counter {v.finish} else {6u32}
+    d.box(mut w,surface,top,0.0,y*0.971,0.0,x,y*0.058,z,0.006)
+    if id == ISLAND {
+        for k in 0..2u64 { d.box(mut w,surface,top,sign_at(k)*(x*0.5-0.026),y*0.47,0.0,0.052,y*0.94,z,0.006) }
+    }
+    if id == VANITY || id == SINK {
+        let width = std.f32.min(0.54,x*0.75)
+        if id == VANITY {
+            d.form(mut w,DISH,9,0xf5f0e9,0.0,y+0.058,0.036,width,0.116,z*0.68)
+        } else {
+            d.box(mut w,23,0xbbbbba,0.0,y+0.003,0.036,width,0.01,z*0.67,0.004)
+            d.box(mut w,23,0x404446,0.0,y+0.008,0.036,width*0.929,0.007,z*0.59,0.002)
+        }
+        d.tap(mut w,v.metal,0.0,y,-z*0.373,v.h-y)
+    }
+}

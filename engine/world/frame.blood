@@ -99,6 +99,7 @@ pub fn World.finish(
     if w.pointed == 0.0 && f.mode == bxr.abi.MODE_FLAT { w.pointed = under_cursor(w, f) }
     settle(mut w)
     let view = sight(f)
+    if w.all_casters { view = Sight {eye:[0.0f32;24],other:[0.0f32;24],apart:false} }
     let planes = view.eye
     for t in mut w.scratch.tally { t = Tally {} }
     let seen = cull(view, w.pos, w.reach, w.group, w.used, mut w.scratch.seen, mut w.scratch.tally)

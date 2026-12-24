@@ -14,6 +14,8 @@ import {
 import { isSurface } from './surfaces.js';
 import { createTarget, multiviewSupport } from './targets.js';
 import { Textures } from './textures.js';
+import { Reflections } from './reflections.js';
+import { InteriorLight } from './light-cache.js';
 import { GpuTimer } from './timer.js';
 
 // Frames in flight. Writing to a buffer the GPU is still reading would stall or make the driver copy
@@ -114,6 +116,8 @@ export class GLRenderer {
     this.baseInstance = gl.getExtension('WEBGL_draw_instanced_base_vertex_base_instance');
     this.programs = new Programs(gl);
     this.timer = new GpuTimer(gl);
+    this.light = new InteriorLight(gl);
+    this.reflections = new Reflections(gl);
     this.instances = Array.from({ length: RING }, () => gl.createBuffer());
     this.instanceBytes = new Int32Array(RING);
     this.overlayInstances = Array.from({ length: RING }, () => gl.createBuffer());
@@ -137,6 +141,7 @@ export class GLRenderer {
   #restore() {
     this.#create();
     this.textures.create(this.gl);
+    this.stock();
     for (let id = 0; id < this.meshes.length; id++) this.meshes[id]?.create(this.gl, this.instances);
     for (const mesh of this.overlayMeshes) mesh.create(this.gl, this.overlayInstances);
     this.lost = false;
@@ -330,6 +335,14 @@ export class GLRenderer {
       gl.bufferData(gl.ARRAY_BUFFER, x.inst.byteLength, gl.DYNAMIC_DRAW);
     }
     if (used > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, x.inst, 0, used);
+    this.light.update(this, x, slot);
+    if (!this.#session && this.reflections.needed(x)) {
+      this.reflections.capture(x, (camera) => {
+        this.#upload(x, 1, false, camera);
+        this.#start();
+        this.#pass(x, 0, 0);
+      });
+    }
     const { overlay } = this;
     if (!overlay) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.overlayInstances[slot]);
@@ -397,14 +410,19 @@ export class GLRenderer {
   }
 
   /** Writes the cameras and environment, and binds them. */
-  #upload(x, views, swapped) {
+  #upload(x, views, swapped, input = x.input) {
     const { gl, frameData } = this;
     const first = swapped && views === 2 ? 1 : 0;
-    writeView(frameData, 0, x.input, first);
+    writeView(frameData, 0, input, first);
     // A lone view fills both layers, so an array target never shows a stale eye.
-    writeView(frameData, VIEW_FLOATS, x.input, views === 2 ? 1 - first : 0);
+    writeView(frameData, VIEW_FLOATS, input, views === 2 ? 1 - first : 0);
     frameData.copyWithin(SECOND_VIEW_AT / 4, VIEW_FLOATS, VIEW_FLOATS * 2);
     writeEnv(frameData, ENV_AT / 4, x.env, this.#fog !== 0, x.input[abi.IN_TIME]);
+    const probe = ENV_AT / 4 + 36 + 13 * 4;
+    if (this.reflections.valid && !this.#session) {
+      frameData.set(this.reflections.origin, probe);
+      frameData[probe + 3] = 1;
+    } else frameData[probe + 3] = 0;
     const h = abi.ENV_SKY_HORIZON;
     for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
     const buffer = this.frames[this.#slot];
@@ -428,6 +446,8 @@ export class GLRenderer {
     gl.colorMask(true, true, true, true);
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
+    this.reflections.bind();
+    this.light.bind();
     this.textures.bindNoise();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[this.#slot]);

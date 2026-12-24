@@ -21,16 +21,23 @@ struct Game {
     grid: bool = false
     guides: bool = true
     sample: Piece = Piece {}
+    drawing: Drawing = Drawing {}
+    anchor: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    mini: f32 = 0.105
+    draw_id: u32 = 0
 }
 
 fn setup(mut w: bxr.World) -> Game {
+    materials(mut w)
     let g = Game {}
     g.plan.rooms.push(Room {})
     g.start = g.plan.clone()
     g
 }
 
-fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) { }
+fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    if g.dirty { g.draw(mut w) }
+}
 
 test "a room survives a JSON round trip" {
     let p = Plan {}

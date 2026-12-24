@@ -1,0 +1,185 @@
+namespace maison
+
+fn wall_at(r: Room, side: u32) -> math.Vec3 {
+    match side {
+        0 => xyz(r.x,0.0,r.z-r.d*0.5-0.03)
+        1 => xyz(r.x+r.w*0.5+0.03,0.0,r.z)
+        2 => xyz(r.x,0.0,r.z+r.d*0.5+0.03)
+        _ => xyz(r.x-r.w*0.5-0.03,0.0,r.z)
+    }
+}
+fn wall_yaw(side: u32) -> f32 { -(side.to_f32()*90.0) }
+
+fn Drawing.wall(mut d: Drawing,mut w: bxr.World,s: Surface,width: f32,h: f32) {
+    let trim = if s.trim==3 {0x684936u32} else {pale(s.color)}
+    let col = s.color
+    let mat = s.finish
+    let profile = s.opening
+    if profile==3 { return }
+    if profile==1 || profile==4 {
+        d.opening(mut w,mat,col,width,h,0.06,if profile==4 {1.6} else {1.0},profile==4,s.trim)
+    } else if profile == 2 || profile == 5 {
+        let low = if profile==2 {0.062f32} else {0.851f32}
+        let top = h-0.211
+        let border = if profile==2 {0.19f32} else {width*0.173}
+        let clear = width-2.0*border
+        let frame = if s.trim==3 {0x875e3bu32} else {0x4b3d32u32}
+        for j in 0..2u64 {
+            d.box(mut w,mat,col,sign_at(j)*(width-border)*0.5,h*0.5,0.0,border,h,0.06)
+        }
+        d.box(mut w,mat,col,0.0,low*0.5,0.0,clear,low,0.06)
+        d.box(mut w,mat,col,0.0,(h+top)*0.5,0.0,clear,h-top,0.06)
+        let count = std.num.max(2u64,(clear/1.35+0.5).to_u64())
+        for k in 0..=count {
+            let x = clear*(k.to_f32()/count.to_f32()-0.5)
+            d.box(mut w,23,frame,x,(low+top)*0.5,0.0,0.041,top-low+0.046,0.087,0.004)
+            if !d.simple { d.box(mut w,8,0xbd9b65,x-0.013,(low+top)*0.5,0.044,0.004,top-low,0.005) }
+        }
+        for k in 0..2u64 {
+            d.box(mut w,23,frame,0.0,if k==0 {low} else {top},0.0,clear,0.053,0.09,0.004)
+        }
+        if profile==5 {
+            d.box(mut w,7,trim,0.0,low-0.026,0.048,clear+0.1,0.058,0.168,0.008)
+            d.box(mut w,23,frame,0.0,top-0.54,0.0,clear,0.033,0.073,0.003)
+        }
+        d.box(mut w,10,0xb2c7ca,0.0,(low+top)*0.5,-0.005,clear,top-low,0.009)
+    } else {
+        d.box(mut w,mat,col,0.0,h*0.5,0.0,width,h,0.06)
+        if s.trim==2 && !d.simple {
+            let n=std.num.max(1u64,(width/1.38).to_u64())
+            let panel=width/n.to_f32()
+            for i in 0..n {
+                let x = (i.to_f32()+0.5)*panel-width*0.5
+                for k in 0..2u64 {
+                    d.box(mut w,28,trim,x+sign_at(k)*(panel-0.23)*0.5,h*0.51,0.045,0.032,h-0.653,0.028,0.006)
+                    d.box(mut w,28,trim,x,h*0.51+sign_at(k)*(h-0.653)*0.5,0.045,panel-0.201,0.032,0.028,0.006)
+                }
+            }
+        }
+    }
+    if s.trim != 0 {
+        let timber = if s.trim==3 { 4u32 } else { 28u32 }
+        if profile==0 || profile==5 {
+            d.box(mut w,timber,trim,0.0,0.069,0.045,width,0.138,0.031,0.004)
+            d.box(mut w,timber,trim,0.0,0.144,0.047,width,0.016,0.041,0.004)
+        }
+        d.box(mut w,timber,trim,0.0,h-0.041,0.049,width,0.082,0.043,0.004)
+        if s.trim>=2 {
+            d.box(mut w,timber,trim,0.0,h-0.026,0.086,width,0.054,0.051,0.013)
+            d.box(mut w,timber,trim,0.0,h-0.102,0.048,width,0.025,0.022,0.009)
+        }
+    }
+}
+
+fn Drawing.shell(mut d: Drawing,mut w: bxr.World,r: Room,index: u32,view: u32,grid: bool) {
+    let owner = SURFACE_ID+index*8
+    let cutaway = view is 1 | 2 | 3
+    let ground = r.sides[4]
+    d.at(xyz(r.x,0.0,r.z),0.0,owner+4)
+    d.box(mut w,ground.finish,ground.color,0.0,-0.065,0.0,r.w+0.119,0.13,r.d+0.119)
+    if grid && d.focus==index {
+        d.owner = 0
+        d.form(mut w,QUAD,LATTICE,0xe2c180,0.0,0.026,0.0,r.w,r.d,1.0,0.0,-90.0)
+    }
+    let ceiling = r.sides[5]
+    if !cutaway && r.use_id != 6 {
+        d.owner = owner+5
+        d.box(mut w,ceiling.finish,ceiling.color,0.0,r.h+0.032,0.0,r.w+0.119,0.064,r.d+0.119)
+    }
+    for i in 0..4u64 {
+        let face = i.to_u32()
+        d.at(wall_at(r,face),wall_yaw(face),owner+face)
+        let wide = if i%2==0 {r.w+0.119} else {r.d}
+        if cutaway && (d.cut & (1u32<<face)) != 0 {
+            d.box(mut w,5,0x846443,0.0,0.041,0.0,wide,0.082,0.064)
+        } else {
+            d.wall(mut w,r.sides[i],wide,r.h)
+        }
+    }
+}
+
+fn Drawing.outline(mut d: Drawing,mut w: bxr.World,v: Piece, invalid: bool) {
+    let x = v.w+0.092
+    let z = v.d+0.092
+    let col = if invalid {0xff2414u32} else {0xebae51u32}
+    d.owner = 0
+    let high = if v.mount() is 2 | 3 {v.h+0.03} else {0.033f32}
+    let y = if high>0.04 {0.003f32} else {high}
+    for j in 0..2u64 {
+        let s = sign_at(j)
+        d.box(mut w,MARK,col,s*x*0.5,y,0.0,0.013,0.009,z)
+        d.box(mut w,MARK,col,0.0,y,s*z*0.5,x,0.009,0.013)
+        if high > 0.04 {
+            d.box(mut w,MARK,col,s*x*0.5,high*0.5,z*0.5,0.013,high,0.013)
+            d.box(mut w,MARK,col,0.0,high,s*z*0.5,x,0.009,0.013)
+        }
+    }
+}
+
+fn Drawing.item(mut d: Drawing,mut w: bxr.World, r: Room,v: Piece,highlight: bool, invalid: bool) {
+    d.at(xyz(r.x+v.x,v.y,r.z+v.z),v.angle,v.id)
+    d.invalid = invalid
+    d.furniture(mut w,v)
+    d.invalid = false
+    if v.mount() != 1 && v.y<0.048 && !d.simple {
+        d.shadow(mut w,0.0,0.0,v.w*1.37+0.2,v.d*1.37+0.2,0.026)
+    }
+    if highlight { d.outline(mut w,v,invalid) }
+}
+
+fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u32,
+        selected: u32, grid: bool, show_ghost: bool, ghost: Piece, bad: bool) {
+    let focus = std.num.min(room,plan.rooms.len().to_u32()-1)
+    let r = plan.rooms[focus.to_u64()]
+    d.focus = focus
+    d.lights = 0
+    w.env.rooms[0] = bxr.Room {center:d.root.point(xyz(r.x,r.h*0.5,r.z).scale(d.scale)),half:xyz(r.w,r.h,r.d).scale(d.scale*0.5)}
+    w.env.rooms[7].half = xyz(d.scale,if show_ghost {1.0} else {0.0},r.sides[1].opening.to_f32())
+    w.env.rooms[6].center = xyz(r.sides[0].opening.to_f32(),r.sides[2].opening.to_f32(),r.sides[3].opening.to_f32())
+    for i in 0..plan.rooms.len() {
+        let idx = i.to_u32()
+        if idx!=focus && view is 1 | 4 | 6 { continue }
+        let b = plan.rooms[i]
+        d.simple = idx != focus || view is 2 | 3
+        if view!=4 { d.shell(mut w,b,idx,view,grid) }
+        for original in plan.pieces {
+            let v = if show_ghost && original.id==ghost.id { ghost } else { original }
+            if v.room != idx { continue }
+            if view==4 && v.original && v.id!=selected { continue }
+            if (view is 1 | 2 | 3) && v.mount()==2 {
+                let side=b.nearest(v.x,v.z)
+                if (d.cut & (1u32 << side))!=0 { continue }
+            }
+            d.item(mut w,b,v,v.id==selected,bad && v.id==ghost.id)
+        }
+    }
+}
+
+fn Game.draw(mut g: Game,mut w: bxr.World) {
+    w.clear()
+    g.drawing.owners.clear()
+    let view = if g.inspecting {5u32} else {g.view}
+    daylight(mut w,if g.inspecting {13.2} else {g.time},view)
+    g.drawing.cut = g.cut
+    g.drawing.root = bxr.input.Pose.IDENTITY
+    g.drawing.scale = 1.0
+    if g.inspecting {
+        g.drawing.at(math.Vec3.ZERO,0.0,0)
+        g.drawing.simple = false
+        g.drawing.lights = 0
+        let v=g.sample
+        w.env.rooms[0]=bxr.Room {center:xyz(0.0,v.h*0.5,0.0),half:xyz(v.w,v.h,v.d).scale(0.7)}
+        w.env.rooms[7].half.x=1.0
+        g.drawing.furniture(mut w,v)
+        g.drawing.shadow(mut w,0.0,0.0,v.w*1.5+0.1,v.d*1.5+0.1,0.002)
+    } else {
+        if view==3 || view==4 {
+            g.drawing.root = g.anchor
+            g.drawing.scale = if view==3 {g.mini} else {1.0}
+        }
+        if g.before { g.drawing.compose(mut w,g.start,g.room,view,0,false,false,g.ghost,false) }
+        else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0) }
+    }
+    g.dirty = false
+    g.draw_id += 1
+}

@@ -1,5 +1,6 @@
 // GLSL for the WebGL2 renderer. A program is specialised by a small bit key, so a fragment never
 // branches on what its material is. `programSource(key)` turns a key into source.
+import { INTERIOR, LANDSCAPE } from './interior.js';
 import * as abi from '../abi.js';
 import { BEAM_VERTEX, SURFACE_IN, SURFACE_OUT, isSurface, surfaceSource } from './surfaces.js';
 import { GORE_FRAGMENT, GORE_VERTEX_MAIN, GORE_VERTEX_OUT } from './gore.js';
@@ -81,6 +82,12 @@ layout(location=8) in vec4 b_normal;
 #endif
 
 flat out mediump vec4 v_color;
+#if SHADE == LIT
+out highp vec3 design_world;
+out highp vec3 design_local;
+out highp vec3 design_unit;
+out mediump vec3 design_normal;
+#endif
 #ifdef NEEDS_VIEW
 out highp vec3 v_view;
 #endif
@@ -151,6 +158,16 @@ void main() {
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
   v_color = m_color * i_tint;
+#if SHADE == LIT
+  design_world=world;
+  design_unit=a_pos;
+  design_normal=facing;
+#ifdef ROUND
+  design_local=(local*(i_scale.xyz-2.0*i_scale.w)+facing*i_scale.w)/max(0.001,e_rooms[15].x);
+#else
+  design_local=local*i_scale.xyz/max(0.001,e_rooms[15].x);
+#endif
+#endif
 #if SHADE == WET
   v_skin = a_pos * i_scale.xyz * m_params.y;
   v_clock = i_scale.w;
@@ -534,6 +551,7 @@ float letter(highp vec2 uv) {
 }
 #endif
 
+${INTERIOR}
 void main() {
   vec3 c = v_color.rgb;
   float alpha = v_color.a;
@@ -640,7 +658,10 @@ void main() {
   alpha = mix(alpha, 1.0, rim * rim * rim * 0.85);
 #endif
 #elif SHADE == LIT
-  c = lit(c, n, v) + m_emissive.rgb;
+  c = studioLit(c, n, v);
+#ifdef BLEND
+  alpha=mix(alpha,0.87,pow(1.-clamp(dot(n,v),0.,1.),3.0));
+#endif
 #elif SHADE == WET
   highp vec3 across = fwidth(v_skin);
   // Bumps smaller than a pixel would only sparkle, so they flatten out first.
@@ -710,12 +731,18 @@ void main() {
 
 const SKY_FRAGMENT = `
 in highp vec3 v_ray;
+${LANDSCAPE}
 out vec4 color;
 ${SKY}
 void main() {
   // Half a step of noise hides the bands an 8-bit gradient would show.
   highp float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  color = vec4(encode(sky(normalize(v_ray).y, 0.0)) + (noise - 0.5) / 255.0, 1.0);
+  vec3 ray=normalize(v_ray);
+  float mode=e_rooms[14].y;
+  vec3 backdrop=mix(vec3(0.741,0.708,0.652),vec3(0.942,0.914,0.876),clamp(ray.y+1.,0.,1.));
+  if(mode==0. || mode==6.) backdrop=encode(landscape(ray,0.));
+  if(mode==5.) backdrop=vec3(0.949,0.937,0.9176);
+  color=vec4(backdrop+(noise-0.5)/255.0,1.0);
 }`;
 
 /** Clears bits that would compile to the same program. */

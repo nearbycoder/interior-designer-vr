@@ -1,0 +1,197 @@
+namespace maison
+
+fn curved(v: Piece) -> bool {
+    v.form() == 1 || (v.form() != 2 && v.style() is 4 | 9 | 11 | 12 | 14)
+}
+
+fn classic(v: Piece) -> bool { v.style() is 0 | 5 | 6 | 9 | 13 }
+
+fn Drawing.feet(mut d: Drawing, mut w: bxr.World, v: Piece, color: u32,
+                 width: f32, depth: f32, height: f32, thickness: f32, offset: f32 = 0.0) {
+    let splay = if v.style() is 1 | 2 | 10 || v.form() == 2 { 0.07f32 } else { 0.0f32 }
+    for i in 0..4u64 {
+        let x = sign_at(i)*width*0.5
+        let z = sign_at(i/2)*depth*0.5
+        if classic(v) || v.form() == 3 {
+            d.rod(mut w,5,color,x,height*0.5,z+offset,thickness,height,thickness,0.008)
+            d.rod(mut w,8,v.metal,x,height*0.09,z+offset,thickness*1.04,height*0.18,thickness*1.04,0.003)
+            if v.style() == 5 || v.style() == 13 {
+                d.form(mut w,BALL,4,color,x,height*0.8,z+offset,thickness*1.6,thickness*1.9,thickness*1.6)
+            }
+        } else if splay > 0.0 {
+            d.bar(mut w,4,color,xyz(x,0.0,z+offset),xyz(x*(1.0-splay*1.6),height,z*0.86+offset),thickness)
+        } else {
+            d.box(mut w,if v.style()==8 {23} else {4},color,x,height*0.5,z+offset,thickness,height,thickness,0.004)
+        }
+    }
+}
+
+fn Drawing.sofa(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id = v.kind()
+    let mat = v.finish
+    let col = v.color
+    let x = v.w
+    let y = v.h
+    let z = if id == SECTIONAL { v.d*0.55 } else { v.d }
+    let offset = (z-v.d)*0.5
+    let deep = id == CLOUD || curved(v)
+    let feet = y*if deep { 0.075f32 } else { 0.17f32 }
+    let arm = std.f32.min(x*0.165,if deep { 0.25 } else { 0.17 })
+    let count = if id == ARMCHAIR || id == PATIO { 1u64 } else if x < 2.2 || id == CHAISE { 2 } else { 3 }
+    let inner = x-2.0*arm
+    let wide = inner/count.to_f32()
+    let rad = if deep {0.139f32} else {0.062f32}
+    let base = wood_of(v)
+    let frame = id == PATIO || id == LOVESEAT || v.style() is 1 | 8
+    if deep {
+        d.box(mut w,if v.style()==9 {8} else {5},if v.style()==9 {v.metal} else {dark(base)},0.0,feet*0.53,offset,x*0.91,feet*1.06,z*0.86,0.03)
+    } else { d.feet(mut w,v,base,x-0.18,z-0.19,feet,0.055,offset) }
+    d.box(mut w,if frame {5} else {mat},if frame {base} else {dark(col)},0.0,(feet+y*0.34)*0.5,offset,x*0.995,y*0.34-feet,z*0.98,rad*0.46)
+    d.box(mut w,mat,col,0.0,y*0.593,offset-z*0.392,x*0.99,y*0.685,z*0.215,rad,0.0,-4.0)
+    for i in 0..count {
+        let at = -inner*0.5 + (i.to_f32()+0.5)*wide
+        let long = id == SECTIONAL && i+1 == count
+        let rest = if long { v.d-z } else { 0.0f32 }
+        if long {
+            d.box(mut w,5,dark(base),at,y*0.06,offset+z*0.5+rest*0.39,wide*0.86,y*0.12,rest*0.96,0.023)
+            d.box(mut w,mat, dark(col), at,y*0.22,offset+z*0.5+rest*0.48,wide,y*0.23,rest,rad*0.4)
+        }
+        d.box(mut w,mat,col,at,y*0.438,offset+z*0.082+rest*0.5,wide-0.008,y*0.256,z*0.83+rest,rad)
+        if !d.simple {
+            // Narrow welt above the lower cushion seam.
+            d.box(mut w,mat,dark(col),at,y*0.394,offset+z*0.497+rest,wide*0.9,0.007,0.009,0.003)
+        }
+        d.form(mut w,if deep { SHELL } else { PILLOW },mat,col,at,y*0.737,offset-z*0.239,wide*1.005,y*0.54,z*0.229,0.0,-10.0)
+        if v.style() is 5 | 9 | 14 && !d.simple {
+            for j in 0..4u64 {
+                d.rod(mut w,mat,col,at+wide*(j.to_f32()-1.5)*0.227,y*0.77,offset-z*0.164,wide*0.227,y*0.41,z*0.105,0.044,0.0,-8.0)
+            }
+        }
+    }
+    for i in 0..2u64 {
+        if id == CHAISE && i == 1 { continue }
+        let s = sign_at(i)
+        let at = s*(x-arm)*0.5
+        if frame {
+            for j in 0..2u64 {
+                d.bar(mut w,5,base,xyz(at,y*0.25,offset+sign_at(j)*z*0.37),xyz(at,y*0.7,offset+sign_at(j)*z*0.31),0.047)
+            }
+            d.box(mut w,5,base,at,y*0.71,offset,arm*0.63,y*0.075,z*0.88,0.02)
+        } else {
+            d.box(mut w,mat,col,at,y*0.485,offset-z*0.01,arm,y*0.572,z*0.987,rad)
+            if v.style() is 5 | 13 {
+                d.rod(mut w,mat,pale(col),at,y*0.73,offset,arm*1.28,z*0.934,arm*1.28,0.03,0.0,90.0)
+            }
+        }
+        if id==ARMCHAIR && i==1 && !d.simple && v.style() is 4 | 9 | 10 | 11 | 12 {
+            d.form(mut w,PILLOW,1,pale(wood_of(v)),0.03,y*0.683,offset-z*0.016,x*0.582,y*0.274,z*0.255,8.0,-12.0,5.0)
+        }
+        if id != ARMCHAIR && id != PATIO && !d.simple {
+            let size = std.f32.min(y*0.55,inner*0.36)
+            if v.style() is 3 | 4 | 11 | 12 && i==0 {
+                d.form(mut w,PILLOW,30,pale(base),s*inner*0.228,y*0.727,offset+z*0.017,size*0.86,size*0.91,size*0.47,18.0,-19.0,13.0)
+            }
+            d.form(mut w,PILLOW,if v.style() == 9 {2} else {1},if i==0 {v.accent} else {dark(v.accent)},s*inner*0.36,y*0.75,offset+z*0.01,size,size,size*0.43,-s*16.0,-14.0,s*12.0)
+        }
+    }
+    if id == CLOUD {
+        d.form(mut w,PILLOW,1,col,0.34,y*0.687,offset+0.06,0.68,0.26,0.22,14.0,-14.0,5.0)
+    }
+}
+
+fn Drawing.seat(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id = v.kind()
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let wood = wood_of(v)
+    if id == POUF {
+        if v.form() == 2 {
+            d.box(mut w,v.finish,v.color,0.0,y*0.52,0.0,x,y*0.96,z,0.1)
+        } else {
+            d.rod(mut w,v.finish,v.color,0.0,y*0.54,0.0,x,y*0.92,z,y*0.22)
+            d.form(mut w,RING,1,pale(v.color),0.0,y*0.746,0.0,x*1.005,0.17,z*1.005)
+        }
+        d.rod(mut w,5,wood,0.0,y*0.056,0.0,x*0.84,y*0.112,z*0.84)
+        return
+    }
+    let stool = id == STOOL
+    let task = id == TASK
+    let bench = id == BENCH
+    let level = y*if bench || stool { 0.9f32 } else { 0.51f32 }
+    let thick = y*if bench { 0.20f32 } else if task { 0.12 } else { 0.10 }
+    if task {
+        d.rod(mut w,23,0x383736,0.0,level*0.55,0.0,0.068,level*0.9,0.068)
+        for i in 0..5u64 {
+            let a = i.to_f32()*PI*0.4
+            let dx = x*0.423*std.f32.sin(a)
+            let dz = z*0.423*std.f32.cos(a)
+            d.bar(mut w,23,v.metal,xyz(0.0,0.11,0.0),xyz(dx,0.065,dz),0.036)
+            d.form(mut w,BALL,3,0x282725,dx,0.036,dz,0.065,0.072,0.062)
+        }
+    } else { d.feet(mut w,v,wood,x*0.78,z*0.75,level,if bench {0.065} else {0.038}) }
+    if stool || (curved(v) && !bench) {
+        d.rod(mut w,v.finish,v.color,0.0,level,0.0,x,thick,z*0.95,thick*0.32)
+    } else {
+        d.box(mut w,v.finish,v.color,0.0,level,0.0,x,thick,z*0.98,thick*0.35)
+    }
+    if stool {
+        d.form(mut w,RING,8,v.metal,0.0,level*0.38,0.0,x*0.95,0.32,z*0.93)
+        return
+    }
+    if bench {
+        d.box(mut w,4,wood,0.0,level-thick*0.57,0.0,x*0.97,0.035,z*0.94,0.008)
+        return
+    }
+    for i in 0..2u64 {
+        let dx = x*0.365*sign_at(i)
+        d.bar(mut w,5,wood,xyz(dx,level,-z*0.38),xyz(dx,y*0.94,-z*0.44),0.032)
+        if task || v.form() == 3 {
+            d.bar(mut w,23,v.metal,xyz(dx,level,z*0.07),xyz(dx,y*0.7,z*0.07),0.035)
+            d.box(mut w,5,wood,dx,y*0.709,0.0,0.058,0.037,z*0.67,0.012)
+        }
+    }
+    let high = if task {0.445f32} else {0.286f32}
+    d.box(mut w,v.finish,v.color,0.0,y*(1.0-high*0.5),-z*0.397,x*0.968,high*y,z*0.174,0.054,0.0,-7.0)
+}
+
+fn Drawing.bed(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x = v.w
+    let h = if v.kind()==CANOPY { v.h*0.46 } else { v.h }
+    let z = v.d
+    let wood = wood_of(v)
+    let mat = v.finish
+    let col = v.color
+    let japanese = v.style() == 3 || v.style() == 15
+    let y = if japanese { h*0.72 } else { h }
+    d.box(mut w,5,dark(wood),0.0,y*0.118,0.0,x*0.87,y*0.232,z*0.89,0.026)
+    d.box(mut w,4,wood,0.0,y*0.22,0.0,x,y*0.128,z,0.035)
+    d.box(mut w,if japanese {4} else {mat},if japanese {wood} else {col},0.0,h*0.58,-z*0.463,x,h*0.838,z*0.073,0.042)
+    if !japanese && v.form()!=2 {
+        for j in 0..7u64 {
+            d.box(mut w,mat,col,(j.to_f32()-3.0)*x/7.1,h*0.744,-z*0.412,x/7.12,h*0.492,z*0.067,0.043)
+        }
+    }
+    d.box(mut w,1,0xf3ebe0,0.0,y*0.37,z*0.048,x*0.941,y*0.205,z*0.89,0.062)
+    d.box(mut w,1,pale(col),0.0,y*0.442,z*0.157,x*0.975,y*0.175,z*0.68,0.08)
+    let pillows = if x < 1.3 { 1u64 } else { 2u64 }
+    for j in 0..pillows {
+        let n = if j==0 { -1.0f32 } else { 1.0f32 }
+        let wide = x / pillows.to_f32()
+        let a = if pillows == 1 { 0.0f32 } else { n*wide*0.485 }
+        d.form(mut w,PILLOW,1,0xf8f1e5,a,y*0.638,-z*0.303,wide*0.931,y*0.411,0.25,n*5.0,-24.0,n*3.0)
+        d.form(mut w,PILLOW,1,col,a,y*0.556,-z*0.2,wide*0.88,y*0.312,0.22,-n*4.0,-28.0,-n*5.0)
+    }
+    d.form(mut w,PILLOW,2,v.accent,0.0,y*0.611,-z*0.098,x*0.41,y*0.208,0.156,4.0,-12.0,0.0)
+    d.box(mut w,11,v.accent,0.0,y*0.539,z*0.29,x*0.991,0.045,z*0.23,0.02,-2.0)
+    for j in 0..2u64 {
+        d.box(mut w,11,v.accent,sign_at(j)*x*0.488,y*0.427,z*(0.29+sign_at(j)*0.012),0.028,y*0.23,z*0.23,0.011)
+    }
+    if v.kind()==CANOPY {
+        for j in 0..4u64 { d.box(mut w,5,wood,sign_at(j)*x*0.48,v.h*0.5,sign_at(j/2)*z*0.48,0.056,v.h,0.056,0.008) }
+        for j in 0..2u64 {
+            d.box(mut w,5,wood,0.0,v.h-0.04,sign_at(j)*z*0.48,x,0.08,0.06,0.006)
+            d.box(mut w,5,wood,sign_at(j)*x*0.48,v.h-0.04,0.0,0.06,0.08,z,0.006)
+        }
+    }
+}

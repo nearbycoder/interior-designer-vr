@@ -1,0 +1,129 @@
+namespace maison
+
+fn warmth(k: u32) -> u32 {
+    if k < 3200 { lerp_color(0xff883c,0xffd59f,(k.to_f32()-1800.0)/1400.0) }
+    else { lerp_color(0xffd59f,0xe4f1ff,(k.to_f32()-3200.0)/3800.0) }
+}
+
+fn rgb(c: u32) -> math.Vec3 {
+    xyz(((c>>16)&255).to_f32(),((c>>8)&255).to_f32(),(c&255).to_f32()).scale(1.0/255.0)
+}
+
+/// Five local light sources share Blood XR's environment block with the active room bounds.
+fn Drawing.source(mut d: Drawing,mut w: bxr.World,v: Piece, at: math.Vec3, power: f32) {
+    if d.lights >= 5 || v.power == 0 || d.simple { return }
+    d.lights += 1
+    w.env.rooms[d.lights] = bxr.Room {
+        center: d.local.point(at.scale(d.scale)),
+        half: rgb(warmth(v.kelvin)).scale(power*v.power.to_f32()*0.01*d.scale*d.scale)
+    }
+}
+
+fn Drawing.light(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    let id = v.kind()
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let brass = v.metal
+    let f = if v.power == 0 { 9u32 } else { 21u32 }
+    let glass = if v.power == 0 { 0xb1a18du32 } else { lerp_color(0x614538,warmth(v.kelvin),v.power.to_f32()*0.01) }
+    if id == FLOORLAMP || id == TABLELAMP {
+        let tall = id == FLOORLAMP
+        let stem = if tall {0.023f32} else {0.028f32}
+        let size = if tall {y*0.209} else {y*0.438}
+        d.rod(mut w,7,v.color,0.0,0.031,0.0,x*0.71,0.062,z*0.71,0.013)
+        d.rod(mut w,8,brass,0.0,y*0.442,0.0,stem,y*0.868,stem,0.004)
+        if !tall {
+            d.form(mut w,URN,v.finish,v.color,0.0,y*0.297,0.0,x*0.604,y*0.585,z*0.604)
+        } else if v.form()==2 {
+            for j in 0..3u64 {
+                let a = 2.0*PI*j.to_f32()/3.0
+                d.bar(mut w,5,wood_of(v),xyz(x*0.46*std.f32.cos(a),0.0,z*0.46*std.f32.sin(a)),xyz(0.0,y*0.731,0.0),0.027)
+            }
+        }
+        if curved(v) {
+            d.form(mut w,BALL,f,glass,0.0,y-size*0.5,0.0,x*0.85,size,z*0.85)
+        } else {
+            d.form(mut w,SHADE,f,glass,0.0,y-size*0.5,0.0,x,size,z)
+            d.form(mut w,RING,8,brass,0.0,y-size,0.0,x,0.14,z)
+            d.form(mut w,BALL,f,glass,0.0,y-size*0.71,0.0,0.12,0.12,0.12)
+        }
+        d.source(mut w,v,xyz(0.0,y-size*0.65,0.0),if tall {1.9} else {1.05})
+        return
+    }
+    if id==SCONCE {
+        d.rod(mut w,8,brass,0.0,y*0.42,-z*0.373,x*0.64,0.04,x*0.64,0.007,0.0,90.0)
+        d.bar(mut w,8,brass,xyz(0.0,y*0.414,-z*0.38),xyz(0.0,y*0.414,z*0.25),0.028)
+        d.rod(mut w,8,brass,0.0,y*0.361,z*0.133,0.043,y*0.71,0.043)
+        d.form(mut w,BALL,f,glass,0.0,y*0.75,z*0.122,x*0.752,y*0.451,z*0.74)
+        d.source(mut w,v,xyz(0.0,y*0.75,z*0.6),1.35)
+        return
+    }
+    if id==TRACK {
+        d.box(mut w,23,dark(brass),0.0,y-0.034,0.0,x,0.068,z*0.478,0.012)
+        for i in 0..4u64 {
+            let a = (i.to_f32()-1.5)*x*0.28
+            d.rod(mut w,23,v.color,a,0.106,0.0,0.12,0.179,0.12,0.012,0.0,0.0,10.0*sign_at(i))
+            d.rod(mut w,f,glass,a,0.025,0.0,0.11,0.026,0.11)
+        }
+        d.source(mut w,v,xyz(0.0,0.0,0.0),3.6)
+        return
+    }
+    d.rod(mut w,8,brass,0.0,y-0.025,0.0,0.178,0.051,0.178,0.008)
+    d.rod(mut w,8,brass,0.0,y*0.691,0.0,0.016,y*0.62,0.016)
+    if id==MOBILE {
+        let count = if v.form()==3 { 6u64 } else { 4u64 }
+        for k in 0..count {
+            let a = k.to_f32()*2.0*PI/count.to_f32()+0.22
+            let dx = x*0.427*std.f32.cos(a)
+            let dz = z*0.4*std.f32.sin(a)
+            let at = y*(0.40+0.042*k.to_f32())
+            let ball = y*(0.137+0.177*unit(k.to_u32()+v.sku))
+            let dia = std.f32.min(z*0.36,y*(0.142+0.094*unit(k.to_u32()+18)))
+            d.bar(mut w,8,brass,xyz(0.0,at,0.0),xyz(dx,at,dz),0.016)
+            d.rod(mut w,8,brass,dx,(at+ball)*0.5,dz,0.012,at-ball+0.016,0.012)
+            d.rod(mut w,8,brass,dx,ball+dia*0.5,dz,0.046,0.035,0.046,0.005)
+            d.form(mut w,BALL,f,glass,dx,ball,dz,dia,dia,dia)
+        }
+        if v.style()==9 || v.form()==1 {
+            d.form(mut w,HOOP,8,brass,0.0,y*0.367,0.0,x*0.961,0.94,z*0.976)
+        }
+        d.source(mut w,v,xyz(0.0,y*0.129,0.0),5.6)
+    } else {
+        let cy = std.f32.min(y*0.34,x*0.5)
+        if v.form()==2 || v.style()==8 {
+            d.form(mut w,SHADE,v.finish,v.color,0.0,cy,0.0,x,cy*1.84,z)
+            d.form(mut w,BALL,f,glass,0.0,cy*0.42,0.0,x*0.57,cy*0.81,z*0.57)
+        } else {
+            d.form(mut w,BALL,f,glass,0.0,cy,0.0,x,cy*2.0,z)
+            d.rod(mut w,8,brass,0.0,cy*1.953,0.0,x*0.191,0.056,z*0.191,0.006)
+            if v.style() == 3 || v.style() == 10 {
+                for i in 1..9u64 {
+                    let s = i.to_f32()*0.2222-1.0
+                    let r = std.f32.sqrt(1.0-s*s)
+                    d.form(mut w,HOOP,1,0xf3d7ac,0.0,cy*(1.0+s),0.0,x*r*1.006,0.12,z*r*1.006)
+                }
+            }
+        }
+        d.source(mut w,v,xyz(0.0,cy,0.0),2.65)
+    }
+}
+
+/// A small table of sun and sky coefficients is evaluated only when the clock changes.
+fn daylight(mut w: bxr.World, hour: f32, view: u32) {
+    let arc = (hour-6.0)*PI/12.0
+    let high = std.f32.sin(arc)
+    let day = clamp((high+0.13)*2.6,0.0,1.0)
+    let sunset = 1.0-clamp(high*1.65,0.0,1.0)
+    let sun = xyz(0.76+0.18*std.f32.cos(arc),std.f32.max(0.14,high*0.82),std.f32.cos(arc)*0.9-0.19).normalize_or_zero()
+    let bright = xyz(1.0,0.92,0.786).lerp(xyz(1.0,0.536,0.237),sunset)
+    w.env = bxr.Env {
+        sun_dir: sun.scale(-1.0),
+        sun_color: bright.scale(4.05*clamp(high*3.0,0.0,1.0)),
+        exposure: if view==5 { 1.1 } else { 1.0 },
+        sky_top: xyz(0.067,0.093,0.176).lerp(xyz(0.88,0.99,1.22),day),
+        sky_horizon: xyz(0.147,0.174,0.26).lerp(xyz(1.26,1.192,1.078),day),
+        sky_ground: xyz(0.08,0.066,0.063).lerp(xyz(0.689,0.55,0.41),day)
+    }
+    w.env.rooms[7].center = xyz(day,view.to_f32(),hour)
+}

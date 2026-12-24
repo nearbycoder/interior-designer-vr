@@ -1,0 +1,78 @@
+namespace maison
+
+fn Drawing.plant(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id = v.kind()
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let seed = v.sku*4343+14
+    let tree = id==TREE
+    let flowers = id==BLOOMS
+    let bronze = lerp_color(0x695336,wood_of(v),0.32)
+    let h = if flowers {y*0.467} else if id==PLANTER {y*0.463} else if tree {y*0.215} else {y*0.223}
+    let diam = x * if flowers {0.436f32} else if tree {0.675f32} else {0.479f32}
+    if id==PLANTER {
+        d.box(mut w,v.finish,v.color,0.0,h*0.5,0.0,x,h,z,0.024)
+        d.box(mut w,19,0x4a3625,0.0,h,0.0,x*0.93,0.016,z*0.88,0.004)
+    } else {
+        d.form(mut w,if flowers {URN} else {POT},v.finish,v.color,0.0,h*0.5,0.0,diam,h,diam)
+        if !flowers { d.rod(mut w,19,0x4a3625,0.0,h*0.901,0.0,diam*0.885,h*0.041,diam*0.885) }
+    }
+    if tree {
+        let a = xyz(0.0,h*0.81,0.0)
+        let b = xyz(-0.065*x,y*0.383,0.03*z)
+        let c = xyz(0.052*x,y*0.61,0.01*z)
+        d.bar(mut w,5,bronze,a,b,y*0.026)
+        d.bar(mut w,5,bronze,b,c,y*0.022)
+        d.bar(mut w,5,bronze,c,xyz(-x*0.121,y*0.898,0.0),y*0.012)
+        let branches = if d.simple { 8u64 } else { 23u64 }
+        for i in 0..branches {
+            let k = i.to_u32()*73+seed
+            let t = 2.4*i.to_f32()
+            let up = 0.411+unit(k)*0.343
+            let origin = xyz(0.0,y*up,0.0)
+            let dx = std.f32.cos(t)*x
+            let dz = std.f32.sin(t)*z
+            let mid = origin.add(xyz(dx*0.321,y*0.082,dz*0.321))
+            let tip = origin.add(xyz(dx*0.573,y*(0.142+0.105*unit(k+1)),dz*0.573))
+            d.bar(mut w,5,bronze,origin,mid,0.024)
+            d.bar(mut w,5,bronze,mid,tip,0.012)
+            let leaves = if d.simple { 8u64 } else { 27u64 }
+            for j in 0..leaves {
+                let rand = k*19+j.to_u32()*7
+                let end = mid.lerp(tip,unit(rand))
+                let step = xyz((unit(rand+1)-0.5)*x*0.54,(unit(rand+2)-0.492)*y*0.157,(unit(rand+3)-0.5)*z*0.42)
+                let p = end.add(step)
+                if j%4 == 0 && !d.simple { d.bar(mut w,5,bronze,end,p,0.005) }
+                let c1 = lerp_color(0x344021,0x93a25e,unit(rand+4))
+                d.form(mut w,TWIG,20,c1,p.x,p.y,p.z,y*0.029,y*0.064,y*0.018,unit(rand+5)*360.0,38.0+unit(rand+1)*72.0,unit(rand+6)*105.0)
+            }
+        }
+        return
+    }
+    let total = if d.simple { 8u64 } else if flowers { 13 } else if id==PLANTER { 32 } else { 21 }
+    for j in 0..total {
+        let k = seed+j.to_u32()*31
+        let theta = j.to_f32()*2.398
+        let spread = 0.207+unit(k)*0.241
+        let dx = x*std.f32.sin(theta)*spread
+        let dz = z*std.f32.cos(theta)*spread
+        let up = (y-h)*(0.21+0.756*unit(k+2))
+        let len = (y-h)*0.606
+        let origin = xyz(if id == PLANTER {dx} else {0.0},h*0.908,0.0)
+        let end = xyz(dx*0.699,h+up*0.625,dz*0.699)
+        let color = lerp_color(0x243818,0x809654,unit(k+3))
+        d.bar(mut w,20,color,origin,end,if id==PALM {0.012} else {0.005})
+        if flowers {
+            let tip = xyz(dx*0.81,h+up*0.905,dz*0.81)
+            d.bar(mut w,20,color,end,tip,0.004)
+            let hue = if j%3==0 {0xf3ccb4u32} else {lerp_color(v.accent,0xc3625c,unit(k+7))}
+            for n in 0..4u64 {
+                let s = n.to_f32()*1.5708
+                d.form(mut w,TWIG,1,hue,tip.x+0.014*std.f32.cos(s),tip.y,tip.z+0.014*std.f32.sin(s),x*0.175,y*0.144,x*0.083,-degrees(s)+90.0,43.0,22.0)
+            }
+        }
+        let width = if id == PLANTER {z*0.396} else {x*0.236}
+        d.form(mut w,LEAF,20,color,dx,h+up*0.712,dz,width,len,z*0.158,degrees(theta),if flowers {55.0} else {24.0+unit(k+4)*48.0},unit(k+5)*42.0)
+    }
+}

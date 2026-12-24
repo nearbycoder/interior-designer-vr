@@ -192,6 +192,7 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         if result != 0 { return result }
         return g.commit(move p,ghost.id,ghost.room,0)
     }
+    if op == 33 { return g.drawing.hit(w,mut a) }
     if op == 40 {
         let status = g.settle()
         if status == 0 { g.touch() }

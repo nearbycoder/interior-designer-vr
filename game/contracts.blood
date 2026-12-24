@@ -172,6 +172,24 @@ fn generate(mode: u32, property: u32, seed: u32, style: u32, variant: u32, use_i
         }
     }
     for i in 0..p.rooms.len() {
+        // Make at least one exposed facade admit daylight.
+        let lit=false
+        for j in 0..4u64 {
+            if p.rooms[i].sides[j].opening is 2 | 5 { lit=true }
+        }
+        if !lit {
+            for j in [3u32,2,0,1] {
+                if p.neighbor(i,j) is .None {
+                    p.rooms[i].sides[j.to_u64()].opening=5
+                    break
+                }
+            }
+        }
+        if p.rooms[i].use_id==6 {
+            for j in 0..4u64 {
+                if p.neighbor(i,j.to_u32()) is .None { p.rooms[i].sides[j].opening=3 }
+            }
+        }
         if variant == 2 || mode == BUILDER { continue }
         furnish(mut p,i.to_u32(),old)
     }

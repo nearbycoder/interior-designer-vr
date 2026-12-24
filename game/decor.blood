@@ -1,0 +1,186 @@
+namespace maison
+
+fn Drawing.textile(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    let id = v.kind()
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    if id == CURTAIN {
+        d.rod(mut w,8,v.metal,0.0,y-0.026,-0.01,0.024,x,0.024,0.0,0.0,0.0,90.0)
+        for j in 0..2u64 {
+            let wide = x*if v.form()==2 {0.426f32} else if v.form()==3 {0.119} else {0.218}
+            let dx = sign_at(j)*(x-wide)*0.5
+            d.form(mut w,FOLDS,v.finish,v.color,dx,(y-0.042)*0.5,0.0,wide,y-0.042,z)
+            d.form(mut w,BALL,8,v.metal,sign_at(j)*x*0.49,y-0.026,-0.01,0.049,0.049,0.049)
+        }
+    } else if id==BLIND {
+        d.box(mut w,4,v.color,0.0,y-0.041,0.0,x,0.082,z,0.012)
+        for j in 0..22u64 {
+            d.box(mut w,v.finish,v.color,0.0,y*(0.5+j.to_f32())/23.5,0.0,x,0.017,z*0.981,0.004,0.0,if v.form()==2 {14.0} else {42.0})
+        }
+    } else {
+        let round = v.form()==1
+        if round { d.rod(mut w,v.finish,v.color,0.0,y*0.5,0.0,x,y,z,0.006) }
+        else {
+            d.box(mut w,v.finish,v.color,0.0,y*0.5,0.0,x,y,z,0.007)
+            if v.form()==3 && !d.simple {
+                let ink=lerp_color(v.color,wood_of(v),0.22)
+                for k in 0..2u64 {
+                    let m=0.11+k.to_f32()*0.045
+                    for j in 0..2u64 {
+                        let s=sign_at(j)
+                        d.box(mut w,11,ink,0.0,y+0.0004,s*(z*0.5-m),x-2.0*m,0.001,0.012)
+                        d.box(mut w,11,ink,s*(x*0.5-m),y+0.0004,0.0,0.012,0.001,z-2.0*m)
+                    }
+                }
+            }
+            if v.style() is 5 | 13 | 10 | 9 || id==RUNNER {
+                for j in 0..2u64 {
+                    let s=sign_at(j)
+                    d.box(mut w,1,v.accent,0.0,y+0.001,s*(z*0.5-0.079),x-0.124,0.002,0.031)
+                    d.box(mut w,1,v.accent,s*(x*0.5-0.079),y+0.001,0.0,0.031,0.002,z-0.123)
+                }
+            }
+        }
+    }
+}
+
+fn Drawing.picture(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    let id = v.kind()
+    let n = if id==TRIPTYCH { 3u64 } else { 1u64 }
+    let x = if n==3 { v.w/3.0-0.037 } else { v.w }
+    let y = v.h
+    let z = v.d
+    let outer = if v.style() is 9 | 4 | 13 {v.metal} else {wood_of(v)}
+    let mat = if id == MIRROR { 24u32 } else { v.finish }
+    if id == MIRROR && v.form()!=2 {
+        d.rod(mut w,8,v.metal,0.0,y*0.5,-0.005,x,z*0.798,y,0.009,0.0,90.0)
+        d.rod(mut w,mat,v.color,0.0,y*0.5,z*0.337,x-0.056,z*0.182,y-0.056,0.002,0.0,90.0)
+        return
+    }
+    for j in 0..n {
+        let a = ((j.to_f32()+0.5)/n.to_f32()-0.5)*v.w
+        let matting = if id==MIRROR {0.04f32} else {0.119f32}
+        d.box(mut w,if classic(v) {8} else {5},outer,a,y*0.5,-z*0.032,x,y,z*0.93,0.005)
+        d.box(mut w,0,0xf3ead9,a,y*0.5,z*0.433,x-0.041,y-0.041,0.004)
+        d.box(mut w,mat,if j == 1 {v.accent} else {v.color},a,y*0.5,z*0.463,x-matting,y-matting,0.004)
+    }
+}
+
+fn Drawing.opening(mut d: Drawing, mut w: bxr.World, f: u32, c: u32,
+                   width: f32,h: f32,depth: f32,clear: f32,arched: bool,trim: u32) {
+    let height = std.f32.min(2.3f32,h*0.896)
+    let side = (width-clear)*0.5
+    let offset = (width+clear)*0.25
+    for k in 0..2u64 {
+        let s = sign_at(k)
+        d.box(mut w,f,c,s*offset,h*0.5,0.0,side,h,depth)
+        if trim!=0 {
+            d.box(mut w,28,pale(c),s*(clear*0.5+0.026),height*0.5,depth*0.5,0.055,height,0.028,0.004)
+            d.box(mut w,28,pale(c),s*offset,0.073,depth*0.5,side,0.146,0.047)
+        }
+    }
+    d.box(mut w,f,c,0.0,(height+h)*0.5,0.0,clear,h-height,depth)
+    if arched {
+        let radius = clear*0.5
+        // The curved soffit is backed by small piers so it reads as a cut through the wall.
+        let steps = if d.simple { 12u64 } else { 30u64 }
+        for k in 0..steps {
+            let angle = (k.to_f32()+0.5)*PI/steps.to_f32()
+            let dx = radius*std.f32.cos(angle)
+            let dy = radius*std.f32.sin(angle)
+            let thick = radius*PI/steps.to_f32()+0.003
+            d.box(mut w,f,c,dx,height-(radius-dy)*0.5,0.0,thick*std.f32.sin(angle)+0.003,radius-dy+0.016,depth)
+            d.box(mut w,28,pale(c),dx,height-radius+dy,0.0,thick,0.089,depth+0.022,0.003,0.0,0.0,degrees(angle)-90.0)
+        }
+    } else if trim!=0 {
+        d.box(mut w,28,pale(c),0.0,height+0.028,depth*0.5,clear+0.111,0.064,0.028,0.004)
+    }
+}
+
+fn Drawing.feature(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    let id = v.kind()
+    let x = v.w
+    let y = v.h
+    let z = v.d
+    let col=v.color
+    let f=v.finish
+    if id==DIVIDER {
+        for j in 0..14u64 {
+            d.box(mut w,f,col,(j.to_f32()-6.5)*x*0.068,y*0.5,0.0,x*0.033,y,z*0.449,0.009,24.0)
+        }
+        for j in 0..2u64 { d.box(mut w,f,col,0.0,0.031+j.to_f32()*(y-0.062),0.0,x,0.062,z,0.01) }
+    } else if id==FIREPLACE {
+        d.box(mut w,f,col,0.0,y*0.5,-z*0.22,x*0.96,y,z*0.56,0.016)
+        d.box(mut w,29,0x201d1b,0.0,y*0.428,z*0.085,x*0.7,y*0.705,0.051)
+        d.box(mut w,f,col,0.0,y*0.052,0.0,x,y*0.103,z,0.018)
+        d.box(mut w,f,col,0.0,y*0.902,0.0,x,y*0.196,z,0.018)
+        for j in 0..2u64 { d.box(mut w,f,col,sign_at(j)*x*0.401,y*0.432,0.0,x*0.15,y*0.742,z*0.814,0.02) }
+        for j in 0..6u64 {
+            d.box(mut w,5,0x462a18,(j.to_f32()-2.5)*x*0.081,y*0.161,z*0.224,0.137,y*0.092,z*0.34,0.03,12.0*sign_at(j))
+            d.rod(mut w,21,0xdf7421,(j.to_f32()-2.5)*x*0.081,y*0.221,z*0.155,0.071,0.043,0.076)
+        }
+        d.source(mut w,Piece {kelvin:1850,..v},xyz(0.0,y*0.24,z*0.74),1.34)
+    } else if id==COLUMN {
+        d.rod(mut w,f,col,0.0,y*0.5,0.0,x*0.818,y,z*0.818,0.029)
+        for j in 0..2u64 {
+            let h = if j==0 {0.086f32} else {y-0.086}
+            d.box(mut w,f,col,0.0,h,0.0,x,0.172,z,0.013)
+            d.rod(mut w,f,col,0.0,h-sign_at(j)*0.104,0.0,x*0.928,0.091,z*0.928,0.02)
+        }
+    } else if id==DOORWAY || id==ARCH {
+        d.opening(mut w,f,col,x,y,z,if id==ARCH {x*0.612} else {x*0.421},id==ARCH,1)
+    } else if id==WINDOW {
+        d.box(mut w,24,0xabc1ca,0.0,y*0.5,0.0,x,y,z*0.213)
+        for i in 0..=3u64 {
+            d.box(mut w,5,wood_of(v),(i.to_f32()/3.0-0.5)*x,y*0.5,0.0,0.041,y,z*0.537)
+        }
+        for i in 0..=2u64 {
+            d.box(mut w,5,wood_of(v),0.0,i.to_f32()*y*0.5,0.0,x,0.056,z)
+        }
+    } else {
+        d.box(mut w,f,col,0.0,y*0.5,0.0,x,y,z,0.004)
+        d.box(mut w,28,pale(col),0.0,0.071,0.0,x,0.142,z+0.044,0.006)
+    }
+}
+
+fn Drawing.garden(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let wood=wood_of(v)
+    if v.kind()==PARASOL {
+        d.rod(mut w,7,v.accent,0.0,0.064,0.0,0.582,0.128,0.582,0.023)
+        d.rod(mut w,4,wood,0.0,y*0.5,0.0,0.052,y,0.052)
+        d.form(mut w,BALL,v.finish,v.color,0.0,y*0.906,0.0,x,y*0.168,z)
+        for j in 0..8u64 {
+            let a=j.to_f32()*PI*0.25
+            d.bar(mut w,4,wood,xyz(0.0,y*0.77,0.0),xyz(std.f32.cos(a)*x*0.457,y*0.884,std.f32.sin(a)*z*0.457),0.024)
+        }
+    } else {
+        d.feet(mut w,v,wood,x*0.872,z*0.818,y*0.351,0.052)
+        d.box(mut w,4,wood,0.0,y*0.352,0.0,x,0.072,z,0.018)
+        d.box(mut w,v.finish,v.color,0.0,y*0.427,z*0.165,x*0.969,y*0.146,z*0.66,0.04)
+        d.box(mut w,v.finish,v.color,0.0,y*0.631,-z*0.284,x*0.967,y*0.125,z*0.356,0.04,0.0,35.0)
+    }
+}
+
+fn Drawing.furniture(mut d: Drawing,mut w: bxr.World,v: Piece) {
+    match v.kind() {
+        SOFA | ARMCHAIR | SECTIONAL | CLOUD | CHAISE | PATIO | LOVESEAT => d.sofa(mut w,v)
+        CHAIR | STOOL | TASK | BENCH | POUF => d.seat(mut w,v)
+        COFFEE | SIDE | DINING | CONSOLE | CAFE | DESK => d.table(mut w,v)
+        BED | DAYBED | CANOPY => d.bed(mut w,v)
+        CREDENZA | LIBRARY | BUILTIN | DISPLAY | WARDROBE | NIGHTSTAND | CHEST | SHELF | UPPER => d.storage(mut w,v)
+        BASE | COUNTER | ISLAND | RECEPTION | SPLASH | SINK | VANITY => d.cabinet(mut w,v)
+        RANGE | FRIDGE | DISHWASHER | HOOD | COOLER | TV => d.appliance(mut w,v)
+        BATH | WC | SHOWER | TOWEL => d.bathroom(mut w,v)
+        PENDANT | FLOORLAMP | MOBILE | SCONCE | TRACK | TABLELAMP => d.light(mut w,v)
+        ART | TRIPTYCH | MIRROR => d.picture(mut w,v)
+        RUG | CURTAIN | RUNNER | BLIND => d.textile(mut w,v)
+        TREE | PALM | BLOOMS | FERN | PLANTER => d.plant(mut w,v)
+        PARASOL | LOUNGER => d.garden(mut w,v)
+        VASE | BOWL | SCULPTURE | CANDLES | BOOKS | RECORD => d.accessory(mut w,v)
+        _ => d.feature(mut w,v)
+    }
+}
