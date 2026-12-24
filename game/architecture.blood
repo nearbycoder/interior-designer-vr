@@ -10,51 +10,52 @@ fn wall_at(r: Room, side: u32) -> math.Vec3 {
 }
 fn wall_yaw(side: u32) -> f32 { -(side.to_f32()*90.0) }
 
-fn Drawing.wall(mut d: Drawing,mut w: bxr.World,s: Surface,width: f32,h: f32) {
+fn Drawing.wall(mut d: Drawing,mut w: bxr.World,s: Surface,width: f32,h: f32,ap: Aperture) {
     let trim = if s.trim==3 {0x684936u32} else {pale(s.color)}
     let col = s.color
     let mat = s.finish
     let profile = s.opening
     if profile==3 { return }
     if profile==1 || profile==4 {
-        d.opening(mut w,mat,col,width,h,0.06,if profile==4 {1.6} else {1.0},profile==4,s.trim)
+        d.opening(mut w,mat,col,width,h,0.06,ap.span,profile==4,s.trim,ap.offset,ap.head)
     } else if profile == 2 || profile == 5 {
-        let low = if profile==2 {0.062f32} else {0.851f32}
-        let top = h-0.211
-        let border = if profile==2 {0.19f32} else {width*0.173}
-        let clear = width-2.0*border
+        let low=ap.sill
+        let top=ap.head
+        let clear=ap.span
+        let at=ap.offset
         let frame = if s.trim==3 {0x724a2du32} else if profile==5 && s.trim==2 {0xe3d7bdu32} else {0x4b3d32u32}
         for j in 0..2u64 {
+            let border=(width-clear)*0.5-sign_at(j)*at
             d.box(mut w,mat,col,sign_at(j)*(width-border)*0.5,h*0.5,0.0,border,h,0.06)
         }
-        d.box(mut w,mat,col,0.0,low*0.5,0.0,clear,low,0.06)
-        d.box(mut w,mat,col,0.0,(h+top)*0.5,0.0,clear,h-top,0.06)
+        d.box(mut w,mat,col,at,low*0.5,0.0,clear,low,0.06)
+        d.box(mut w,mat,col,at,(h+top)*0.5,0.0,clear,h-top,0.06)
         let divided=profile==5 || s.trim==3
         let count = std.num.max(2u64,(clear/if divided {0.846f32} else {1.35f32}+0.5).to_u64())
         for k in 0..=count {
-            let x = clear*(k.to_f32()/count.to_f32()-0.5)
+            let x = at+clear*(k.to_f32()/count.to_f32()-0.5)
             d.box(mut w,23,frame,x,(low+top)*0.5,0.0,0.041,top-low+0.046,0.087,0.004)
             if !d.simple { d.box(mut w,8,0xbd9b65,x-0.013,(low+top)*0.5,0.044,0.004,top-low,0.005) }
         }
         for k in 0..2u64 {
-            d.box(mut w,23,frame,0.0,if k==0 {low} else {top},0.0,clear,0.053,0.09,0.004)
+            d.box(mut w,23,frame,at,if k==0 {low} else {top},0.0,clear,0.053,0.09,0.004)
         }
         if divided {
             for t in 1..3u64 {
                 let y=low+(top-low)*t.to_f32()/3.0
-                d.box(mut w,23,frame,0.0,y,0.0,clear,0.028,0.069,0.003)
+                d.box(mut w,23,frame,at,y,0.0,clear,0.028,0.069,0.003)
             }
-        } else if s.trim==2 {
-            d.box(mut w,8,frame,0.0,top-0.533,0.0,clear,0.037,0.091,0.004)
+        } else if s.trim==2 && top-low>0.7 {
+            d.box(mut w,8,frame,at,top-0.533,0.0,clear,0.037,0.091,0.004)
         }
         if profile==5 {
-            d.box(mut w,7,trim,0.0,low-0.026,0.048,clear+0.1,0.058,0.168,0.008)
+            d.box(mut w,7,trim,at,low-0.026,0.048,clear+0.1,0.058,0.168,0.008)
             for j in 0..2u64 {
-                d.box(mut w,28,trim,(clear*0.5+0.046)*sign_at(j),(top+low)*0.5,0.059,0.091,top-low+0.14,0.063,0.006)
+                d.box(mut w,28,trim,at+(clear*0.5+0.046)*sign_at(j),(top+low)*0.5,0.059,0.091,top-low+0.14,0.063,0.006)
             }
-            d.box(mut w,28,trim,0.0,top+0.044,0.063,clear+0.188,0.09,0.067,0.006)
+            d.box(mut w,28,trim,at,top+0.044,0.063,clear+0.188,0.09,0.067,0.006)
         }
-        d.box(mut w,10,0xb2c7ca,0.0,(low+top)*0.5,-0.005,clear,top-low,0.009)
+        d.box(mut w,10,0xb2c7ca,at,(low+top)*0.5,-0.005,clear,top-low,0.009)
     } else {
         d.box(mut w,mat,col,0.0,h*0.5,0.0,width,h,0.06)
         if s.trim==2 && !d.simple {
@@ -118,7 +119,7 @@ fn Drawing.shell(mut d: Drawing,mut w: bxr.World,r: Room,index: u32,view: u32,gr
         if cutaway && (d.cut & (1u32<<face)) != 0 {
             d.box(mut w,5,0x846443,0.0,0.041,0.0,wide,0.082,0.064)
         } else {
-            d.wall(mut w,r.sides[i],wide,r.h)
+            d.wall(mut w,r.sides[i],wide,r.h,r.aperture(i))
         }
     }
 }

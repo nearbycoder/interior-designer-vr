@@ -4,7 +4,7 @@ export const OP = Object.freeze({
   status:0, begin:1, select:2, room:3, undo:4, redo:5, before:6, view:7, sample:8, info:9,
   buy:10, move:11, remove:12, copy:13, finish:14, lock:15, substitute:16,
   paint:20, opening:21, resize:22, extend:23, demolish:24, clear:25, role:26, link:27, unlink:28, quote:29,
-  preview:30, cancel:31, drop:32, hit:33, offer:34, fitted:35, install:36, endFitting:37, spacing:38, align:39, guidelines:43, present:40, invest:41, withdraw:42, walk:50, teleport:51, arrival:52, comfort:60, xr:61
+  preview:30, cancel:31, drop:32, hit:33, offer:34, fitted:35, install:36, endFitting:37, spacing:38, align:39, guidelines:43, aperture:44, frame:45, present:40, invest:41, withdraw:42, walk:50, teleport:51, arrival:52, comfort:60, xr:61
 })
 
 export const messages = [
@@ -12,7 +12,8 @@ export const messages = [
   'This would exceed the project budget.', 'Select a piece first.', 'This option is locked.', 'The studio needs more cash.',
   'This design isn’t supported.', 'This project is at capacity.', 'This view is read-only.', 'Make a change first.',
   'There isn’t enough clear space here.', 'There are no more changes in that direction.',
-  'Choose a solid wall or move clear of glazing.', 'Change the width or number of bays to fit these units.'
+  'Choose a solid wall or move clear of glazing.', 'Change the width or number of bays to fit these units.',
+  'Leave room for the frame on both sides and above the opening.'
 ]
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()

@@ -79,7 +79,8 @@ fn circulation(p: Plan, room: u32) -> u32 {
         count += 1
         let x = (n%26).to_f32()-12.5
         let z = (n/26).to_f32()-12.5
-        let dist = match face { 0 => x.abs()+z+13.0,1 => z.abs()-x+13.0,2 => x.abs()-z+13.0,_ => z.abs()+x+13.0 }
+        let offset=r.sides[face.to_u64()].offset*26.0/r.wall_width(face.to_u64())
+        let dist = match face { 0 => (x-offset).abs()+z+13.0,1 => (z-offset).abs()-x+13.0,2 => (x+offset).abs()-z+13.0,_ => (z+offset).abs()+x+13.0 }
         if dist < best { start = n.to_u32(); best = dist }
     }
     if count == 0 { return 0 }

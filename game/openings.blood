@@ -1,0 +1,135 @@
+/// One source of dimensions for rendering, navigation, quotes, placement
+/// limits and shared partitions. Positive offset points right from inside.
+namespace maison
+
+const BAD_OPENING: u32 = 16
+
+@derive(Copy,Eq)
+struct Aperture {
+    span: f32 = 0.0
+    offset: f32 = 0.0
+    sill: f32 = 0.0
+    head: f32 = 0.0
+}
+
+fn Surface.frame(s: Surface) -> Aperture {Aperture {span:s.span,offset:s.offset,sill:s.sill,head:s.head}}
+fn Surface.set_frame(mut s: Surface,profile: u32,ap: Aperture) {
+    s.opening=profile
+    s.span=ap.span
+    s.offset=ap.offset
+    s.sill=ap.sill
+    s.head=ap.head
+}
+fn Aperture.mirror(a: Aperture) -> Aperture {
+    Aperture {span:a.span,offset:-a.offset,sill:a.sill,head:a.head}
+}
+fn Room.wall_width(r: Room,side: u64) -> f32 {if side%2==0 {r.w} else {r.d}}
+fn Room.standard(r: Room,side: u64,profile: u32) -> Aperture {
+    let w=r.wall_width(side)
+    let top=std.f32.min(2.3f32,r.h*0.896)
+    match profile {
+        1 => Aperture {span:1.0,head:top}
+        2 => Aperture {span:w-0.38,sill:0.062,head:r.h-0.211}
+        3 => Aperture {span:w,head:r.h}
+        4 => Aperture {span:1.6,head:top}
+        5 => Aperture {span:w*0.654,sill:0.851,head:r.h-0.211}
+        _ => Aperture {}
+    }
+}
+fn Room.aperture(r: Room,side: u64) -> Aperture {
+    let s=r.sides[side]
+    if s.span>0.0 {s.frame()} else {r.standard(side,s.opening)}
+}
+
+fn Aperture.fits(a: Aperture,profile: u32,width: f32,h: f32) -> bool {
+    if a.span==0.0 {return a.offset==0.0 && a.sill==0.0 && a.head==0.0}
+    if a.span<0.36 || a.span+2.0*a.offset.abs()>width-0.2399 || a.head>h-0.1199 {return false}
+    if profile is 1 | 4 {
+        return a.sill==0.0 && a.head>=2.0 && a.span>=0.7 && (profile!=4 || a.span<=2.0*(a.head-1.0))
+    }
+    if profile is 2 | 5 {
+        return a.head>=a.sill+0.3599 && a.sill>=if profile==5 {0.20f32} else {0.04f32}
+    }
+    false
+}
+
+fn Room.frames_ok(r: Room) -> bool {
+    for j in 0..6u64 {
+        let s=r.sides[j]
+        if j>=4 && s.opening!=0 {return false}
+        if !s.frame().fits(s.opening,r.wall_width(j),r.h) {return false}
+    }
+    true
+}
+
+/// The cost and the other side of a shared wall are part of one edit.
+fn Plan.change_opening(mut p: Plan,room: u64,a: [f32]) -> u32 {
+    let side=uint(a[0],4)
+    let profile=uint(a[1],6)
+    if side>=4 || profile>=6 {return INVALID}
+    let face=side.to_u64()
+    let s=p.rooms[room].sides[face]
+    let opening=Aperture {span:a[2],offset:a[3],sill:a[4],head:a[5]}
+    if s.opening==profile && s.frame()==opening {return UNCHANGED}
+    if !opening.fits(profile,p.rooms[room].wall_width(face),p.rooms[room].h) {return BAD_OPENING}
+    p.rooms[room].sides[face].set_frame(profile,opening)
+    if p.neighbor(room,side) is .Some(other) {
+        let back=(face+2)%4
+        if !opening.mirror().fits(profile,p.rooms[other].wall_width(back),p.rooms[other].h) {return BAD_OPENING}
+        p.rooms[other].sides[back].set_frame(profile,opening.mirror())
+    }
+    for v in p.pieces {if p.valid(v)==DOOR_BLOCKED {return DOOR_BLOCKED}}
+    p.works+=250
+    0
+}
+
+fn Game.frame_info(g: Game,mut a: [f32]) -> u32 {
+    let room=g.room.to_u64()
+    let side=uint(a[0],4)
+    if side>=4 {return INVALID}
+    let i=side.to_u64()
+    let r=g.plan.rooms[room]
+    let s=r.sides[i]
+    let defaults=a[1]>0.0
+    let profile=if defaults {uint(a[1]-1.0,5)} else {s.opening}
+    let q=if defaults {r.standard(i,profile)} else {r.aperture(i)}
+    let limit=r.h
+    let shared=0.0f32
+    if g.plan.neighbor(room,side) is .Some(other) {
+        limit=std.f32.min(limit,g.plan.rooms[other].h)
+        shared=1.0
+    }
+    a[0]=profile.to_f32()
+    a[1]=q.span
+    a[2]=q.offset
+    a[3]=q.sill
+    a[4]=q.head
+    a[5]=r.wall_width(i)
+    a[6]=r.h
+    a[7]=limit
+    a[8]=shared
+    a[9]=if defaults || s.span==0.0 {1.0} else {0.0}
+    0
+}
+
+fn Game.preview_opening(mut g: Game,mut a: [f32]) -> u32 {
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    g.close_draft()
+    let p=g.plan.clone()
+    let side=uint(a[0],4)
+    let status=p.change_opening(g.room.to_u64(),a)
+    if status!=0 && status!=UNCHANGED {return status}
+    p.remeasure()
+    let cost=p.cost(g.firm)
+    a[0]=cost.to_f32()-g.plan.cost(g.firm).to_f32()
+    a[1]=p.rooms[g.room.to_u64()].area(side.to_u64())
+    p.hours+=4
+    a[2]=(p.time(g.firm)-g.plan.time(g.firm)).to_f32()
+    if status==UNCHANGED {a[2]=0.0;return status}
+    let over=p.budget>0 && cost>p.budget
+    g.draft=move p
+    g.showing_draft=true
+    g.preview=false
+    g.dirty=true
+    if over {OVER_BUDGET} else {0}
+}

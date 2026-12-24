@@ -228,3 +228,5 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:non
 #tape-overlay .clearance-hud circle{stroke:#ffdda1;stroke-width:2}
 #tape-overlay .clearance-hud text{font-size:12px}
 #tape-overlay .clearance-hud rect{fill:#36241eee}
+.elevation{display:block;width:100%;max-height:172px;margin:0 0 16px;background:#f3eee6;border-radius:12px}
+.elevation text{fill:#75594a;font-weight:640;font-size:10px;text-anchor:middle;font-variant-numeric:tabular-nums}

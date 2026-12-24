@@ -9,7 +9,7 @@ fn safe_project(p: Plan) -> bool {
        p.acquisition > 10000000 || p.next > 16000000 || p.next == 0 { return false }
     if !p.valid_models() {return false}
     for r in p.rooms {
-        if r.sides.len() != 6 || r.use_id > 10 || r.w < 2.0 || r.w > 18.0 || r.d < 2.0 || r.d > 18.0 ||
+        if r.sides.len() != 6 || !r.frames_ok() || r.use_id > 10 || r.w < 2.0 || r.w > 18.0 || r.d < 2.0 || r.d > 18.0 ||
             r.h < 2.35 || r.h > 6.0 || r.x.abs() > 240.0 || r.z.abs() > 240.0 { return false }
         for s in r.sides {
             if s.color > 0xffffff || s.finish >= FINISH_COUNT || s.opening > 5 || s.trim > 3 || s.cost > 50000 { return false }
@@ -23,7 +23,8 @@ fn safe_project(p: Plan) -> bool {
         }
         for side in 0..4u64 {
             if p.neighbor(i,side.to_u32()) is .Some(other) {
-                if p.rooms[other].sides[(side+2)%4].opening!=r.sides[side].opening { return false }
+                let back=p.rooms[other].sides[(side+2)%4]
+                if back.opening!=r.sides[side].opening || back.frame()!=r.sides[side].frame().mirror() {return false}
             }
         }
     }
@@ -97,6 +98,7 @@ pub fn bxr_read(h: u64, kind: u32, mut out: [u8]) -> u32 {
         2 => std.json.encode(s.game.firm)
         3 => std.json.encode(assess(s.game.plan,s.game.firm))
         4 => std.json.encode(s.game.sample)
+        5 => if s.game.showing_draft {std.json.encode(s.game.draft)} else {std.json.encode(s.game.plan)}
         _ => ""
     }
     let bytes: [u8] = json
@@ -274,6 +276,8 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
     if op==38 {return g.spacing(mut a)}
     if op==39 {return g.align(a)}
     if op==43 {g.distances=a[0]>0.0;g.dirty=true;return 0}
+    if op==44 {return g.frame_info(mut a)}
+    if op==45 {return g.preview_opening(mut a)}
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
     if op==61 { return g.xr_action(mut w,mut a) }

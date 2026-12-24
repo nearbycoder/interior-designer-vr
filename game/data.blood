@@ -12,6 +12,11 @@ struct Surface {
     color: u32 = 0xe4dacf
     finish: u32 = 0
     opening: u32 = 0
+    // Zero span uses the proportional profile from older documents.
+    span: f32 = 0.0
+    offset: f32 = 0.0
+    sill: f32 = 0.0
+    head: f32 = 0.0
     trim: u32 = 1
     cost: u32 = 0
 }

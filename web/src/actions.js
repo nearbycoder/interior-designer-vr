@@ -1,3 +1,4 @@
+import { openOpening, installOpening, updateOpening, viewOpening } from './openings.js'
 import { align, spaceChange } from './spacing.js'
 import { designOf, payload } from './models.js'
 import { families, sku, unpack } from '../../content/catalog.mjs'
@@ -21,6 +22,7 @@ export function change(a,el){
   const n=Number(el.value)
   const v=el.type==='checkbox'?el.checked:el.type==='color'?parseColor(el.value):Number.isNaN(n)?el.value:n
   let ok=true
+  if(k.startsWith('frame-'))return updateOpening(a,k.slice(6),n)
   if(k.startsWith('space-'))return spaceChange(a,k.slice(6),n)
   if(k.startsWith('run-')){updateRun(a,k.slice(4),v);a.draw();return}
   switch(k){
@@ -139,6 +141,10 @@ export async function action(a,name,d) {
       saveLibrary()
       return
     }
+    case 'configure-opening':return openOpening(a,Math.min(a.wall,3))
+    case 'frame-reset':return updateOpening(a,'default')
+    case 'frame-install':return installOpening(a)
+    case 'frame-see':viewOpening(a);a.draw();return
     case 'fitted':return openRun(a,undefined,id||0)
     case 'bay':a.run.index=id;return a.draw()
     case 'run-find':

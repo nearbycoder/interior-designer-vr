@@ -49,12 +49,13 @@ fn Game.fit_run(mut g: Game,mut a: [f32],install: bool) -> u32 {
     let r=p.rooms[g.room.to_u64()]
     let wall=if side%2==0 {r.w} else {r.d}
     let opening=r.sides[side.to_u64()].opening
+    let ap=r.aperture(side.to_u64())
     let cell=length/count.to_f32()
     let min=if kind==0 {0.40f32} else {0.47f32}
     let max=if kind==0 {1.20f32} else if kind==4 {2.40} else {2.15}
     if cell<min-0.0001 || cell>max+0.0001 {return BAD_MODULE}
     if center.abs()+length*0.5>wall*0.5-0.009 || height>r.h+0.001 || height<0.65 {return OUTSIDE}
-    if opening is 2 | 3 {return NEEDS_WALL}
+    if opening==3 || (opening==2 && (center-ap.offset).abs()-length*0.5<ap.span*0.5) {return NEEDS_WALL}
     if kind==0 && p.mode==CAREER && unlocked(g.firm)==0 && (stone is 6 | 26 || tile is 7 | 27) {return LOCKED}
     let group=p.next
     let hours=0u32
@@ -63,8 +64,8 @@ fn Game.fit_run(mut g: Game,mut a: [f32],install: bool) -> u32 {
         if !std.f32.is_finite(option) || option<0.0 || option>4.0 {return INVALID}
         let unit=fitted_id(kind,option.to_u32())
         let pos=center+(j.to_f32()+0.5)*cell-length*0.5
-        let spans_window=opening==5 && pos.abs()-cell*0.5<wall*0.327
-        if spans_window && (kind!=0 || unit==FRIDGE || uppers || tile>0) {return NEEDS_WALL}
+        let spans_window=opening==5 && (pos-ap.offset).abs()-cell*0.5<ap.span*0.5
+        if spans_window && (kind!=0 || unit==FRIDGE || uppers || tile>0 || ap.sill<0.85) {return NEEDS_WALL}
         if (unit==FRIDGE && cell<0.60) || (unit==RANGE && cell<0.50) || (unit==SINK && cell<0.50) {return BAD_MODULE}
         let parts=if kind==4 {3u64} else if kind==0 && unit!=FRIDGE {1+(if uppers {1} else {0})+(if tile>0 {1} else {0})} else {1}
         if p.pieces.len()+parts>MAX_PIECES {return CAPACITY}

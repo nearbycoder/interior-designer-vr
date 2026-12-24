@@ -184,7 +184,9 @@ fn Plan.valid(p: Plan, v: Piece) -> u32 {
         for i in 0..4u64 {
             let o = r.sides[i].opening
             if o != 1 && o != 4 { continue }
-            let door = Piece { w: if o == 1 { 1.0 } else { 1.6 }, h: 2.12, d: 0.55 }
+            let q=r.aperture(i)
+            let along=if i<2 {q.offset} else {-q.offset}
+            let door=Piece {x:along,z:along,w:q.span,h:std.f32.min(2.12,q.head),d:0.55}
             door.on_wall(r,i.to_u32())
             if overlaps(v,door) { return 3 }
         }

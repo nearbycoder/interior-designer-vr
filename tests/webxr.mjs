@@ -118,6 +118,12 @@ export async function emulation(run,url,fast){
         assert.match(await input(146,537),/North wall/)
         await shot('xr-spacing')
         assert.match(await input(506,567),/Reference piece/)
+        assert.match(await input(751,671),/Edit opening/)
+        assert.match(await input(205,582),/Opening/)
+        assert.match(await input(463,154),/East wall/)
+        assert.match(await input(555,340),/Top height/)
+        await shot('xr-elevation')
+        assert.match(await input(826,574),/Fitted kitchen/)
       }
       assert.match(await input(98,676),/Dollhouse/)
       assert.match(await input(362,240),/Model tools/)
@@ -140,7 +146,10 @@ export async function emulation(run,url,fast){
         assert.ok(Math.abs(plan.rooms[0].w-4.31)<0.005)
         assert.ok(Math.abs(plan.rooms[0].d-3.5)<0.005)
         assert.doesNotMatch(JSON.stringify(plan),/1\.377|planeSpace|anchor/)
-      }else assert.equal(plan.pieces.length,before.value.pieces.length+1)
+      }else{
+        assert.equal(plan.pieces.length,before.value.pieces.length+1)
+        if(!hands)assert.ok(plan.rooms[0].sides[1].head>1)
+      }
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
   await run('A seated player reviews a career offer, paints, presents and reopens the portfolio',async({page,ready,action,pick,shot,sheet})=>{

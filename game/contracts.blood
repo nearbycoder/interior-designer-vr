@@ -89,8 +89,8 @@ fn Plan.neighbor(p: Plan, room: u64, face: u32) -> Option<u64> {
 }
 
 fn Plan.connect(mut p: Plan, a: u64, face: u32, opening: u32) {
-    p.rooms[a].sides[face.to_u64()].opening = opening
-    if p.neighbor(a,face) is .Some(b) { p.rooms[b].sides[((face+2)%4).to_u64()].opening = opening }
+    p.rooms[a].sides[face.to_u64()].set_frame(opening,Aperture {})
+    if p.neighbor(a,face) is .Some(b) { p.rooms[b].sides[((face+2)%4).to_u64()].set_frame(opening,Aperture {}) }
 }
 
 fn Plan.append(mut p: Plan, from: u64, face: u32, use_id: u32, extent: f32, old: bool) -> bool {

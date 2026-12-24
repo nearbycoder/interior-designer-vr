@@ -10,6 +10,7 @@ import { messages } from './studio.js'
 import { runs, appliances, topChoices, hasWorktop, openRun, prepareRun, updateRun, installRun, closeRun, seekRun } from './fitted.js'
 import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
+import { openOpening, closeOpening, installOpening, prepareOpening, updateOpening, limits, adjustable, glazed } from './openings.js'
 import { directions, spacing, references, allowed, align } from './spacing.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
@@ -97,6 +98,7 @@ export class XRMenu {
       this.bench=null
     }
     if(!page.startsWith('fit'))closeRun(this.a)
+    if(page!=='opening')closeOpening(this.a)
     this.page=page
     this.refresh()
   }
@@ -488,7 +490,27 @@ export class XRMenu {
     this.pair(291,['Wall',walls[side],k=>{this.side=wrap(side+k,4);a.wall=this.side}],['Opening',openings[current],k=>a.op('opening',side,wrap(current+k,openings.length))])
     this.pair(385,['New room',roles[this.role],k=>this.role=wrap(this.role+k,roles.length)],['Extension',length(this.extent,a.prefs),k=>this.extent=range(this.extent,k,0.25,2.5,12)])
     this.row(483,[['Add room',()=>{if(a.op('extend',side,this.role,this.extent))this.call(4)},true],['Clear furniture',()=>this.confirm('Clear this room?','Remove all unlocked pieces from this room. You can undo this change.','Clear room',()=>a.op('clear'))],['Remove room',()=>this.confirm('Remove room?','This removes the room and its contents. You can undo this change.','Remove',()=>a.op('demolish')),false,a.status.room===0]])
-    this.row(561,[['Fitted kitchen',()=>this.startFit(0)],['Fitted storage',()=>this.startFit(1)]],55)
+    this.row(561,[['Edit opening',()=>{
+      openOpening(a,side)
+      if(this.view===0)this.call(4)
+      this.go('opening')
+    }],['Fitted kitchen',()=>this.startFit(0)],['Fitted storage',()=>this.startFit(1)]],55)
+  }
+  page_opening(){
+    const {a}=this,q=a.frame,trial=prepareOpening(a)
+    const set=(key,value)=>updateOpening(a,key,value)
+    const dim=(key,name)=>[name,length(q[key],a.prefs),k=>set(key,range(q[key],k,this.frameStep||.05,...limits(q)[key]))]
+    this.pair(111,['Wall',walls[q.side],k=>{this.side=wrap(q.side+k,4);set('side',this.side)}],['Opening',openings[q.profile],k=>set('profile',wrap(q.profile+k,6))])
+    if(adjustable(q)){
+      this.pair(204,dim('span','Clear width'),dim('offset','Center offset'))
+      this.pair(297,dim('head','Top height'),glazed(q)?dim('sill','Sill height'):['Mounting',q.shared?'Shared wall':'Exterior',()=>this.notice('Heights start at the floor')])
+      this.step(32,391,463,'Step',length(this.frameStep||.05,a.prefs),this.choose(this.frameStep||.05,[.01,.05,.1,.25],x=>this.frameStep=x))
+      this.button(518,395,220,72,'Automatic',()=>set('default'))
+      this.button(750,395,242,72,'Turn model',()=>this.call(6,45),false,this.view!==3)
+    }else this.paragraph('Choose a window, glazing, doorway or arch to set an exact width, height and offset.',276)
+    const text=trial.message||((q.shared?'Shared wall':'Exterior')+'   ·   '+trial.area.toFixed(2)+' m² net'+(a.priced?'   ·   '+moneyDelta(trial.cost)+'   ·   '+trial.hours+' h':''))
+    this.text(text,32,509,25,trial.message?'#9c3549':grey,'left',940)
+    this.row(544,[['Back',()=>this.go('build')],['Preview',()=>this.call(2,0),false,!trial.shown],['Apply',()=>{if(installOpening(a))this.go('build')},true,!!trial.status]],66)
   }
   startFit(kind){
     openRun(this.a,this.side,kind)

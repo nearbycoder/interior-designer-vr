@@ -1,5 +1,6 @@
 import morphdom from 'morphdom'
 import { Studio } from './studio.js'
+import { closeOpening, prepareOpening } from './openings.js'
 import { closeRun } from './fitted.js'
 import { Vault, decodeDesign } from './storage.js'
 import { Scene } from './scene.js'
@@ -58,6 +59,8 @@ export async function studioApp(exit) {
     if(!a.active||!a.plan)return
     if(a.xr){a.xr.refresh();return}
     if(a.tab!=='fitted')closeRun(a)
+    if(a.tab!=='opening')closeOpening(a)
+    else prepareOpening(a)
     const old=$('[data-scroll]',ui)
     const maintain=a.record.id===lastProject&&lastTab===a.tab
     const scroll=maintain?old?.scrollTop||0:0

@@ -75,14 +75,14 @@ export function updateRun(a,key,value){
 // Split each wall at the openings and the footprints that could obstruct a bay.
 // These are suggestions. Blood validates the exact fit before a run can be used.
 export function wallGaps(a,side){
-  const w=wallSize(a.r,side),opening=a.r.sides[side].opening
-  if(opening===2||opening===3)return []
+  const w=wallSize(a.r,side),surface=a.r.sides[side],opening=surface.opening
+  if(opening===3||opening===2&&!surface.span)return []
   let spans=[[-w/2+0.065,w/2-0.065]]
   const split=(center,rad)=>{
     const start=center-rad-0.058,end=center+rad+0.058
     spans=spans.flatMap(([a,b])=>b<=start||a>=end?[[a,b]]:[[a,Math.min(start,b)],[Math.max(end,a),b]].filter(([l,r])=>r-l>=0.55))
   }
-  if(opening)split(0,opening===1?0.5:opening===4?0.8:w*0.327)
+  if(opening)split(surface.offset||0,surface.span?surface.span/2:opening===1?0.5:opening===4?0.8:w*0.327)
   const sign=side>=2?-1:1
   const deep=wallSize(a.r,side+1)/2
   for(const v of a.plan.pieces){
@@ -131,8 +131,8 @@ export function openRun(a,side,kind=0){
   }
 }
 
-export function faceWall(a){
-  const f=a.run,c=a.camera,r=a.r
+export function faceWall(a,f=a.run){
+  const c=a.camera,r=a.r
   const [x,z]=[[0,-1],[1,0],[0,1],[-1,0]][f.side]
   const extent=wallSize(r,f.side+1)*0.5
   const w=wallSize(r,f.side)

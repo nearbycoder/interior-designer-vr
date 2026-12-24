@@ -68,33 +68,33 @@ fn Drawing.picture(mut d: Drawing,mut w: bxr.World,v: Piece) {
 }
 
 fn Drawing.opening(mut d: Drawing, mut w: bxr.World, f: u32, c: u32,
-                   width: f32,h: f32,depth: f32,clear: f32,arched: bool,trim: u32) {
-    let height = std.f32.min(2.3f32,h*0.896)
-    let side = (width-clear)*0.5
-    let offset = (width+clear)*0.25
+                   width: f32,h: f32,depth: f32,clear: f32,arched: bool,trim: u32,shift: f32=0.0,head: f32=0.0) {
+    let height=if head>0.0 {head} else {std.f32.min(2.3f32,h*0.896)}
     for k in 0..2u64 {
         let s = sign_at(k)
+        let side=(width-clear)*0.5-s*shift
+        let offset=(width-side)*0.5
         d.box(mut w,f,c,s*offset,h*0.5,0.0,side,h,depth)
         if trim!=0 {
-            d.box(mut w,28,pale(c),s*(clear*0.5+0.026),height*0.5,depth*0.5,0.055,height,0.028,0.004)
+            d.box(mut w,28,pale(c),shift+s*(clear*0.5+0.026),height*0.5,depth*0.5,0.055,height,0.028,0.004)
             d.box(mut w,28,pale(c),s*offset,0.073,depth*0.5,side,0.146,0.047)
         }
     }
-    d.box(mut w,f,c,0.0,(height+h)*0.5,0.0,clear,h-height,depth)
+    d.box(mut w,f,c,shift,(height+h)*0.5,0.0,clear,h-height,depth)
     if arched {
         let radius = clear*0.5
         // The curved soffit is backed by small piers so it reads as a cut through the wall.
         let steps = if d.simple { 12u64 } else { 30u64 }
         for k in 0..steps {
             let angle = (k.to_f32()+0.5)*PI/steps.to_f32()
-            let dx = radius*std.f32.cos(angle)
+            let dx = shift+radius*std.f32.cos(angle)
             let dy = radius*std.f32.sin(angle)
             let thick = radius*PI/steps.to_f32()+0.003
             d.box(mut w,f,c,dx,height-(radius-dy)*0.5,0.0,thick*std.f32.sin(angle)+0.003,radius-dy+0.016,depth)
             d.box(mut w,28,pale(c),dx,height-radius+dy,0.0,thick,0.089,depth+0.022,0.003,0.0,0.0,degrees(angle)-90.0)
         }
     } else if trim!=0 {
-        d.box(mut w,28,pale(c),0.0,height+0.028,depth*0.5,clear+0.111,0.064,0.028,0.004)
+        d.box(mut w,28,pale(c),shift,height+0.028,depth*0.5,clear+0.111,0.064,0.028,0.004)
     }
 }
 

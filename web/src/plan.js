@@ -2,6 +2,7 @@ import { roles } from '../../content/catalog.mjs'
 import { bounds, clamp } from './camera.js'
 import { $, icon, ib, escape, download, pieceName, color } from './ui.js'
 import { length, typeOf, SURFACE } from './workspace.js'
+import { aperture } from './openings.js'
 import { planSpacing } from './spacing.js'
 import { messages } from './studio.js'
 const precision=v=>+v.toFixed(4)
@@ -10,12 +11,12 @@ function edge(room,i,idx) {
   const width=i%2?room.d:room.w
   const size=i%2?room.w:room.d
   const opening=room.sides[i].opening
-  const span=[0,1,width-0.38,width,1.6,width*0.654][opening]
+  const {span,offset}=aperture(room,i)
   let detail=''
-  if(opening===1)detail='<path d="M-.5 0V1A1 1 0 0 0 .5 0" fill="none" stroke="#635852" stroke-width=".018"/>'
+  if(opening===1)detail='<path d="M'+(-span/2)+' 0V'+span+'A'+span+' '+span+' 0 0 0 '+(span/2)+' 0" fill="none" stroke="#635852" stroke-width=".018"/>'
   if([2,5].includes(opening))detail='<path d="M'+(-span/2)+' -.026h'+span+'v.052h-'+span+'z" fill="#b7d0d5" stroke="#577884" stroke-width=".016"/>'
-  if(opening===4)detail='<path d="M-.8 0H.8" fill="none" stroke="#88715c" stroke-width=".018" stroke-dasharray=".06 .05"/>'
-  return '<g transform="rotate('+i*90+') translate(0 '+(-size/2-0.03)+')" data-face="'+(idx*8+i)+'"><path d="M'+(-width/2-0.06)+' 0H'+(-span/2)+'M'+(span/2)+' 0H'+(width/2+0.06)+'" stroke="#372e29" stroke-width=".09"/>'+detail+'<path d="M'+(-width/2)+' 0H'+(width/2)+'" stroke="transparent" stroke-width=".19"/></g>'
+  if(opening===4)detail='<path d="M'+(-span/2)+' 0H'+(span/2)+'" fill="none" stroke="#88715c" stroke-width=".018" stroke-dasharray=".06 .05"/>'
+  return '<g transform="rotate('+i*90+') translate(0 '+(-size/2-0.03)+')" data-face="'+(idx*8+i)+'"><path d="M'+(-width/2-0.06)+' 0H'+(offset-span/2)+'M'+(offset+span/2)+' 0H'+(width/2+0.06)+'" stroke="#372e29" stroke-width=".09"/><g transform="translate('+offset+' 0)">'+detail+'</g><path d="M'+(-width/2)+' 0H'+(width/2)+'" stroke="transparent" stroke-width=".19"/></g>'
 }
 function object(a,v,download=false) {
   const r=a.scope.rooms[v.room],{w,d}=v
@@ -28,7 +29,7 @@ function object(a,v,download=false) {
   return '<g data-piece="'+v.id+'" stroke="'+(sel?'#891c42':'#574237')+'" stroke-width="'+(sel?0.063:0.022)+'" fill="'+fill+'" fill-opacity="'+(f.mount===1?0.32:ring?0.62:0.86)+'" transform="translate('+(v.x+r.x)+' '+(v.z+r.z)+') rotate('+(-v.angle)+')"><title>'+escape(pieceName(a.scope,v))+'</title>'+shape+lines+'</g>'
 }
 function layout(a,exporting=false){
-  const rooms=a.scope.rooms
+  const rooms=!exporting&&(a.tab==='opening'||a.tab==='fitted')?a.g.read(5).rooms:a.scope.rooms
   const b=bounds(rooms)
   const pan=exporting?null:a.pan
   const w=b.w+2.1,h=b.d+2.1

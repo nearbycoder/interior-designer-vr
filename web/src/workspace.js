@@ -159,6 +159,7 @@ export class Workspace {
     this.scene.grid=this.prefs.grid
     this.scene.guides=true
     this.runPreview=null
+    this.wallPreview=null
     this.tab=this.priced&&!record?'brief':''
     this.linkOrigin=0
     this.marked=[]
@@ -214,7 +215,7 @@ export class Workspace {
     }
     if(op==='room'){
       if(!keepRoller){
-        this.tab=['inspect','spacing','surface'].includes(this.tab)?'':this.tab
+        this.tab=['inspect','spacing','surface','opening','fitted'].includes(this.tab)?'':this.tab
         this.wall=0
         this.brush={...this.r.sides[0]}
       }
@@ -227,6 +228,7 @@ export class Workspace {
       this.scene.guides=!this.status.before
       this.scene.grid=!this.status.before&&this.prefs.grid
     }
+    if(['undo','redo','before'].includes(op)&&this.tab==='opening')this.tab='build'
     if(!this.selected&&['inspect','spacing'].includes(this.tab))this.tab=''
     if((op==='buy'||op==='copy'||op==='arrange')&&this.selected)this.tab='inspect'
     if(this.status.room!==previousRoom||['room','demolish','extend','resize'].includes(op)){

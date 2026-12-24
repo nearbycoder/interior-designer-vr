@@ -3,6 +3,7 @@ import {clients} from '../../content/world.mjs'
 import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitted.js'
 import {portrait,challenge,suggestion} from './advice.js'
 import {escape as esc,icon,ib,photo,piecePhoto,productName,pieceName,money,color,dots,options,moneyDelta} from './ui.js'
+import {adjustable,glazed,limits,prepareOpening,elevation} from './openings.js'
 import {spacingPanel} from './spacing.js'
 import {button,menuList} from './chrome.js'
 import {length,angle,facts,typeOf,clock,walls,openings,trims,awards,teams,studioNames,expansionCosts} from './workspace.js'
@@ -129,7 +130,7 @@ function build(a) {
     <small>${(r.w*r.d).toFixed(1)} m² in this room</small></div>${button('view','Plan','','chip','data-view="plan"')}</div>
     ${section('Fitted furniture',pair(button('fitted','Plan a kitchen','pencil-ruler','row-btn','data-id="0"'),button('fitted','Add storage','plus','row-btn','data-id="1"')))}
     ${section('Room dimensions',choose('role','Room use',roles,r.use_id)+pair(number('width','Width',r.w,2,18,0.1),number('height','Height',r.h,2.35,6,0.05),number('depth','Depth',r.d,2,18,0.1))+button('resize','Resize room','','row-btn wide'))}
-    ${section('Architecture',choose('build-wall','Wall',walls.slice(0,4),side)+choose('opening','Opening',openings,s.opening)+button('surface','Paint & trim','paint-roller','row-btn wide'))}
+    ${section('Architecture',choose('build-wall','Wall',walls.slice(0,4),side)+choose('opening','Opening',openings,s.opening)+pair(button('configure-opening','Edit opening','door-open','row-btn'),button('surface','Paint & trim','paint-roller','row-btn')))}
     ${section('Add a connected room',pair(choose('extension','Use',roles,a.extension??2),number('extent','Depth',a.extent??4.5,2.5,12,0.1))+button('extend','Extend '+walls[side].split(' ')[0].toLowerCase(),'plus','btn dark wide',''+(a.plan.rooms.length>=12?'disabled':''))+info('A matching doorway connects the rooms. Shared walls resize together.'))}
     ${section('In this room · '+rows.length,'<div class="inventory">'+rows.map(v=>'<button data-action="pick" data-id="'+v.id+'">'+piecePhoto(v)+'<span>'+esc(pieceName(a.plan,v))+'</span>'+icon(v.locked?'lock':'chevron-right')+'</button>').join('')+'</div>'+
     (rows.length?button('clear','Clear unlocked items','trash-2','row-btn wide danger'):'')+
@@ -210,10 +211,10 @@ function sunshine(a){
 }
 
 export function panel(a){
-  const panels={spacing:['Spacing & alignment',spacingPanel],fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
+  const panels={opening:['Edit opening',openingPanel],spacing:['Spacing & alignment',spacingPanel],fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
   if(!panels[a.tab])return ''
   const [label,render]=panels[a.tab]
-  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='spacing'?ib('arrow-left','inspect','Back to piece'):a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):a.tab==='fitted'?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
+  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='spacing'?ib('arrow-left','inspect','Back to piece'):a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):['fitted','opening'].includes(a.tab)?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
 }
 
 const stoneOptions=id=>Array.from(new Set([...topChoices,id])).map(n=>({id:n,name:finishes[n-1]}))
@@ -242,4 +243,21 @@ function fitted(a){
       '<div class="tones">'+tone('run-paint','Case',r.paint)+tone('run-hardware','Hardware',r.hardware)+'</div>'+
       (kitchen?'<div class="tones">'+tone('run-mineral','Counter',r.mineral)+(r.tile?tone('run-glaze','Tile',r.glaze):'')+'</div>':''))+
     section('Installation',check('run-linked','Link the finished pieces',r.linked)+info('Offsets run from left to right as you face the wall. The preview stays separate until you install. Undo removes the entire run.'))
+}
+
+function openingPanel(a){
+  const q=a.frame,trial=prepareOpening(a)
+  const dims=limits(q)
+  const num=(k,name)=>number('frame-'+k,name,q[k],+dims[k][0].toFixed(4),+dims[k][1].toFixed(4),.01)
+  const warn=trial.message?'<p class="fit-warn" role="status">'+esc(trial.message)+'</p>':''
+  const detail=trial.shown?trial.area.toFixed(2)+' m² net'+(a.priced?' · '+trial.hours+' h · '+moneyDelta(trial.cost):''):'Check the opening'
+  return '<div class="fit-summary">'+warn+'<div><strong>'+detail+'</strong>'+button('frame-install','Apply','check','btn wine',trial.status?'disabled':'')+'</div></div>'+
+    section('Inside elevation',elevation(q)+
+      pair(choose('frame-side','Wall',walls.slice(0,4),q.side),choose('frame-profile','Opening',openings,q.profile))+
+      info(q.shared?'Dimensions are in metres. The other room will get a matching opening.':'Dimensions are in metres. This wall faces outside.'),button('frame-see','Face wall','eye','mini'))+
+    (adjustable(q)?section('Frame',pair(num('span','Clear width'),num('offset','Center offset'))+
+      (glazed(q)?pair(num('sill','Sill height'),num('head','Top height')):num('head','Top height'))+
+      info('A positive offset moves the opening to the right as you face the wall. Leave at least 12 cm for the frame on each side and at the top.'),
+      button('frame-reset','Automatic','rotate-ccw','mini')):'')+
+    section('Installation',info('Apply once to commit this preview. Finish costs use the net wall area. Undo restores both rooms.'))
 }
