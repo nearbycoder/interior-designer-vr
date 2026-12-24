@@ -216,12 +216,16 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         a[2]=if code==UNCHANGED {0.0} else {1.0}
         return 0
     }
-    if op == 30 {
+    if op == 30 || op == 54 {
         if g.before || g.plan.complete || g.plan.mode == SHOWCASE { return SEALED }
         let .Some(v) = g.plan.find_piece(g.selected) else { return NO_PIECE }
         if v.locked { return LOCKED }
         let prev=v
-        transform(g.plan,mut v,a)
+        if op==54 {
+            g.preview=false
+            let code=g.plan.slide(mut v,a)
+            if code!=0 {return code}
+        } else {transform(g.plan,mut v,a)}
         g.preview = true
         g.ghost = v
         if prev.group!=0 || prev.support() {
@@ -231,6 +235,8 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         g.dirty = true
         a[0] = v.x
         a[1] = v.z
+        a[2] = v.y
+        a[3] = v.angle
         return g.invalid
     }
     if op == 31 {

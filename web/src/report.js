@@ -5,16 +5,15 @@ import {capture} from './photography.js'
 
 export function projectReport(a){
   const data=schedule(a.plan,a.record.start,a.report,a.g.read(6))
-  Object.assign(data,{prefs:{...a.prefs},reserve:10,name:a.name,photo:a.record.cover||''})
+  Object.assign(data,{prefs:{...a.prefs},reserve:10,parts:a.g.survey(),name:a.name,photo:a.record.cover||''})
   try{data.photo=capture(a,{mode:'walk',size:1440,before:false})}catch{}
-  const pages=a.quiet?sections.slice(0,4):sections
-  const tabs=pages.map((label,i)=>'<button data-report-page="'+i+'">'+label+'</button>').join('')
+  const tabs=sections.map((label,i)=>a.quiet&&i===4?'':'<button data-report-page="'+i+'">'+label+'</button>').join('')
   const el=modal('<style>'+reportStyle+'</style><div class="ps-controls"><div class="ps-bar"><div><div class="kicker">Project report</div>'+
     '<h2 id="dialog-heading">'+escape(a.name)+'</h2></div>'+
     '<button data-save-csv class="btn secondary">'+icon('table-2')+'CSV</button><button data-save-report class="btn wine">'+icon('file-down')+'Save HTML</button></div>'+
     '<div class="ps-bar"><nav aria-label="Report sections">'+tabs+'</nav>'+
     '<label><span>Offcuts</span><select aria-label="Offcut allowance" data-reserve>'+options([0,5,10,15,20].map(id=>({id,name:id+'%'})),data.reserve)+'</select></label></div></div>'+
-    '<div class="ps-scroll"></div><div class="ps-help">Both downloads include all sections. Open the HTML file in your browser to print or save a PDF. CSV measurements are metric.</div>','project-report')
+    '<div class="ps-scroll"></div><div class="ps-help">HTML includes the drawings and prints to PDF. CSV includes the schedules in metric units.</div>','project-report')
   const main=$('.ps-scroll',el)
   let section=0
   function show(i){

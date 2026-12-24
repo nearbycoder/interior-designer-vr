@@ -68,8 +68,8 @@ export function updateOpening(a,key,n){
   }
   prepareOpening(a)
   if(!a.xr){
-    a.draw()
     if(key==='side'||key==='profile')viewOpening(a)
+    a.draw()
   }
 }
 export function viewOpening(a){
@@ -83,6 +83,11 @@ export function openOpening(a,side){
   a.tool='select'
   if(!a.xr){
     a.tab='opening'
+    if(a.view==='plan'&&a.elevation>=0){
+      viewOpening(a)
+      a.draw()
+      return
+    }
     a.setView('walk',false)
     a.draw()
     viewOpening(a)

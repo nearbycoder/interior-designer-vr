@@ -1,0 +1,139 @@
+/// Measured drawings share the part generators used by the immersive renderer.
+/// Coordinates here are in metres in each piece's own frame. Surveying never
+/// changes the live World, selection, light list or the current placement preview.
+namespace maison
+
+struct SurveyPart {
+    id: u32
+    shape: u32
+    finish: u32
+    color: u32
+    center: math.Vec3
+    size: math.Vec3
+    rot: math.Quat
+    radius: f32
+}
+
+fn Drawing.profiles(mut d: Drawing,p: Plan,room: u32) {
+    let w=bxr.World.new()
+    for i in 0..p.rooms.len() {
+        if room!=MAX_ROOMS.to_u32() && i.to_u32()!=room {continue}
+        let r=p.rooms[i]
+        for j in 0..4u64 {
+            d.owner=SURFACE_ID+i.to_u32()*8+j.to_u32()
+            let width=if j%2==0 {r.w} else {r.d}
+            d.wall(mut w,r.sides[j],width,r.h,r.aperture(j))
+        }
+    }
+    for v in p.pieces {
+        if room!=MAX_ROOMS.to_u32() && v.room!=room {continue}
+        d.owner=v.id
+        if v.model>0 {d.custom(mut w,v,p.models[v.model.to_u64()-1],false,0)}
+        else {d.furniture(mut w,v)}
+    }
+}
+
+/// Fifteen floats per row. The required size is returned even when the supplied
+/// slice is too small, so the caller can reuse the ordinary transfer buffer.
+@export("bxr_sections")
+pub fn bxr_sections(h: u64,kind: u32,room: u32,mut out: [f32]) -> u32 {
+    let (lease,s)=open(h)
+    let d=Drawing {survey:true}
+    let index=std.num.min(room,MAX_ROOMS.to_u32())
+    if kind==1 {d.profiles(s.game.start,index)}
+    else if kind==5 && s.game.showing_draft {d.profiles(s.game.draft,index)}
+    else {d.profiles(s.game.plan,index)}
+    let n=d.parts.len()*15
+    if n<=out.len() {
+        for i in 0..d.parts.len() {
+            let a=d.parts[i]
+            let slot=i*15
+            out[slot]=a.id.to_f32()
+            out[slot+1]=a.shape.to_f32()
+            out[slot+2]=a.finish.to_f32()
+            out[slot+3]=a.color.to_f32()
+            out[slot+4]=a.center.x
+            out[slot+5]=a.center.y
+            out[slot+6]=a.center.z
+            out[slot+7]=a.size.x
+            out[slot+8]=a.size.y
+            out[slot+9]=a.size.z
+            out[slot+10]=a.rot.x
+            out[slot+11]=a.rot.y
+            out[slot+12]=a.rot.z
+            out[slot+13]=a.rot.w
+            out[slot+14]=a.radius
+        }
+    }
+    close(move lease,move s)
+    n.to_u32()
+}
+
+fn Piece.along(v: Piece,side: u32) -> f32 {
+    match side {0=>v.x,1=>v.z,2=>-v.x,_=>-v.z}
+}
+
+/// Nearest edge, centre or baseline wins, independent of insertion order
+/// except for ties. Never change depth while editing an elevation.
+@derive(Copy)
+struct GuideAxis {
+    raw: f32
+    value: f32
+    tolerance: f32 = 0.044
+}
+fn GuideAxis.at(mut a: GuideAxis,t: f32) {
+    let gap=(t-a.raw).abs()
+    if gap<a.tolerance {
+        a.value=t
+        a.tolerance=gap
+    }
+}
+
+fn Plan.slide(p: Plan,mut v: Piece,values: [f32]) -> u32 {
+    let face=uint(values[0],4)
+    if face>3 {return INVALID}
+    let r=p.rooms[v.room.to_u64()]
+    let mounted=v.mount()==2
+    if mounted && r.nearest(v.x,v.z)!=face {return NEEDS_WALL}
+    let step=clamp(values[3],0.0,0.5)
+    let u=GuideAxis {raw:values[1],value:round_to(values[1],step)}
+    let y=GuideAxis {raw:values[2],value:round_to(values[2],step)}
+    let width=if face%2==0 {r.w} else {r.d}
+    let half=v.span(wall_yaw(face))
+    let edge=width*0.5-half-if mounted {0.01f32} else {0.0f32}
+    if values[4]>0.0 {
+        u.at(-edge)
+        u.at(edge)
+        u.at(0.0)
+        y.at(0.0)
+        y.at(r.h-v.h)
+        let ap=r.aperture(face.to_u64())
+        if ap.span>0.0 {
+            u.at(ap.offset)
+            u.at(ap.offset+ap.span*0.5+half)
+            u.at(ap.offset-ap.span*0.5-half)
+            y.at(ap.sill)
+            y.at(ap.head-v.h)
+        }
+        for q in p.pieces {
+            if q.room!=v.room || v.id==q.id || p.follows(v,q) {continue}
+            if q.mount()==2 && r.nearest(q.x,q.z)!=face {continue}
+            let other=q.along(face)
+            let dx=q.span(wall_yaw(face))
+            u.at(other)
+            for j in 0..2u64 {
+                u.at(other+sign_at(j)*(dx+half))
+                u.at(other+sign_at(j)*(dx-half))
+            }
+            y.at(q.y)
+            y.at(q.y+q.h-v.h)
+            y.at(q.y+(q.h-v.h)*0.5)
+        }
+    }
+    let pos=u.value*if face<2 {1.0f32} else {-1.0f32}
+    if face%2==0 {v.x=pos} else {v.z=pos}
+    if mounted {v.on_wall(r,face)}
+    if mounted || v.mount()==3 {v.y=clamp(y.value,0.0,r.h-v.h)}
+    if v.mount()==4 {p.rest(mut v)}
+    0
+}

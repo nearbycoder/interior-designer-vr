@@ -1,0 +1,45 @@
+#plan-view{overflow:hidden;container-name:paper;container-type:size}
+.drawing-tools,.drawing-tools>div,.drawing-tools button,.sheet-pick{display:flex;align-items:center;gap:5px}
+.drawing-tools{position:absolute;top:var(--pad);right:var(--pad);gap:7px}
+.drawing-tools>div,.sheet-pick{padding:4px;background:var(--frost);backdrop-filter:blur(15px);border-radius:30px;box-shadow:var(--shadow);min-height:43px}
+.drawing-tools button,.sheet-pick{position:relative;color:var(--ink);font-size:12px;font-weight:650;padding-inline:12px;gap:7px;justify-content:center;white-space:nowrap}
+.drawing-tools button{height:35px;border-radius:25px;min-width:35px}
+.drawing-tools .icon{width:16px;height:16px}
+.drawing-tools button:hover,.sheet-pick:hover{color:var(--wine)}
+.drawing-tools button[aria-pressed=true]{background:var(--wine);color:#fffdf8}
+.sheet-pick select{position:absolute;inset:0;height:100%;width:100%;opacity:0;cursor:pointer}
+.sheet-pick:focus-within{outline:2px solid var(--wine)}
+.sheet-pick .icon:nth-of-type(2){width:12px}
+#drawing .ink{pointer-events:none}
+#drawing [data-piece]:hover>rect{stroke:var(--wine);stroke-width:.038;fill:#962d451f}
+#drawing[data-elevation] [data-face]:hover{cursor:crosshair}
+#drawing[data-elevation] [data-piece]:hover .ink{stroke:var(--wine);stroke-opacity:1}
+#drawing[data-elevation] [data-piece]:hover .ink path{stroke-width:.014}
+#drawing .selected-bounds{pointer-events:none}
+@container paper (max-width:1100px){
+  .drawing-tools{top:calc(var(--pad) + 57px);left:50%;right:auto;transform:translateX(-50%)}
+  .drawing-frame{top:calc(var(--pad) + 108px)}
+}
+@container paper (max-width:520px){
+  .drawing-tools{top:calc(var(--pad) + 48px)}
+  .drawing-tools>div,.sheet-pick{gap:1px;min-height:38px;padding-block:3px}
+  .drawing-tools button,.sheet-pick{font-size:11px;padding-inline:8px;gap:4px}
+  .drawing-tools button{min-width:31px;height:32px}
+  .drawing-frame{top:100px}
+  .plan-buttons{top:calc(50% + 20px)}
+  .sheet-pick .icon:first-child{display:none}
+}
+@container paper (max-width:365px){
+  .drawing-tools .icon{display:none}
+  .sheet-pick .icon:nth-of-type(2){display:block}
+  .drawing-tools button{min-width:30px;padding-inline:6px}
+}
+@container paper (max-height:370px){
+  .plan-buttons{flex-flow:row wrap;top:auto;bottom:3px;transform:none;border-radius:20px;padding:1px}
+  .plan-buttons .ib{height:27px;width:32px}
+  .drawing-frame,.blueprint-on.drawer-on .drawing-frame{right:6px;bottom:35px;left:6px}
+}
+@container paper (max-height:310px) and (min-width:525px){
+  .drawing-tools{left:12px;transform:none}
+  .drawing-frame,.blueprint-on.drawer-on .drawing-frame{top:106px}
+}

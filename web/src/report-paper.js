@@ -2,10 +2,11 @@ import {clients,properties,modes} from '../../content/world.mjs'
 import {roles,finishes,styles} from '../../content/catalog.mjs'
 import {walls,openings,trims,length} from './workspace.js'
 import {money,moneyDelta,escape as esc,color,pieceName,num} from './ui.js'
+import {elevationSheet} from './elevations.js'
 import {floorPreview} from './plan.js'
 import {orders} from './report-data.js'
 
-export const sections=['Overview','Finishes','Furniture','Openings','Budget & time']
+export const sections=['Overview','Finishes','Furniture','Openings','Budget & time','Elevations']
 const header=(k,title,detail='')=>'<div class="ps-title"><span>'+esc(k)+'</span><h3>'+esc(title)+'</h3>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'
 const table=(labels,rows)=>'<div class="ps-table"><table><thead><tr>'+labels.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
   rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
@@ -22,7 +23,7 @@ const amount=(n,quiet)=>quiet?[]:[money(n)]
 function overview(d){
   const {plan:p,report:r,q,rooms,prefs,name,photo}=d
   const site=properties[p.property],quiet=p.mode===9
-  const plan=floorPreview(p,name,prefs)
+  const plan=floorPreview(p,name,prefs,d.parts)
   return '<div class="ps-lead"><div class="ps-heading"><span>Project report &nbsp; · &nbsp; '+esc(modes[p.mode].name)+'</span>'+
     '<h2 id="report-name">'+esc(name)+'</h2><p>'+esc(styles[p.style].name)+' · '+esc(site.place)+'</p>'+
     (p.budget?'<p class="ps-brief">“'+esc(clients[p.client].brief)+'”<small>'+esc(clients[p.client].name)+'</small></p>':'')+'</div>'+
@@ -95,8 +96,24 @@ function budgetSheet(d){
       r.fee?'<div class="ps-lines">'+pair(p.complete?'Earned fee':'Estimated fee',money(r.fee))+'</div>':'')
 }
 
+function elevations(d){
+  const {plan,rooms,prefs,name,parts}=d
+  if(!parts)return ''
+  return rooms.map(({room,index,name:title})=>[0,2].map(first=>{
+    const intro=first||index?'':header('06  /  Drawings','Interior elevations','Views face each wall from inside. Pieces within '+length(1,prefs)+' of the wall are shown. Drawing scales vary. Use the marked dimensions.')
+    return '<section class="ps-walls">'+intro+[first,first+1].map(face=>{
+      const s=room.sides[face]
+      const label=[title,walls[face]].join('   /   ')
+      const desc=s.opening===3?'Open span':finishes[s.finish]+' · '+trims[s.trim]+(s.opening?' · '+openings[s.opening]:'')
+      return '<figure><figcaption><b>'+esc(label)+'</b><span>'+esc(desc)+'</span></figcaption>'+
+        elevationSheet({name,scope:plan,index,face,parts,prefs})+'</figure>'
+    }).join('')+'</section>'
+  }).join('')).join('')
+}
+
+
 export function reportBody(data,section=-1){
-  const pages=[overview,finishesSheet,furnitureSheet,framesSheet,budgetSheet]
+  const pages=[overview,finishesSheet,furnitureSheet,framesSheet,budgetSheet,elevations]
   return '<div class="spec-read">'+pages.map((render,i)=>{
     if(section!==-1&&section!==i)return ''
     const html=render(data)
@@ -124,6 +141,11 @@ export const reportStyle=`
 .spec-read small{display:block;color:var(--page-faint);font:500 11px/1.45 var(--body,system-ui,sans-serif);margin-top:3px}
 .spec-read .ps-brief small{margin-top:8px}
 .spec-read .ps-plan{width:100%;margin:0 0 29px;max-height:490px;border:1px solid var(--page-line);border-radius:11px;background:#f5efe7;padding:12px}
+.spec-read .ps-walls{margin:0}
+.spec-read .ps-walls figure{display:block;margin:26px 0 0;padding:0 0 15px;border:1px solid var(--page-line);border-radius:10px;overflow:hidden}
+.spec-read .ps-walls svg{display:block;width:100%;height:auto;max-height:390px}
+.spec-read .ps-walls figcaption{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;padding:13px 18px;background:#f7f2ec;margin-bottom:12px;font-size:13px}
+.spec-read .ps-walls figcaption span{color:var(--page-faint)}
 .spec-read .ps-plan svg{display:block;width:100%;max-height:452px;height:auto}
 .spec-read .ps-facts{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;margin:29px 0;border-block:1px solid #c3a583}
 .spec-read .ps-facts>div{padding:17px 0}
@@ -174,6 +196,11 @@ export const reportStyle=`
  .spec-read h2{font-size:31pt}.spec-read h3{font-size:24pt}.spec-read h4{font-size:18pt}
  .spec-read .ps-brief,.spec-read .ps-facts strong{font-size:14pt}
  .spec-read p{font-size:10pt}
+ .spec-read .ps-walls{break-inside:avoid}
+ .spec-read .ps-walls+.ps-walls{break-before:page}
+ .spec-read .ps-walls figure{margin:4mm 0 0;padding-bottom:3mm}
+ .spec-read .ps-walls figcaption{font-size:9pt;margin-bottom:2mm;padding:2mm 3mm}
+ .spec-read .ps-walls svg{max-height:93mm}
  .spec-read .ps-table{overflow:visible}
  .spec-read table{min-width:0;font-size:8pt}
  .spec-read tr{break-inside:avoid}

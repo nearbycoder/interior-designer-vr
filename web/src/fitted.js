@@ -124,6 +124,11 @@ export function openRun(a,side,kind=0){
   a.showHelp=false
   if(!a.xr){
     a.tab='fitted'
+    if(a.view==='plan'&&a.elevation>=0){
+      faceWall(a)
+      a.draw()
+      return
+    }
     a.setView('walk',false)
     a.draw()
     faceWall(a)
@@ -132,6 +137,12 @@ export function openRun(a,side,kind=0){
 }
 
 export function faceWall(a,f=a.run){
+  if(a.view==='plan'&&a.elevation>=0){
+    if(a.elevation!==f.side){a.pan=null;a.measure=null}
+    a.elevation=f.side
+    a.wall=f.side
+    return
+  }
   const c=a.camera,r=a.r
   const [x,z]=[[0,-1],[1,0],[0,1],[-1,0]][f.side]
   const extent=wallSize(r,f.side+1)*0.5

@@ -8,7 +8,7 @@ import { defaultFinish } from './panels.js'
 import { newProject, projects, present, help } from './projects.js'
 import { sharing, saveRecipe, exportRecipe, reuse, importDesign, community } from './sharing.js'
 import { photos } from './photography.js'
-import { downloadPlan, planAdjust } from './plan.js'
+import { downloadPlan, planAdjust, switchDrawing, focusRoom } from './plan.js'
 import { enterXR } from './xr-host.js'
 import { expansionCosts, teams } from './workspace.js'
 import { openRun, updateRun, installRun, faceWall, seekRun } from './fitted.js'
@@ -56,7 +56,10 @@ export function change(a,el){
       ok=a.finish({[k]:v});break
     case 'snap':return a.updatePref('snap',v?0.05:0)
     case 'grid-step':return a.updatePref('snap',n)
+    case 'floor-layer':a.floorLayer=n;return a.draw()
+    case 'depth-layer':a.cutDepth=n;return a.draw()
     case 'wall':
+      if(n<4&&a.view==='plan'&&a.elevation>=0)return switchDrawing(a,n)
       a.wall=n
       if(n!==6)a.brush={...a.r.sides[n]}
       return a.draw()
@@ -66,7 +69,9 @@ export function change(a,el){
     case 'role':ok=a.op('role',n);break
     case 'opening':ok=a.op('opening',Math.min(3,a.wall),n);break
     case 'extension':case 'extent':a[k]=n;return
-    case 'build-wall':a.wall=n;return a.draw()
+    case 'build-wall':
+      if(a.view==='plan'&&a.elevation>=0)return switchDrawing(a,n)
+      a.wall=n;return a.draw()
     case 'time':return a.adjustTime(n)
     case 'width':case 'depth':case 'height':return
     default:
@@ -119,7 +124,12 @@ export async function action(a,name,d) {
       if(a.op('before',+!s.before)&&(room>=a.record.start.rooms.length||a.view==='house'))a.setView(a.view)
       return
     }
-    case 'view':a.pan=null;return a.setView(d.view)
+    case 'view':
+      a.pan=null
+      if(d.view==='plan')a.elevation=-1
+      return a.setView(d.view)
+    case 'fit-room':return focusRoom(a)
+    case 'projection':return switchDrawing(a,d.faceKey)
     case 'next-room':return a.op('room',(s.room+1)%count)
     case 'previous-room':return a.op('room',(s.room+count-1)%count)
     case 'zoom-in':case 'zoom-out':return a.controls.zoom(name==='zoom-in'?-0.19:0.19)

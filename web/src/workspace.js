@@ -158,6 +158,10 @@ export class Workspace {
     this.scene.viewKey=''
     this.scene.grid=this.prefs.grid
     this.scene.guides=true
+    this.elevation=-1
+    this.floorLayer=0
+    this.cutDepth=1
+    this.pan=null
     this.runPreview=null
     this.wallPreview=null
     this.schemePreview=null
@@ -215,10 +219,11 @@ export class Workspace {
       this.save()
     }
     if(op==='room'){
+      if(this.view==='plan'&&this.elevation>=0)this.pan=null
       if(!keepRoller){
         this.tab=['inspect','spacing','surface','opening','fitted'].includes(this.tab)?'':this.tab
-        this.wall=0
-        this.brush={...this.r.sides[0]}
+        this.wall=this.view==='plan'&&this.elevation>=0?this.elevation:0
+        this.brush={...this.r.sides[this.wall]}
       }
       this.save(false)
       if(this.xr)this.g.command('xr',1)
