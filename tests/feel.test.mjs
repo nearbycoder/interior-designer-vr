@@ -99,3 +99,23 @@ test('no tool, used on anything, ever ends a visit',async()=>{
     }
   }
 })
+
+test('a pass of the roller that runs onto the ceiling keeps the wall that was begun',async()=>{
+  const p=await load(true)
+  p.g.command('begin',1,0,0,0,0,99);p.g.command('xr',1);p.frame(80)
+  const r=p.g.read().rooms[0],wall=(x,y)=>[r.x+x,y,r.z-r.d/2],done=()=>{p.g.command('xr',22);return p.g.args[2]}
+  p.grab(1,ITEM.roller);p.point(1,ITEM.wells+2);p.press(1)
+  p.set(1,{x:.32,y:1.5,z:-.3});p.aim(1,wall(-1,1.3))
+  p.set(1,{trigger:1})
+  for(const y of [1.5,1.8,2.1])p.aim(1,wall(-1,y))
+  const begun=done()
+  assert.ok(begun>.02,'some of the wall is wet: '+begun)
+  // Up over the edge, then around the corner, and back.
+  p.aim(1,[r.x-.6,r.h,r.z-r.d/2+.8]);p.aim(1,[r.x-r.w/2,1.6,r.z])
+  assert.ok(done()>=begun,'the wall was forgotten')
+  p.aim(1,wall(-.2,1.8));assert.ok(done()>begun)
+  // Letting go and pressing elsewhere begins there.
+  const before=done()
+  p.set(1,{trigger:0});p.frame(4);p.aim(1,[r.x-r.w/2,2.1,r.z-.7]);p.set(1,{trigger:1});p.frame(4)
+  assert.ok(done()<before,'still '+done()+' of '+before)
+})

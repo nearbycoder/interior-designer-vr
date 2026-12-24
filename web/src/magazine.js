@@ -46,6 +46,13 @@ const collections=[4,3,9,1,13,2,6,10,11,12,0,5,7,8,14,15]
 const designs=[ [32,2,18,1], [12,13,7,38], [1,8,19,10], [0,14,9,36],
   [1,8,40,6],[0,13,20,5], [32,24,16,35], [1,44,66,5] ]
 const demos=[0,1,2,5,3,4,6,7,8,9,10]
+const visit=[
+  ['meet','Meet the client','They walk in, tell you what the room should become and point at the piece you must not touch.'],
+  ['hammer','Clear the way','Take the hammer from your tray. Furniture cracks, splits and breaks apart where you hit it.'],
+  ['paint','Paint the walls','Dip the roller and sweep. Wet paint goes on where your hand goes, and dries as you work.'],
+  ['sheets','Pull off the sheets','Their eyes are covered. Grab a corner, near or far, and pull.'],
+  ['gasp','See their face','They notice what you chose, tip you for what you kept and leave you three new jobs.'],
+]
 const homes=[0,5,14,3,6,7,13,16,18,4,9]
 function sections(){
   return `
@@ -60,6 +67,12 @@ function sections(){
         <div class="way-details"></div>
       </div>
       <div class="ways-list" aria-label="Game modes">${demos.map(id=>'<button data-mode="'+id+'">'+icon(modes[id].icon)+modes[id].name+'</button>').join('')}</div>
+    </section>
+    <section class="section visit" id="headset" aria-label="A job in the headset">
+      <div class="section-heading"><div><div class="kicker">In the headset</div><h2>Use your <em>hands.</em></h2></div>
+        <p>A guided first day teaches you one tool at a time. Play with controllers or bare hands, seated or standing, left or right-handed.</p></div>
+      <ol class="visit-list">${visit.map(([file,title,text])=>'<li>'+image('headset/'+file,title+', as seen in the headset')+'<strong>'+title+'</strong><span>'+text+'</span></li>').join('')}</ol>
+      <div class="visit-foot"><button class="btn ivory" data-watch>${icon('circle-play')}Watch the trailer</button><small>Captured in the game through an emulated headset.</small></div>
     </section>
     <section class="reveal-section" aria-label="Villa Aurelia before and after">
       <div class="before-after">
@@ -170,8 +183,8 @@ export function mount(launch){
     $('[data-add]',el).onclick=()=>launch({property,style,focus:id,variant:1,mode:1})
   }
   function watch(){
-    const el=modal(`<h2 id="dialog-heading" class="sr">A walkthrough of Interior Designer VR</h2>
-      <video preload="auto" controls playsinline poster="assets/rooms/5.webp" aria-label="A 30-second tour captured in the game. Lake house, cottage renovation, kitchen, bedroom, dining room, dollhouse and a night view.">
+    const el=modal(`<h2 id="dialog-heading" class="sr">The trailer of Interior Designer VR</h2>
+      <video preload="auto" controls playsinline poster="assets/rooms/5.webp" aria-label="A 34-second trailer captured in the game. A client says hello, a table is broken up, a wall is painted, the sheets come off and the client reacts. Then a kitchen, a dining room at dusk, a dollhouse and a lake house at night.">
         <source src="assets/film/rooms-mobile.mp4" media="(max-width: 780px)" type="video/mp4"><source src="assets/film/rooms.mp4" type="video/mp4"></video>
       <div class="film-bar"><span>Captured in Blood XR</span>${playButton}</div>`,'film',()=>$('#modal video')?.pause())
     $('video',el).play().catch(()=>{})

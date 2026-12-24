@@ -259,6 +259,10 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     if !a.select.held {g.xr.tray.primed=true}
     let cursor=g.xr.cursor[k]
     let owner=if g.xr.tray.primed && a.select.held && !cursor.panel && cursor.id>=SURFACE_ID && g.xr.tray.hot[k].item==0 {cursor.id} else {0u32}
+    // A pass that runs over an edge onto the ceiling or the next wall is still about the first one.
+    // Another surface takes a new press.
+    let mine=g.xr.stroke.owner
+    if owner!=0 && mine!=0 && owner!=mine && g.xr.stroke.done>0 && !a.select.down {owner=0}
     let hit=cursor.target
     let reach=cursor.length
     // Contact needs no button at all.
@@ -267,9 +271,14 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     let dx=nap.x-r.x
     let dz=nap.z-r.z
     if dx.abs()<r.w*0.5+0.3 && dz.abs()<r.d*0.5+0.3 && nap.y>0.0 && nap.y<r.h {
+        let touching=false
         for side in 0..4u32 {
             if r.sides[side.to_u64()].opening!=3 && r.near_side(dx,dz,side)<0.11 {
-                owner=SURFACE_ID+g.room*8+side
+                // In a corner it touches two walls, and goes on with the one it was on.
+                let id=SURFACE_ID+g.room*8+side
+                if touching && id!=mine {continue}
+                touching=true
+                owner=id
                 hit=nap
                 reach=0.0
             }

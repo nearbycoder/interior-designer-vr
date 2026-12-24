@@ -64,6 +64,7 @@ try{
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('.ways-list button').count(),11)
     assert.equal(await page.locator('.gallery-entry').count(),4)
+    assert.equal(await page.locator('.visit-list img').count(),5)
     await shot('magazine')
     await pick('.before-after input').fill('70')
     assert.equal(await pick('.before-after').evaluate(el=>el.style.getPropertyValue('--split')),'70%')

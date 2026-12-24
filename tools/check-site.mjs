@@ -49,6 +49,7 @@ for(let i=0;i<properties[5].count;i++)for(const v of ['day','dusk','before']){
   assert.ok(data.subarray(0,1100).includes('GPano:ProjectionType="equirectangular"'))
 }
 for(const track of ['paint','place','select','ambience','reveal'])check('assets/audio/'+track+'.mp3',1000)
+for(const name of ['meet','hammer','paint','sheets','gasp','stars'])check('assets/headset/'+name+'.webp',5000)
 for(const size of ['','-mobile'])check('assets/film/rooms'+size+'.mp4',500000)
 // A stale sheet can silently show another product after a new row is appended.
 for(let i=0;i<styles.length;i++)for(let j=0;j<forms.length;j++){

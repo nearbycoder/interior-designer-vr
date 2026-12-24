@@ -141,7 +141,7 @@ A tray follows you at your lap. Reach for a thing and pull the trigger or pinch,
 - **Little house** switches between life size and a dollhouse in front of you. In the dollhouse, pick up the brass figure and drop it in a room to stand there.
 - **Catalogue** opens two shelves of furniture samples. Take one, point at the floor and let go. The arrows change category, page and style. Let go away from the room to put the sample back.
 - **Hammer** removes furniture. It rocks, cracks and comes apart into its own cushions, boards and legs. Four blows on a wall open a doorway to the next room, or a window on an outside wall.
-- **Roller** brings up a palette over your other hand. Dip it in a well, then sweep over a wall, floor or ceiling, either touching or from a distance. The paint goes on wet and dries. Cover about half and the rest rolls out by itself. A click of the free hand turns to the next collection of colors.
+- **Roller** brings up a palette over your other hand. Dip it in a well, then sweep over a wall, floor or ceiling, either touching or from a distance. The paint goes on wet and dries. Cover about half and the rest rolls out by itself. Running over an edge onto the ceiling or the next wall is fine: the paint stays with the surface you began on until you let go. Press the roller on a piece of furniture to recolor it. A click of the free hand turns to the next collection of colors.
 - **Tape** measures between two points.
 - **Tablet** opens the full studio: briefs, exact dimensions, projects, photos and Comfort. Tap it with a finger or point. Grip it to move it.
 - **Sun** slides along its arc to change the time of day.

@@ -15,11 +15,12 @@ Use a recent Chrome or Chromium with WebGL 2. Build once from the repository roo
 ```sh
 npm run build
 node tools/photography.mjs --atlas --homes --force
+node tools/headset.mjs
 node tools/film.mjs
 npm run build
 ```
 
-The first photography task creates one atlas per style and form under [catalog](../web/assets/catalog) and renders the [properties](../web/assets/rooms). The [film](../web/assets/film) requires FFmpeg. The committed source images, audio clips, photographs and film are reused in the normal build. Neither an external model nor audio software is needed to serve the site. Exact pixels from a new capture can vary with GPU, timing and browser.
+The first photography task creates one atlas per style and form under [catalog](../web/assets/catalog) and renders the [properties](../web/assets/rooms). The second plays a job through an emulated headset and saves the [headset pictures](../web/assets/headset). The [film](../web/assets/film) uses the same scenes, with the sounds the game asked for at each moment, and requires FFmpeg. The committed source images, audio clips, photographs and film are reused in the normal build. Neither an external model nor audio software is needed to serve the site. Exact pixels from a new capture can vary with GPU, timing and browser.
 
 ## Editorial concepts
 
