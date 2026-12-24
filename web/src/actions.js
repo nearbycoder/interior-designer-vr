@@ -247,6 +247,13 @@ export async function action(a,name,d) {
     case 'scheme-slot':return changeScheme(a,'selected',id)
     case 'scheme-show':return changeScheme(a,'show',!a.scheme.show)
     case 'scheme-apply':return applyScheme(a)
+    case 'report':{
+      if(['opening','fitted','scheme'].includes(a.tab)){a.tab='';a.draw()}
+      const record=a.record
+      const {projectReport}=await import('./report.js')
+      if(a.active&&!a.xr&&a.record===record)projectReport(a)
+      return
+    }
     case 'photos':
       if(['opening','fitted','scheme'].includes(a.tab)){a.tab='';a.draw()}
       return photos(a)

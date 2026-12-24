@@ -132,6 +132,13 @@ export async function emulation(run,url,fast){
       if(!hands)assert.equal(current.rate,90)
       assert.match(current.labels,mode==='vr'?/Life size/:/Mixed reality/)
       await shot('xr-'+mode+(hands?'-hands':''))
+      if(fast&&mode==='vr'&&!hands){
+        assert.match(await input(137,490),/Room report/)
+        assert.match(await input(831,135),/Net walls/)
+        assert.match(await input(951,146),/Kitchen/)
+        await shot('xr-report')
+        assert.match(await input(156,670),/Dollhouse/)
+      }
       if(mode==='ar'){
         assert.match(await input(636,329),/Create from floor/)
         assert.match(await input(163,302),/Review floor estimate/)

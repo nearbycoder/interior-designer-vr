@@ -1,0 +1,101 @@
+/// Measured quantities come from installed surfaces, including the curved
+/// heads of archways. A shared opening has two finishes but just one frame.
+namespace maison
+
+@derive(std.Json)
+struct FaceMeasure {
+    net: f32 = 0.0
+    base: f32 = 0.0
+    span: f32 = 0.0
+    offset: f32 = 0.0
+    sill: f32 = 0.0
+    head: f32 = 0.0
+    // 1-based neighbor room, zero for exterior walls.
+    link: u32 = 0
+    rate: u32 = 0
+}
+
+@derive(std.Json)
+struct RoomMeasure {
+    faces: Vec<FaceMeasure> = []
+    floor: f32 = 0.0
+    walls: f32 = 0.0
+    base: f32 = 0.0
+    volume: f32 = 0.0
+    amount: u32 = 0
+    finishes: u32 = 0
+    pieces: u32 = 0
+    openings: u32 = 0
+    count: u32 = 0
+}
+
+@derive(std.Json)
+struct Quantities {
+    rooms: Vec<RoomMeasure> = []
+    floor: f32 = 0.0
+    walls: f32 = 0.0
+    volume: f32 = 0.0
+    base: f32 = 0.0
+    pieces: u32 = 0
+    finishes: u32 = 0
+    openings: u32 = 0
+    subtotal: u32 = 0
+}
+
+fn Plan.quantities(p: Plan) -> Quantities {
+    let q=Quantities {subtotal:p.spend()}
+    for i in 0..p.rooms.len() {
+        let r=p.rooms[i]
+        let room=RoomMeasure {floor:r.area(4),volume:r.w*r.h*r.d}
+        for j in 0..6u64 {
+            let s=r.sides[j]
+            let f=FaceMeasure {net:r.area(j),rate:material_cost(s.finish)}
+            room.finishes+=s.cost
+            if j<4 {
+                room.walls+=f.net
+                let ap=r.aperture(j)
+                f.span=ap.span
+                f.offset=ap.offset
+                f.sill=ap.sill
+                f.head=ap.head
+                if p.neighbor(i,j.to_u32()) is .Some(k) {f.link=k.to_u32()+1}
+                if s.opening!=0 && (f.link==0 || i.to_u32()+1<f.link) {room.openings+=1}
+                f.base=r.wall_width(j)
+                if ap.sill<0.12 {f.base=std.f32.max(0.0,f.base-ap.span)}
+                room.base+=f.base
+            }
+            room.faces.push(move f)
+        }
+        for v in p.pieces {
+            if v.room.to_u64()!=i {continue}
+            room.pieces+=v.price
+            room.count+=1
+        }
+        room.amount=room.finishes+room.pieces
+        q.pieces+=room.pieces
+        q.finishes+=room.finishes
+        q.floor+=room.floor
+        q.volume+=room.volume
+        q.walls+=room.walls
+        q.base+=room.base
+        q.openings+=room.openings
+        q.rooms.push(move room)
+    }
+    q
+}
+
+test "one doorway gives two net surfaces and only one frame" {
+    let p=Plan {}
+    p.rooms.push(Room {})
+    assert p.append(0,1,2,4.5,false)
+    let q=p.quantities()
+    let face=q.rooms[0].faces[1]
+    let back=q.rooms[1].faces[3]
+    assert face.link==2
+    assert back.link==1
+    assert face.span>0.0
+    assert (face.net-back.net).abs()<0.001
+    assert (face.base+face.span-p.rooms[0].d).abs()<0.001
+    assert q.rooms[0].openings>=1
+    assert q.subtotal==q.pieces+q.finishes+p.works
+}

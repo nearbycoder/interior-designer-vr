@@ -14,6 +14,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
 - Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.
+- Measured room and opening schedules, itemized spending and an offline, print-ready project report with CSV export.
 - Per-project mood boards with reference photos, palette extraction, material samples, movable cards and full-resolution PNG export.
 - IndexedDB saves, editable layout links, import and export, before-and-after photography, guided films, offline 360° tours and portfolio export.
 

@@ -7,13 +7,27 @@ import { planSpacing } from './spacing.js'
 import { messages } from './studio.js'
 const precision=v=>+v.toFixed(4)
 
-function edge(room,i,idx) {
+function sharedSwing(rooms,idx,face){
+  const r=rooms[idx]
+  for(let j=0;j<idx;j++){
+    const other=rooms[j]
+    if(face%2===0){
+      const d=(r.d+other.d)/2+.12
+      if(Math.abs(r.x-other.x)<.01&&Math.abs(other.z-r.z-(face===0?-d:d))<.01)return true
+    }else{
+      const d=(r.w+other.w)/2+.12
+      if(Math.abs(r.z-other.z)<.01&&Math.abs(other.x-r.x-(face===1?d:-d))<.01)return true
+    }
+  }
+  return false
+}
+function edge(room,i,idx,rooms) {
   const width=i%2?room.d:room.w
   const size=i%2?room.w:room.d
   const opening=room.sides[i].opening
   const {span,offset}=aperture(room,i)
   let detail=''
-  if(opening===1)detail='<path d="M'+(-span/2)+' 0V'+span+'A'+span+' '+span+' 0 0 0 '+(span/2)+' 0" fill="none" stroke="#635852" stroke-width=".018"/>'
+  if(opening===1&&!sharedSwing(rooms,idx,i))detail='<path data-swing="1" d="M'+(-span/2)+' 0V'+span+'A'+span+' '+span+' 0 0 0 '+(span/2)+' 0" fill="none" stroke="#635852" stroke-width=".018"/>'
   if([2,5].includes(opening))detail='<path d="M'+(-span/2)+' -.026h'+span+'v.052h-'+span+'z" fill="#b7d0d5" stroke="#577884" stroke-width=".016"/>'
   if(opening===4)detail='<path d="M'+(-span/2)+' 0H'+(span/2)+'" fill="none" stroke="#88715c" stroke-width=".018" stroke-dasharray=".06 .05"/>'
   return '<g transform="rotate('+i*90+') translate(0 '+(-size/2-0.03)+')" data-face="'+(idx*8+i)+'"><path d="M'+(-width/2-0.06)+' 0H'+(offset-span/2)+'M'+(offset+span/2)+' 0H'+(width/2+0.06)+'" stroke="#372e29" stroke-width=".09"/><g transform="translate('+offset+' 0)">'+detail+'</g><path d="M'+(-width/2)+' 0H'+(width/2)+'" stroke="transparent" stroke-width=".19"/></g>'
@@ -41,7 +55,7 @@ function layout(a,exporting=false){
     const {w,d}=r
     return '<g transform="translate('+r.x+' '+r.z+')" data-room="'+i+'"><rect x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" fill="'+(active===i?'#f6e8d7':'#fffdf9')+'"/>'+
       (a.prefs.grid?'<rect x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" fill="url(#plan-grid)"/>':'')+
-      [0,1,2,3].map(n=>edge(r,n,i)).join('')+'</g>'
+      [0,1,2,3].map(n=>edge(r,n,i,rooms)).join('')+'</g>'
   }).join('')
   const rank=v=>typeOf(v).mount===1?-2:v.y
   const objects=displayed.pieces.slice().sort((x,y)=>rank(x)-rank(y)).map(v=>object(a,v,exporting)).join('')

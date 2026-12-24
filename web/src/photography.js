@@ -150,6 +150,7 @@ export function photos(a) {
     '<div class="menu-list"><button data-gallery>'+icon('images')+'Photo library</button><button data-compare>'+icon('columns-2')+'Before &amp; after</button>'+
     '<button data-sphere>'+icon('globe')+'360° photography &amp; offline tour</button>'+
     '<button data-tour>'+icon('circle-play')+'Guided tour</button><button data-record '+(canRecord?'':'disabled')+'>'+icon('video')+'Record 16 s tour</button>'+
+    '<button data-report>'+icon('clipboard-list')+'Project report</button>'+
     '<button data-plan>'+icon('layout-dashboard')+'Download floor plan</button><button data-portfolio>'+icon('file-down')+'Export portfolio</button></div></div></div>','photo-modal')
   const opts=()=>({mode:$('#photo-mode',el).value,ratio:aspect[+$('#photo-format',el).value]})
   function preview(){
@@ -176,6 +177,7 @@ export function photos(a) {
   $('[data-tour]',el).onclick=()=>a.action('tour')
   $('[data-record]',el).onclick=()=>record(a)
   $('[data-plan]',el).onclick=()=>downloadPlan(a)
+  $('[data-report]',el).onclick=()=>a.action('report')
   $('[data-portfolio]',el).onclick=()=>exportPortfolio(a)
   preview()
 }

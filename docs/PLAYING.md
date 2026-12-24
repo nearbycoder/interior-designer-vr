@@ -104,6 +104,14 @@ The quote includes restoration labor, surface work and any staff discounts. You 
 
 Choose **Design board → Design a piece**, or **Studio → Board → Workshop** in XR. Start with a template or one block. Choose the parts, finish, dimensions and lamp settings. Save to the board, export a JSON file or install the piece. The [workshop guide](WORKSHOP.md) explains the tools, file format and eight sample designs.
 
+## Read the project report
+
+Choose **Project report** in the menu, Photo studio or client ledger. The overview includes a photograph and measured plan. Check each finish and fixture, the area to order, room dimensions, work hours, construction charges and staff discounts. An adjustable offcut allowance adds a reserve to the materials estimate only. Opening measurements use the same dimensions as the game. Shared openings are listed once, while the two wall faces are finished separately. Figures describe the simulation.
+
+**Save HTML** includes the photograph, floor plan and every section in one offline file. Open the file to print or save as PDF. **CSV** exports the schedule with metric dimensions and itemized prices in game dollars. The final total reflects discounts. A “Limit” row records a contract’s budget and deadline for comparison. Both files omit personal reference photos and mood boards. Relaxation mode omits prices and deadlines.
+
+In XR, open **Studio → Inventory → Room report**. Step through the rooms or select **View room** to move there. The flat editor handles file exports.
+
 ## Your firm
 
 Open **Studio** to check cash, awards and hiring. The starting balance is $18,000. A designer reduces hours, a contractor reduces costs and a stylist improves aesthetics on professional jobs. Each studio expansion adds another staff slot. Register a signature piece from Edit piece after your first expansion to increase commission fees.

@@ -98,6 +98,7 @@ pub fn bxr_read(h: u64, kind: u32, mut out: [u8]) -> u32 {
         2 => std.json.encode(s.game.firm)
         3 => std.json.encode(assess(s.game.plan,s.game.firm))
         4 => std.json.encode(s.game.sample)
+        6 => std.json.encode(s.game.plan.quantities())
         5 => if s.game.showing_draft {std.json.encode(s.game.draft)} else {std.json.encode(s.game.plan)}
         _ => ""
     }

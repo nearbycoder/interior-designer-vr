@@ -344,10 +344,37 @@ export class XRMenu {
       }})
     }
   }
+  page_report(){
+    const {a}=this,p=a.plan,q=a.g.read(6),r=a.report
+    const i=wrap(this.roomReport??a.status.room,p.rooms.length)
+    const m=q.rooms[i],b=p.rooms[i],imperial=a.prefs.units==='ft'
+    const measured=v=>(imperial?(v*10.76391).toFixed(1)+' ft²':v.toFixed(1)+' m²')
+    const entries=[
+      ['Floor area',measured(m.floor),measured(q.floor)],
+      ['Net walls',measured(m.walls),measured(q.walls)],
+      ['Base run',length(m.base,a.prefs),length(q.base,a.prefs)],
+      ['Pieces',String(m.count),String(p.pieces.length)]
+    ]
+    if(!a.quiet)entries.push(['Finishes',money(m.finishes),money(q.finishes)],['Furniture',money(m.pieces),money(q.pieces)])
+    else entries.push(['Volume',(m.volume*(imperial?35.315:1)).toFixed(1)+(imperial?' ft³':' m³'),(q.volume*(imperial?35.315:1)).toFixed(1)+(imperial?' ft³':' m³')])
+    this.step(32,105,960,'Room report  ·  '+(i+1)+' / '+p.rooms.length,roles[b.use_id],k=>this.roomReport=wrap(i+k,p.rooms.length))
+    this.text('This room',629,215,24,wine,'right',290)
+    this.text('Property',982,215,24,wine,'right',290)
+    entries.forEach(([name,local,total],j)=>{
+      const y=253+j*40
+      this.text(name,42,y,25,grey)
+      this.text(local,629,y,26,ink,'right',310)
+      this.text(total,982,y,26,ink,'right',310)
+    })
+    const line=a.quiet?q.openings+' openings across the property':money(p.works)+' construction  ·  '+money(q.subtotal-r.cost)+' saved  ·  '+money(r.cost)+' total  ·  '+r.hours+' h'
+    this.text(line,512,506,24,wine,'center',947)
+    this.row(543,[['Inventory',()=>this.go('inventory')],['View room',()=>{a.op('room',i);this.go('home')},true,a.status.before]],65)
+  }
   page_inventory(){
     const {a}=this
     const pieces=a.plan.pieces.filter(p=>p.room===a.status.room)
     this.text('In this room  ·  '+pieces.length,32,141,36,wine)
+    this.button(622,104,367,63,'Room report',()=>{this.roomReport=a.status.room;this.go('report')})
     const list=this.paginate('inventory',pieces,10,544,'Furniture')
     if(!list.length)this.text('Furnish this room from the catalog.',32,298)
     list.forEach((p,i)=>this.button(32+(i%2)*486,180+Math.floor(i/2)*71,474,61,pieceName(a.plan,p)+(p.locked?' · Locked':''),()=>{

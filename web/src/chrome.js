@@ -97,7 +97,7 @@ export function tourBar(a){
 export function menuList(a) {
   const rows=[
     ['projects','Projects & portfolio','folder-open'],['new','New project','plus'],['save','Save now','save'],
-    ['share','Import, export & share','share-2'],['photos','Photo studio & tours','camera'],
+    ['share','Import, export & share','share-2'],['photos','Photo studio & tours','camera'],['report','Project report','clipboard-list'],
     ['before',a.status.before?'Return to design':'See the original','columns-2'],
     ['firm','Design firm','briefcase-business'],['community','Community gallery','earth'],['settings','Settings','settings-2'],
     ['help','Controls','circle-help'],['home','Back to website','log-out']

@@ -173,7 +173,7 @@ function brief(a) {
     ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}${button('mood','Open mood board','layout-template','row-btn wide')}`)}
     ${section('Project ledger',cost('Budget remaining',money(p.budget-r.cost))+cost('Spent',money(r.cost))+cost('Work time',r.hours+' / '+(p.days*8)+' h')+
       (p.mode===2?cost('Purchase price',money(p.acquisition))+cost('Valuation',money(r.value))+cost('Potential profit',moneyDelta(net)):
-      r.fee?cost('Estimated fee',money(r.fee)):'')+info('Each workday allows eight hours. Finishing late reduces your score.'))}
+      r.fee?cost('Estimated fee',money(r.fee)):'')+info('Each workday allows eight hours. Finishing late reduces your score.')+button('report','Project report','clipboard-list','row-btn wide'))}
     ${section('Design review · '+r.score+'/100',ratings(r)+info(esc(suggestion(p,r)))+button('present',p.mode===2?'Review sale':'Present design','presentation','btn wine wide',''+(p.complete?'disabled':'')))}
     ${p.mode===2&&!p.complete?'<div class="panel-inset">'+button('withdraw','Cancel purchase','log-out','row-btn wide danger')+'</div>':''}
   `
