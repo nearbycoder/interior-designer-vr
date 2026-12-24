@@ -5,6 +5,17 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
     let id=cursor.id
     let target=g.model_point(cursor.target)
     let tool=g.xr.tool
+    if tool==6 && id!=0 {
+        let sample=g.xr.brush
+        let code=g.eyedropper(id,mut sample)
+        if code==0 {
+            g.xr.brush=sample
+            g.xr.tool=0
+            g.xr.menu(true)
+        }
+        g.xr.message(12,k,code)
+        return
+    }
     if tool==5 && g.view==4 {
         let result=g.xr.test_surface(f,k,true)
         if result==0 { g.dirty=true }

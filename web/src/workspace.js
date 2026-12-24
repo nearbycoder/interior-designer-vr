@@ -260,7 +260,7 @@ export class Workspace {
     this.tool=tool
     this.measure=null
     if(tool==='measure'){this.tab='';this.showHelp=false}
-    if(tool==='paint')this.tab='surface'
+    if(tool==='paint'||tool==='eyedropper')this.tab='surface'
     this.draw()
   }
   pick(id,inspect=true){
@@ -281,6 +281,17 @@ export class Workspace {
       this.sound.play('select')
     }else if(!id&&['inspect','spacing'].includes(this.tab))this.tab=''
     this.draw()
+  }
+  sampleAt(id){
+    if(!id||this.g.command('eyedropper',id,this.brush.trim)){
+      this.alert('Choose a wall, floor or piece to sample.')
+      return
+    }
+    const [color,finish,trim]=this.g.args
+    this.brush={...this.brush,color,finish,trim}
+    this.sound.play('select')
+    this.setTool('select')
+    this.alert('Finish sampled. Apply it or choose the roller.','ok')
   }
   inspectSurface(id) {
     const room=Math.floor((id-SURFACE)/8)

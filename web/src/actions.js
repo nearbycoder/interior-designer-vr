@@ -15,6 +15,16 @@ import { openRun, updateRun, installRun, faceWall, seekRun } from './fitted.js'
 
 export function change(a,el){
   const k=el.dataset.change
+  if(k.startsWith('hex-')){
+    const hex=el.value.trim().replace(/^#/,'')
+    const picker=$('input[type=color]',el.closest('.tone'))
+    if(!/^[0-9a-f]{6}$/i.test(hex)){
+      el.value=picker.value.toUpperCase()
+      return a.alert('Enter six digits, such as #74253B.','error')
+    }
+    picker.value='#'+hex
+    return change(a,picker)
+  }
   if(el.value===''||el.type==='number'&&(!Number.isFinite(el.valueAsNumber)||el.validity.rangeOverflow||el.validity.rangeUnderflow)){
     a.alert('Enter a value between '+el.min+' and '+el.max+'.','error')
     a.draw()
@@ -188,6 +198,7 @@ export async function action(a,name,d) {
       a.sound.play('select')
       return a.draw()
     case 'paint':return a.applyBrush()
+    case 'eyedropper':return toggle(a,'eyedropper')
     case 'paint-mode':return toggle(a,'paint')
     case 'resize':return a.op('resize',number('width'),number('depth'),number('height'))
     case 'extend':
@@ -236,7 +247,9 @@ export async function action(a,name,d) {
     case 'scheme-slot':return changeScheme(a,'selected',id)
     case 'scheme-show':return changeScheme(a,'show',!a.scheme.show)
     case 'scheme-apply':return applyScheme(a)
-    case 'photos':return photos(a)
+    case 'photos':
+      if(['opening','fitted','scheme'].includes(a.tab)){a.tab='';a.draw()}
+      return photos(a)
     case 'tour':closeModal();return a.controls.tourStart()
     case 'tour-stop':return a.controls.stopTour()
     case 'share':return sharing(a)

@@ -29,7 +29,8 @@ function object(a,v,download=false) {
   return '<g data-piece="'+v.id+'" stroke="'+(sel?'#891c42':'#574237')+'" stroke-width="'+(sel?0.063:0.022)+'" fill="'+fill+'" fill-opacity="'+(f.mount===1?0.32:ring?0.62:0.86)+'" transform="translate('+(v.x+r.x)+' '+(v.z+r.z)+') rotate('+(-v.angle)+')"><title>'+escape(pieceName(a.scope,v))+'</title>'+shape+lines+'</g>'
 }
 function layout(a,exporting=false){
-  const rooms=!exporting&&(a.tab==='opening'||a.tab==='fitted'||a.tab==='scheme')?a.g.read(5).rooms:a.scope.rooms
+  const displayed=!exporting&&['opening','fitted','scheme'].includes(a.tab)?a.g.read(5):a.scope
+  const rooms=displayed.rooms
   const b=bounds(rooms)
   const pan=exporting?null:a.pan
   const w=b.w+2.1,h=b.d+2.1
@@ -43,7 +44,7 @@ function layout(a,exporting=false){
       [0,1,2,3].map(n=>edge(r,n,i)).join('')+'</g>'
   }).join('')
   const rank=v=>typeOf(v).mount===1?-2:v.y
-  const objects=a.scope.pieces.slice().sort((x,y)=>rank(x)-rank(y)).map(v=>object(a,v,exporting)).join('')
+  const objects=displayed.pieces.slice().sort((x,y)=>rank(x)-rank(y)).map(v=>object(a,v,exporting)).join('')
   const labels=rooms.map((r,i)=>{
     if(!exporting&&a.tab==='spacing'&&i===active)return ''
     const size=Math.min(Math.max(0.19,w/52),r.w/10.2,r.d/6)
@@ -94,7 +95,7 @@ export function bindPlan(a) {
     const face=Number(e.target.closest('[data-face]')?.dataset.face)
     const v=a.plan.pieces.find(p=>p.id===id)
     drag={x,y,id,room,face,v,pointer:e.pointerId,x0:e.clientX,y0:e.clientY,pan:a.pan||{scale:1,x:0,y:0},
-      canMove:v&&a.editable&&!v.locked&&!a.linkOrigin&&a.tool==='select'&&!e.shiftKey&&!e.button}
+      canMove:!['opening','fitted','scheme'].includes(a.tab)&&v&&a.editable&&!v.locked&&!a.linkOrigin&&a.tool==='select'&&!e.shiftKey&&!e.button}
     e.preventDefault()
   }
   el.onpointermove=e=>{
@@ -136,6 +137,11 @@ export function bindPlan(a) {
       if(a.tab!=='spacing')a.tab='inspect'
       if(!a.op('drop'))a.sync('select')
     }else if(!t.did){
+      if(['opening','fitted','scheme'].includes(a.tab))return
+      if(a.tool==='eyedropper'){
+        const id=t.id||(Number.isFinite(t.face)?SURFACE+t.face:Number.isFinite(t.room)?SURFACE+t.room*8+4:0)
+        return a.sampleAt(id)
+      }
       if(a.tool==='measure')return a.controls.measurePoint({x:t.x,y:0,z:t.y})
       if(a.status.before)return
       if(t.id){

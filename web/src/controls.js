@@ -157,7 +157,7 @@ export class Controls {
       if(e.pointerType==='touch'||this.drag||a.captureBusy||this.tour||!a.active||performance.now()-this.hoverAt<34)return
       this.hoverAt=performance.now()
       const pos=this.point(e),hit=a.scene.hit(...pos)
-      this.canvas.style.cursor=a.tool==='measure'?'crosshair':a.tool==='paint'?'cell':hit?.id&&hit.id<SURFACE?'grab':a.view==='walk'?'default':'grab'
+      this.canvas.style.cursor=a.tool==='measure'||a.tool==='eyedropper'?'crosshair':a.tool==='paint'?'cell':hit?.id&&hit.id<SURFACE?'grab':a.view==='walk'?'default':'grab'
       if(a.tool==='measure'&&a.measure?.drawing&&hit){
         a.measure.b=[hit.x,hit.y,hit.z]
         this.request()
@@ -260,6 +260,7 @@ export class Controls {
     }else if(!d.did&&d.button===0){
       if(['opening','fitted','scheme'].includes(a.tab))return
       const hit=d.hit
+      if(a.tool==='eyedropper'){a.sampleAt(hit?.id);return}
       if(a.tool==='measure'){this.measurePoint(hit);return}
       if(a.tool==='teleport'){this.teleport(d.u,d.v);a.setTool('select');return}
       if(!hit){a.pick(0);return}

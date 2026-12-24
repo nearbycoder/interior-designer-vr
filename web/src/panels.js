@@ -13,7 +13,8 @@ const choose=(key,label,items,value,all='')=>'<label class="field"><span>'+esc(l
 const number=(key,label,value,min,max,step=0.01,unit='m')=>`<label class="field"><span>${label}</span><div class="unit-input"><input type="number" data-change="${key}" min="${min}" max="${max}" step="${step}" value="${Number(Number(value).toFixed(3))}"><i>${unit}</i></div></label>`
 const check=(key,label,value)=>'<label class="check-field"><input type="checkbox" data-change="'+key+'" '+(value?'checked':'')+'><span>'+label+'</span></label>'
 const range=(key,label,value,min,max,step,units='',display=value+units)=>'<label class="range-field"><span>'+label+'<output>'+display+'</output></span><input type="range" data-change="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-units="'+units+'"></label>'
-const tone=(key,label,value)=>'<label class="tone"><input type="color" data-change="'+key+'" value="'+color(value)+'" aria-label="'+label+'"><span>'+label+'<small>'+color(value).toUpperCase()+'</small></span></label>'
+const tone=(key,label,value)=>'<div class="tone"><input type="color" data-change="'+key+'" value="'+color(value)+'" aria-label="'+label+'"><label>'+label+
+  '<input class="hex-field" type="text" autocomplete="off" spellcheck="false" maxlength="7" data-change="hex-'+key+'" value="'+color(value).toUpperCase()+'" aria-label="'+label+' hex color"></label></div>'
 const pair=(...items)=>'<div class="columns">'+items.join('')+'</div>'
 const section=(label,body,link='')=>'<section class="sub"><div class="sub-title"><h4>'+esc(label)+'</h4>'+link+'</div>'+body+'</section>'
 const cost=(name,amount)=>'<div class="cost"><span>'+name+'</span><strong>'+amount+'</strong></div>'
@@ -111,7 +112,7 @@ function surface(a) {
     <div class="material-sample mat-${b.finish}" style="--c:${color(b.color)}"><span>${finishes[b.finish]}</span></div>
     <div class="sample-options">${tone('brush','Custom color',b.color)}${button('pin-finish','Save sample','bookmark','mini')}</div>
     ${palettes(a,b.color)}
-    ${button('scheme','Try a coordinated palette','palette','row-btn wide')}
+    <div class="finish-pair">${pair(button('eyedropper','Sample','pipette','row-btn','aria-pressed="'+(a.tool==='eyedropper')+'"'),button('scheme','Palette','palette','row-btn'))}</div>
     ${pair(choose('material','Material',finishes,b.finish),a.wall<4||a.wall===6?choose('trim','Trim',trims,b.trim):'')}
     <div class="material-grid">${samples.map(n=>'<button data-action="material" data-id="'+n+'" title="'+finishes[n]+'" aria-label="'+finishes[n]+'" aria-pressed="'+(b.finish===n)+'" class="mat-'+n+'" style="--c:'+color(defaultFinish(n,a.plan.style))+'"></button>').join('')}</div>
     ${cost('Surface area',a.prefs.units==='ft'?(quote.area*10.76391).toFixed(1)+' ft²':quote.area.toFixed(2)+' m²')}

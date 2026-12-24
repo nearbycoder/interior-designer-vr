@@ -203,6 +203,10 @@ fn Headset.write(h: Headset,mut out: [u32],view: u32,room: u32,selected: u32) {
     out[21]=h.event
     out[22]=uint(h.panel.u*1024.0,1023)
     out[23]=uint(h.panel.v*720.0,719)
+    if h.event==12 {
+        out[22]=h.brush.color
+        out[23]=h.brush.finish | (h.brush.trim<<8)
+    }
     out[25]=h.action_hand
     out[26]=view | (if h.panel.visible {16u32} else {0}) | (if h.hold.hand<2 {32u32} else {0})
     out[27]=selected

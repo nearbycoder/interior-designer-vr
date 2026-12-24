@@ -106,6 +106,9 @@ export async function studioApp(exit) {
     if(!b||b.disabled||a.captureBusy)return
     invoke(()=>a.action(b.dataset.action,b.dataset))
   })
+  ui.addEventListener('keydown',e=>{
+    if(e.target.matches('.hex-field')&&e.key==='Enter'){e.preventDefault();e.target.blur()}
+  })
   ui.addEventListener('change',event=>{
     if(!event.target.matches('[data-change]'))return
     invoke(()=>change(a,event.target))

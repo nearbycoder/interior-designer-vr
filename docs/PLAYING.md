@@ -76,6 +76,12 @@ Choose a piece, then **Placement → Spacing**. In the headset use **Piece → P
 
 Select a reference piece to line up corresponding edges or match its rotation. **Place beside** centers your piece along a chosen side at the requested gap. The guides project the outer bounds onto each room axis. Final placement checks the rotated boxes, heights, wall attachments, locks and door openings.
 
+### Match an existing finish
+
+Open **Finishes → Sample** and choose a wall, ceiling, floor or piece in the scene. The plan view supports sampling walls, floors and furniture. A wall also supplies its trim. The eyedropper reads the original finish and main color independently of shadows and time of day. **Save sample** keeps it on your design board. Use **Apply finish** for the current surface or **Roller** to paint something else. On the headset, choose **Finish → Eyedropper** and select the source with the controller or a pinch.
+
+Type a six-digit hex color beneath a color label to enter a specific color. This works for the brush, upholstery, hardware, cabinetry, worktops and palette slots. The leading # is optional.
+
 ## Compose a mood board
 
 Choose **Design board → Create mood board** or **Client brief → Open mood board**. Each project starts with its own collection sheet. Use **Layout** for a layered collage or a blank page. Each change saves locally. The board has its own undo and redo history during an editing session. Editing the board leaves the project clock and ledger alone.

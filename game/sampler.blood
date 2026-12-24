@@ -1,0 +1,25 @@
+namespace maison
+
+/// An eyedropper reads the installed material in design space. Sampling the
+/// shaded framebuffer instead would bake the time of day into the next finish.
+fn Plan.sample_finish(p: Plan,id: u32,mut brush: XRBrush) -> u32 {
+    if id>=SURFACE_ID {
+        let room=((id-SURFACE_ID)/8).to_u64()
+        let face=((id-SURFACE_ID)%8).to_u64()
+        if room>=p.rooms.len() || face>=6 {return INVALID}
+        let s=p.rooms[room].sides[face]
+        brush.color=s.color
+        brush.finish=s.finish
+        if face<4 {brush.trim=s.trim}
+    } else {
+        let .Some(v)=p.find_piece(id) else {return NO_PIECE}
+        brush.color=v.color
+        brush.finish=v.finish
+    }
+    0
+}
+
+fn Game.eyedropper(g: Game,id: u32,mut brush: XRBrush) -> u32 {
+    if g.before {return g.start.sample_finish(id,mut brush)}
+    g.plan.sample_finish(id,mut brush)
+}

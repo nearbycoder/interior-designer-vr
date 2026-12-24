@@ -19,7 +19,7 @@ const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895'
 const wrap=(n,count)=>(n%count+count)%count
 const hue=['Main','Accent','Hardware']
 const keys=['color','accent','metal']
-const tools=['Select','Roller','Measure','Teleport','Place','Surface preview']
+const tools=['Select','Roller','Measure','Teleport','Place','Surface preview','Eyedropper']
 const otherColors=[0xede7dc,0x7d233b,0x2c382b,0x426d82,0xc88642,0x202022]
 const views={0:'Walk',3:'Dollhouse',4:'Mixed reality'}
 const gridSteps=[0,0.01,0.05,0.1,0.25]
@@ -138,6 +138,13 @@ export class XRMenu {
         }
       }else{
         if(result)a.fail(result)
+        if(event===12&&!result){
+          a.brush={...a.brush,color:x,finish:y&255,trim:y>>>8}
+          this.tool=0
+          this.preferences()
+          this.go('surface')
+          this.notice(finishes[a.brush.finish]+' sampled')
+        }
         if(event===11&&!result){a.sound.play('paint');this.notice('Surface preview only','ok')}
         if(event===6){
           this.distance=out[29]/1000
@@ -469,7 +476,7 @@ export class XRMenu {
       a.filter.style=wrap(a.filter.style+k,16)
       b.color=styles[a.filter.style].palette[5];this.preferences()
     }])
-    this.row(391,[['Mix color',()=>{this.mixTarget='brush';this.go('mix')}],['Pin sample',()=>this.sample(b.color,b.finish)],['Board',()=>this.go('board')]])
+    this.row(391,[['Mix color',()=>{this.mixTarget='brush';this.go('mix')}],['Pin sample',()=>this.sample(b.color,b.finish)],['Eyedropper',()=>this.use(6)],['Board',()=>this.go('board')]])
     this.row(479,[[a.priced?'Apply · '+moneyDelta(a.brushCost):'Apply to '+walls[a.wall],()=>a.applyBrush(),true],['Use roller',()=>this.use(1)],['Pointer',()=>this.use(0,false),this.tool===0]])
     this.text('Point the roller at a surface or a piece, then press the trigger.',34,587,24,grey)
   }

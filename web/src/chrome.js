@@ -68,7 +68,7 @@ export function lowerBar(a) {
 export function bezel(a) {
   const s=a.status
   const hints=a.linkOrigin?'Select another piece to link':a.tool==='measure'?(a.measure?(a.measure.drawing?'Choose the second point':'Select a new starting point'):'Choose the first point'):
-    a.tool==='paint'?'Select a wall, floor or piece to finish':a.tool==='teleport'?'Choose a clear spot on the floor':a.showHelp&&!a.tab&&a.view!=='plan'?(matchMedia('(pointer: coarse)').matches?'Swipe to look around · Tap a piece to edit':'Drag to look around · Select a piece to edit'):''
+    a.tool==='eyedropper'?'Sample a wall, floor or piece':a.tool==='paint'?'Select a wall, floor or piece to finish':a.tool==='teleport'?'Choose a clear spot on the floor':a.showHelp&&!a.tab&&a.view!=='plan'?(matchMedia('(pointer: coarse)').matches?'Swipe to look around · Tap a piece to edit':'Drag to look around · Select a piece to edit'):''
   const cameraTools=a.view==='plan'?'':`<div class="canvas-tools">
     <div class="tool-pair">${ib('sun-medium','sun','Lighting and time of day')}${ib('crosshair','reset','Recenter view (C)')}</div>
     <div class="tool-pair">${ib('zoom-in','zoom-in','Zoom in')}${ib('zoom-out','zoom-out','Zoom out')}</div>
@@ -80,7 +80,7 @@ export function bezel(a) {
     ${a.view==='plan'?'':'<button class="sun-time" data-action="sun">'+icon(a.time<=6||a.time>=18.6?'moon':a.time>16.6?'sunset':'sun')+'<span>'+clock(a.time)+'</span></button>'}
     ${cameraTools}
     ${s.before?'<span class="before-tag">Before</span>':''}
-    ${hints?'<div class="tip">'+icon(a.tool==='measure'?'ruler':a.tool==='paint'?'paint-roller':a.linkOrigin?'link':'mouse')+'<span>'+hints+'</span>'+ib('x','dismiss','Dismiss')+'</div>':''}
+    ${hints?'<div class="tip">'+icon(a.tool==='measure'?'ruler':a.tool==='eyedropper'?'pipette':a.tool==='paint'?'paint-roller':a.linkOrigin?'link':'mouse')+'<span>'+hints+'</span>'+ib('x','dismiss','Dismiss')+'</div>':''}
     ${lowerBar(a)}
     <div class="quick-help">${ib('circle-help','help','Controls (H)')}</div>
     ${a.editable?'<div class="snap-control">'+ib('magnet','snap','Toggle snapping (G)','aria-pressed="'+!!a.prefs.snap+'"')+ib('grid-3x3','grid','Toggle floor grid','aria-pressed="'+a.prefs.grid+'"')+'</div>':''}

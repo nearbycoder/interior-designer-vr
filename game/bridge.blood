@@ -279,6 +279,16 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
     if op==44 {return g.frame_info(mut a)}
     if op==45 {return g.preview_opening(mut a)}
     if op==46 || op==47 {return g.scheme(mut a,op==47)}
+    if op==48 {
+        if a[0]<=0.0 || a[0]>16000095.0 {return INVALID}
+        let brush=XRBrush {trim:uint(a[1],3)}
+        let code=g.eyedropper(a[0].to_u32(),mut brush)
+        if code!=0 {return code}
+        a[0]=brush.color.to_f32()
+        a[1]=brush.finish.to_f32()
+        a[2]=brush.trim.to_f32()
+        return 0
+    }
     if op==53 { return g.tripod(mut a) }
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
