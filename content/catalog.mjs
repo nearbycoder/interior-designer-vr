@@ -4,7 +4,10 @@ export const finishes = [
   'Brass', 'Porcelain', 'Glass', 'Wool', 'Floorboards', 'Herringbone', 'Checkerboard',
   'Zellige tile', 'Botanical paper', 'Pinstripe paper', 'Fluted oak', 'Concrete', 'Foliage',
   'Opal glass', 'Abstract print', 'Brushed steel', 'Mirror', 'Kilim', 'Terrazzo', 'Cane',
-  'Satin paint', 'Slate', 'Bouclé', 'Shiplap'
+  'Satin paint', 'Slate', 'Bouclé', 'Shiplap',
+  'Handmade brick', 'Fieldstone', 'Grasscloth', 'Gilded fan paper', 'Encaustic tile',
+  'Beamed oak', 'Block print', 'Gingham', 'Cypress study', 'Torn ochre', 'Pine and mist',
+  'Lemons in blue', 'Distressed plaster', 'Penny mosaic', 'Reeded glass', 'Hammered copper'
 ]
 export const categories = ['All pieces', 'Seating', 'Tables', 'Lighting', 'Plants', 'Wall art', 'Storage', 'Bedroom', 'Office', 'Textiles', 'Kitchen', 'Appliances', 'Bathroom', 'Objects', 'Architecture', 'Outdoor', 'Dining chairs']
 export const roles = ['Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Home office', 'Dining room', 'Terrace', 'Shop floor', 'Lobby', 'Gallery', 'Entry hall']
@@ -112,7 +115,27 @@ export const families = [
  ['Arched window',14,'window',184,220,16,675,2,10,2,1],
  ['Column',14,'column',43,300,43,395,0,7,4,0],
  ['Chaise',1,'chaise',172,76,82,890,0,-1,1,1],
- ['Garden loveseat',15,'loveseat',158,80,88,835,0,27,0,1]
+ ['Garden loveseat',15,'loveseat',158,80,88,835,0,27,0,1],
+ ['Monitor and keyboard',8,'monitor',70,49,44,395,4,23,3,0],
+ ['Laptop',8,'laptop',36,24,29,840,4,23,5,1],
+ ['Bar cart',2,'trolley',87,86,48,485,0,5,2,1],
+ ['Place setting',13,'setting',38,11,35,43,4,9,5,0],
+ ['Espresso machine',11,'espresso',42,43,41,675,4,28,1,1],
+ ['Tea kettle',11,'kettle',26,28,20,75,4,9,1,0],
+ ['Fruit bowl',13,'fruit',39,20,39,64,4,9,5,0],
+ ['Serving boards',13,'board',43,52,18,53,4,4,2,0],
+ ['Utensil rail',10,'rail',79,38,12,87,2,8,3,0],
+ ['Wall clock',13,'clock',48,48,7,98,2,4,2,0],
+ ['Library lamp',3,'banker',36,44,26,210,4,8,3,0],
+ ['Ceiling fan',3,'fan',142,48,142,422,3,4,2,0],
+ ['Paper lantern',3,'lantern',40,96,40,189,0,1,5,0],
+ ['Picture light',3,'gallerylight',78,15,24,236,2,8,3,0],
+ ['Blanket basket',9,'throwbasket',47,54,47,142,0,27,2,0],
+ ['Wood stove',14,'stove',85,245,61,1180,0,23,3,1],
+ ['Log stand',13,'logs',64,95,46,195,0,23,3,0],
+ ['Radiator',14,'radiator',103,77,16,358,2,28,5,0],
+ ['Marble bust',13,'bust',32,52,28,650,4,6,4,1],
+ ['Gallery plinth',6,'pedestal',51,91,51,215,0,7,4,0]
 ].map(([name,tag,model,w,h,d,price,mount,finish,channel,tier],id)=>({ id,name,tag,model,w:w/100,h:h/100,d:d/100,price,mount,finish,channel,tier }))
 export const sku = (family,style=0,form=0)=>family*64+style*4+form
 export const unpack = id => ({ family:Math.floor(id/64), style:Math.floor(id/4)%16, form:id%4 })

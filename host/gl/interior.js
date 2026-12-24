@@ -25,6 +25,7 @@ uniform highp sampler2DShadow u_solar;
 uniform mediump sampler3D u_occlusion;
 uniform mediump sampler2D u_timber;
 uniform mediump samplerCube u_probe;
+uniform mediump sampler2D u_prints;
 ${LANDSCAPE}
 
 highp float randomCell(highp vec2 p) {
@@ -59,10 +60,10 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   float fine=texture(u_noise,p*12.0).g-0.5;
   float far=1.0-smoothstep(0.002,0.03,length(fwidth(st)));
   float bump=0.0;
-  if(k==4 || k==5 || k==12 || k==13 || k==18 || k==31) {
+  if(k==4 || k==5 || k==12 || k==13 || k==18 || k==31 || k==37) {
     float join=0.;
     float plank=1.;
-    if(k==12 || k==13 || k==31) {
+    if(k==12 || k==13 || k==31 || k==37) {
       if(k==13) {
         // Two alternating families of diagonal parquet fingers, with aspect ratio 6:1.
         highp vec2 a=vec2(st.x+st.y,st.y-st.x)*5.05;
@@ -135,6 +136,90 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
       line=1.-smoothstep(0.93,1.04,leaf);
     }
     color*=1.-line*0.39+0.04*fine;
+  } else if(k==32 || k==33) {
+    // Alternating half laps, individual clay colours, irregular edges and recessed mortar.
+    bool stone=k==33;
+    highp vec2 scale=stone?vec2(0.383,0.171):vec2(0.237,0.079);
+    highp vec2 q=(st+(noise.ba-0.5)*(stone?0.013:0.0021))/scale;
+    highp float row=floor(q.y);
+    q.x+=stone ? randomCell(vec2(row,4.))*0.76 : mod(row,2.)*0.5;
+    if(stone) q.x*=0.8+0.63*randomCell(vec2(row,3.));
+    highp vec2 edge=(0.5-abs(fract(q)-0.5))*scale;
+    float face=smoothstep(0.002,0.007+0.006*(1.-far),min(edge.x,edge.y));
+    vec2 id=floor(q);
+    float cut=randomCell(id);
+    vec3 variation=vec3(0.657)+vec3(0.67,0.58,0.502)*cut+vec3(0.04,0.12,0.16)*randomCell(id+2.);
+    vec3 joint=stone?vec3(0.097,0.076,0.057):vec3(0.44,0.371,0.282);
+    color=mix(joint,color*variation*(0.72+noise.g*0.48+fine*0.279),face);
+    n=normalize(n+vec3(0.,(fract(q.y)-0.5)*(1.-face)*far*0.69,0.));
+    bump=stone?0.227:0.109;
+  } else if(k==34 || k==39) {
+    highp vec2 a=st*vec2(116.,340.);
+    if(k==34) {
+      float strand=randomCell(vec2(1.,floor(a.y)));
+      color*=(0.81+0.33*strand+0.1*noise.g+0.048*cos(a.x*6.28)*far);
+    } else {
+      vec2 check=smoothstep(vec2(0.45),vec2(0.55),fract(st*18.7));
+      color=mix(color,vec3(0.82,0.749,0.591),0.47*(check.x+check.y));
+      color*=0.97+0.16*fine+0.08*noise.g;
+    }
+    bump=0.078;
+  } else if(k==35) {
+    highp vec2 q=st*vec2(3.8,4.49);
+    q.x+=mod(floor(q.y),2.)*0.5;
+    vec2 b=fract(q)-0.5;
+    if(b.y>0.0 && length(b*vec2(1.,1.17))>0.5) b=vec2(b.x-sign(b.x)*0.5,b.y-1.0);
+    b.y+=0.5;
+    float r=length(b);
+    float radial=abs(fract(atan(b.x,b.y)*2.8648)-0.5);
+    float gild=max(1.-smoothstep(0.012,0.022,abs(r-0.764)),1.-smoothstep(0.014,0.035,radial));
+    color=mix(color*(0.72+r*0.394),vec3(0.748,0.446,0.167),gild*0.832);
+    roughness-=gild*0.46;
+  } else if(k==36 || k==45) {
+    highp vec2 q=st*(k==36?4.7:32.3);
+    if(k==45) {q.y*=1.1547;q.x+=mod(floor(q.y),2.)*0.5;}
+    vec2 b=fract(q)-0.5;
+    float index=randomCell(floor(q));
+    float edge;
+    if(k==36) {
+      float petal=length(abs(b)-vec2(0.251,0.0));
+      float leaf=length(abs(b.yx)-vec2(0.251,0.0));
+      float dist=min(petal,leaf);
+      float white=1.-smoothstep(0.162,0.173,dist);
+      color=mix(color,vec3(0.781,0.724,0.62),white);
+      color=mix(color,vec3(0.647,0.291,0.121),1.-smoothstep(0.066,0.079,length(b)));
+      edge=smoothstep(0.486,0.496,max(abs(b.x),abs(b.y)));
+    }else edge=smoothstep(0.416,0.47,length(b*vec2(1.,0.866)));
+    color=mix(color*(0.857+0.288*index+0.07*fine),vec3(0.611,0.538,0.462),edge);
+    roughness+=0.29*edge;
+    bump=0.045;
+  } else if(k==38) {
+    highp vec2 q=st*4.6;
+    q.x+=mod(floor(q.y),2.)*0.5;
+    vec2 b=fract(q)-0.5;
+    float r=length(b);
+    float edge=0.22+0.055*cos(atan(b.y,b.x)*7.0);
+    float ink=1.-smoothstep(edge-0.01,edge+0.01,r+(noise.r-0.5)*0.03);
+    float dots=1.-smoothstep(0.028,0.042,abs(r-0.084));
+    vec3 paper=vec3(0.804,0.684,0.5);
+    color=mix(paper,color,ink*(1.-dots));
+    color*=0.938+0.147*noise.g+0.111*fine;
+  } else if(k>=40 && k<=43) {
+    highp vec2 panel=vec2(float((k-40)%2),float((k-40)/2));
+    highp vec2 spot=panel*0.5+0.25+vec2(uv.x,-uv.y)*0.485;
+    vec3 paint=texture(u_prints,spot).rgb;
+    color=paint*(0.946+0.172*color+0.08*fine);
+    bump=0.036;
+  } else if(k==44) {
+    float chips=texture(u_noise,p*0.53).r*0.82+noise.r*0.18+fine*0.085;
+    float plaster=smoothstep(0.019,0.08,chips);
+    color=mix(vec3(0.124,0.073,0.041),color*(0.59+0.621*noise.g+fine*0.27),plaster);
+    bump=0.197;
+  } else if(k==46 || k==47) {
+    vec2 warp=texture(u_noise,p*3.37).ba-0.5;
+    vec3 aim=k==46?vec3(sin(st.x*406.4),0.,sin(st.x*406.4)):vec3(warp.x,warp.y,warp.x);
+    n=normalize(n+(aim-n*dot(aim,n))*(k==46?0.398:0.261)*far);
+    color*=0.913+0.21*noise.g;
   } else if(k==22) {
     // Cut paper, terracotta fields and a thin drawn horizon.
     highp vec2 a=uv+0.5;
@@ -209,6 +294,11 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   vec3 albedo=surfaceColor(pow(max(inputColor,vec3(0.003)),vec3(2.2)),rough,n);
   rough=clamp(rough,0.123,0.98);
   int k=int(m_params.x+0.5);
+  if(k==99) {
+    float h=design_unit.y+0.5;
+    float heat=1.-smoothstep(0.02,0.784,h+length(design_unit.xz)*0.783);
+    return (albedo*mix(4.6,0.68,h)+vec3(4.6,3.22,1.09)*heat)*(1.-0.39*h);
+  }
   if(k==21) {
     float rim=pow(1.0-clamp(dot(v,n),0.,1.),2.0);
     return albedo*(13.0-day*4.0)*(1.0-rim*0.53)*(0.91+0.09*n.y);
@@ -265,6 +355,7 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     result*=0.14;
   }
   if(metal<0.5 && k!=10) fresnel*=mix(0.8,0.235,rough);
+  if(k==46) { result*=0.45; fresnel=vec3(0.52); }
   if(k==10) { result*=0.15; fresnel=vec3(0.78); }
   result+=mirror*fresnel*(1.-rough*0.77)*occlusion;
   if(k==1 || k==2 || k==11 || k==30) result+=albedo*indirect*pow(1.-ndv,2.)*(k==2?0.79:0.259);

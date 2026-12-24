@@ -74,7 +74,7 @@ function sections(){
     </section>
     <section class="paper section collections" id="collections">
       <div class="section-heading"><div><div class="kicker">The design library</div><h2>Find your <em>signature.</em></h2></div>
-        <p>Explore 16 collections and 5,120 furniture and décor variations. Customize dimensions, finishes, fabrics and hardware as you go.</p></div>
+        <p>Explore ${styles.length} collections and ${(styles.length*families.length*forms.length).toLocaleString("en-US")} furniture and décor variations. Customize dimensions, finishes, fabrics and hardware as you go.</p></div>
       <div class="selection"><div id="range-name"></div>${arrows('range','Previous collection','Next collection')}</div>
       <div class="collection-display"></div>
       <div class="selection range-footer"><div class="range-colors"></div><button class="text-link" data-collection>Browse in the studio ${icon('arrow-right')}</button></div>

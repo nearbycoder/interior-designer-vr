@@ -1,3 +1,7 @@
+import { finishes } from '../../content/catalog.mjs'
+
+// Matching pairs of ordinary and rounded variants precede the editor overlays.
+const castsShadow = id => id < finishes.length*2 && id%finishes.length!==10 && id%finishes.length!==46
 // Indoor light transport extension for Blood XR. Shadow and occlusion targets change with
 // the model, independent of the number of eyes or how often the player turns their head.
 import { pointInstances } from './meshes.js'
@@ -76,7 +80,7 @@ function fillVolume(bytes,x) {
   bytes.fill(0)
   for(let i=0;i<x.out[OUT_DRAWS]*DRAW_STRIDE;i+=DRAW_STRIDE){
     const mesh=draws[i],mat=draws[i+1]
-    if(mat>=64 || (mat&31)===10 || mesh===11 || mesh===13)continue
+    if(!castsShadow(mat) || mesh===11 || mesh===13)continue
     for(let j=draws[i+2],end=j+draws[i+3];j<end;j++){
       const k=j*INSTANCE_STRIDE
       const a=inst[k+4],b=inst[k+5],c=inst[k+6],r=inst[k+7]
@@ -132,6 +136,10 @@ export class InteriorLight {
     this.params(gl.TEXTURE_2D,gl.REPEAT,gl.REPEAT)
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,wood())
     gl.generateMipmap(gl.TEXTURE_2D)
+    this.prints=gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D,this.prints)
+    this.params(gl.TEXTURE_2D,gl.CLAMP_TO_EDGE,gl.CLAMP_TO_EDGE)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([210,186,144,255]))
     this.landscape=gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D,this.landscape)
     this.params(gl.TEXTURE_2D,gl.MIRRORED_REPEAT,gl.CLAMP_TO_EDGE)
@@ -143,6 +151,19 @@ export class InteriorLight {
     gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
     gl.texParameteri(target,gl.TEXTURE_WRAP_S,s)
     gl.texParameteri(target,gl.TEXTURE_WRAP_T,t)
+  }
+  async gallery(url){
+    const {gl}=this
+    const image=new Image()
+    image.src=url
+    try {await image.decode()} catch {return}
+    if(gl.isContextLost())return
+    gl.activeTexture(gl.TEXTURE7)
+    gl.bindTexture(gl.TEXTURE_2D,this.prints)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,image)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.activeTexture(gl.TEXTURE0)
   }
   async exterior(url){
     if(this.url===url)return
@@ -161,6 +182,8 @@ export class InteriorLight {
   }
   bind() {
     const {gl}=this
+    gl.activeTexture(gl.TEXTURE7)
+    gl.bindTexture(gl.TEXTURE_2D,this.prints)
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D,this.landscape)
     gl.activeTexture(gl.TEXTURE3)
@@ -201,7 +224,7 @@ export class InteriorLight {
     gl.uniform1f(shadow.span,2.055*Math.hypot(env[36],env[37],env[38]))
     for(let i=0;i<x.out[OUT_DRAWS]*DRAW_STRIDE;i+=DRAW_STRIDE){
       const mat=draws[i+1],first=draws[i+2],n=draws[i+3]
-      if(mat>=64||(mat&31)===10||!n)continue
+      if(!castsShadow(mat)||!n)continue
       const mesh=renderer.meshes[draws[i]]
       if(!mesh?.count)continue
       gl.bindVertexArray(mesh.vaos[slot])

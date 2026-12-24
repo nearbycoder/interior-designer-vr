@@ -1,0 +1,267 @@
+namespace maison
+
+fn fireside(mut p: Plan, room: u32, x: f32,z: f32) {
+    let cottage=p.property==15
+    stage(mut p,room,FIREPLACE,0.0,-z+0.258,0.0,0,if cottage {0xe8d6b4} else {0xd9c9ae},4,if cottage {6} else {7})
+    stage(mut p,room,ART,0.0,0.0,0.0,3,0,0,40,1.462,0.997,1.412)
+    stage(mut p,room,GALLERYLIGHT,0.0,0.0,0.0,0,0xbf9b61,0,8,0.63,0.118,2.476)
+    stage(mut p,room,CANDLES,-0.776,-z+0.227,0.0)
+    stage(mut p,room,SOFA,x-1.121,-0.353,-90.0,if cottage {1} else {0})
+    stage(mut p,room,BLOOMS,0.709,-z+0.26,0.0)
+    stage(mut p,room,RUG,0.249,-0.19,0.0,3,if cottage {0xb57b67} else {0xd8cab0},4,if cottage {25} else {11})
+    stage(mut p,room,COFFEE,0.163,0.078,90.0,2,0x785139,4,5)
+    stage(mut p,room,FRUIT,0.136,-0.185,0.0,1)
+    stage(mut p,room,BOOKS,0.145,0.407,21.0,0)
+    stage(mut p,room,ARMCHAIR,-1.319,-0.712,52.0,0,if cottage {0x784236} else {0x6c755d},4,if cottage {39} else {2})
+    stage(mut p,room,ARMCHAIR,-1.314,0.814,122.0,1,0xa27d58)
+    stage(mut p,room,SIDE,-1.71,0.054,0.0)
+    stage(mut p,room,TABLELAMP,-1.71,0.054,0.0)
+    stage(mut p,room,LIBRARY,-x+0.817,-z+0.242,0.0,if cottage {2} else {0})
+    stage(mut p,room,LIBRARY,x-0.819,-z+0.242,0.0,2)
+    stage(mut p,room,THROWBASKET,-1.378,-z+0.486,0.0)
+    stage(mut p,room,TREE,-x+0.667,-z+1.259,0.0)
+    stage(mut p,room,BANKER,x-1.1,-z+0.451,0.0)
+    stage(mut p,room,SCONCE,-1.271,0.0,0.0)
+    stage(mut p,room,SCONCE,1.271,0.0,0.0)
+    stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,if cottage {0xb59c78} else {0xdddbcb},1)
+    stage(mut p,room,if cottage {MOBILE} else {PENDANT},0.0,-0.24,0.0,0)
+    stage(mut p,room,FLOORLAMP,x-0.532,z-0.546,0.0)
+}
+
+fn salon(mut p: Plan,room: u32,x: f32,z: f32) {
+    let home=p.property
+    if p.rooms[room.to_u64()].use_id==9 {
+        stage(mut p,room,ART,0.0,0.0,0.0,2,0,0,41,2.06,1.82,0.926)
+        stage(mut p,room,ART,-1.916,0.0,0.0,0,0xd3ba57,0,22,1.3,1.736,0.948)
+        stage(mut p,room,ART,1.916,0.0,0.0,1,0,0,43,1.3,1.736,0.948)
+        stage(mut p,room,TRACK,0.0,-z+0.922,0.0,3,0x342622,4,8,4.685)
+        stage(mut p,room,BENCH,0.0,-0.765,180.0,3,0xdcb573,4,2)
+        stage(mut p,room,CHAISE,0.98,0.908,158.0,3)
+        stage(mut p,room,MOBILE,0.2,0.156,0.0,1)
+        stage(mut p,room,PEDESTAL,-1.878,-z+1.267,0.0,0,0xe0d7c3)
+        stage(mut p,room,BUST,-1.878,-z+1.267,23.0,0,0xe2d5bf)
+        stage(mut p,room,SCULPTURE,2.243,-z+1.522,0.0,3,0x343b33,4,47)
+        stage(mut p,room,PALM,x-0.66,-0.211,0.0)
+        return
+    }
+    if home==1 {
+        stage(mut p,room,SOFA,-0.553,-z+0.821,0.0,1,0xe5ded0)
+        stage(mut p,room,ART,-0.832,0.0,0.0,2,0,0,41,1.114,1.308,1.192)
+        stage(mut p,room,ART,0.2,0.0,0.0,0,0x486b74,0,22,0.803,0.986,1.264)
+        stage(mut p,room,DESK,x-0.662,-z+1.18,-90.0,0)
+        stage(mut p,room,LAPTOP,x-0.677,-z+1.173,-106.0)
+        stage(mut p,room,BANKER,x-0.627,-z+0.571,0.0,1)
+        stage(mut p,room,CHAIR,x-1.429,-z+1.31,82.0)
+        stage(mut p,room,RUG,-0.465,-0.39,0.0,1,0xc5baa3,4,11)
+        stage(mut p,room,COFFEE,-0.656,-0.313,-11.0,2,0xb18355,4,4)
+        stage(mut p,room,BLOOMS,-0.786,-0.308,0.0)
+        stage(mut p,room,LIBRARY,-x+0.232,-z+1.28,90.0)
+        stage(mut p,room,POUF,0.846,0.218,12.0)
+        stage(mut p,room,PENDANT,-0.528,-0.381,0.0,1)
+        stage(mut p,room,FLOORLAMP,-x+0.796,-z+0.609,0.0)
+        stage(mut p,room,FERN,x-0.439,0.502,0.0)
+        stage(mut p,room,DAYBED,x-1.299,z-0.714,-90.0)
+        return
+    }
+    if home==2 || home==14 {
+        stage(mut p,room,SOFA,-0.34,-z+0.806,0.0,3,if home==14 {0x8f4b30} else {0xd3beaa})
+        stage(mut p,room,TRIPTYCH,-0.38,0.0,0.0,0,0xc17c52,0)
+        stage(mut p,room,SCONCE,-1.951,0.0,0.0)
+        stage(mut p,room,SCONCE,1.29,0.0,0.0)
+        stage(mut p,room,if home==14 {TRACK} else {FAN},-0.31,-0.19,0.0,3)
+        stage(mut p,room,CREDENZA,x-0.326,-z+1.38,-90.0)
+        stage(mut p,room,RECORD,x-0.326,-z+1.493,-90.0)
+        stage(mut p,room,RUG,-0.105,-0.257,0.0,0,0x95a7a4,4,25)
+        stage(mut p,room,COFFEE,-0.274,-0.387,0.0,2,0x92634c,4,5)
+        stage(mut p,room,FRUIT,-0.339,-0.37,0.0)
+        stage(mut p,room,ARMCHAIR,1.436,-0.117,-88.0,2,0xb98766)
+        stage(mut p,room,THROWBASKET,0.965,-0.997,0.0)
+        stage(mut p,room,POUF,-1.658,-0.548,0.0,1,0x91452d)
+        stage(mut p,room,LIBRARY,-x+0.359,-z+1.13,90.0)
+        stage(mut p,room,PALM,x-0.75,0.698,0.0)
+        stage(mut p,room,FLOORLAMP,-x+0.906,-z+0.631,0.0)
+        return
+    }
+    let villa=home==7
+    stage(mut p,room,SOFA,-0.066,-z+1.167,0.0,3,0xf0ddc0,4,30)
+    stage(mut p,room,CURTAIN,0.0,0.0,0.0,0,0xeddfcd,0)
+    stage(mut p,room,if villa {PENDANT} else {FAN},0.0,-0.513,0.0,3)
+    stage(mut p,room,PALM,x-0.763,-z+1.194,0.0,2)
+    stage(mut p,room,RUG,0.131,-0.452,0.0,if villa {3} else {1},0xc6a77c,4,if villa {27} else {11})
+    stage(mut p,room,COFFEE,0.025,-0.098,0.0,0,if villa {0xd2baa0} else {0x855e41},4,if villa {7} else {4})
+    stage(mut p,room,BOWL,0.254,-0.173,0.0,2,0x585f45)
+    stage(mut p,room,BOOKS,-0.286,-0.213,12.0)
+    stage(mut p,room,ARMCHAIR,-1.721,-0.062,73.0,0,if villa {0xb3603e} else {0x70775c})
+    stage(mut p,room,if villa {CHAISE} else {ARMCHAIR},1.818,0.319,-101.0,1,0x774c32)
+    stage(mut p,room,SIDE,-1.842,-z+1.124,0.0)
+    stage(mut p,room,TABLELAMP,-1.842,-z+1.124,0.0)
+    stage(mut p,room,SCULPTURE,-2.474,-z+0.792,0.0,2)
+    stage(mut p,room,if villa {TROLLEY} else {THROWBASKET},x-0.616,1.25,-90.0)
+    stage(mut p,room,ART,0.0,-1.436,0.0,3,0,3,43)
+    stage(mut p,room,LANTERN,1.696,-z+1.167,0.0,0,0xf4e5ca)
+}
+
+fn bedroom(mut p: Plan,room: u32,x: f32,z: f32) {
+    let cabin=p.property==6
+    let tiny=p.property==8
+    let garden=p.property==18
+    let warm=if cabin {0xd0b397u32} else {0xe2d6bd}
+    stage(mut p,room,RUG,0.0,-0.28,0.0,if tiny {1} else {0},warm,4,if cabin {25} else {11})
+    stage(mut p,room,BED,0.0,-z+1.144,0.0,0,if tiny {0x887355} else if garden {0xad926d} else {0})
+    if cabin {
+        stage(mut p,room,STOVE,-x+0.768,-z+0.757,28.0,0,0x2b2926)
+        stage(mut p,room,LOGS,-x+0.456,-z+1.811,90.0,0,0x443632)
+        stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,0xdcc3ab,1)
+        stage(mut p,room,THROWBASKET,-1.756,-0.41,0.0)
+        stage(mut p,room,ART,0.0,0.0,0.0,0,0x906343,0,22,1.694,1.067,1.428)
+        stage(mut p,room,FLOORLAMP,x-0.719,-0.336,0.0,2)
+        stage(mut p,room,BENCH,0.0,-z+2.733,0.0,3,0x72462e,4,3)
+        stage(mut p,room,ARMCHAIR,x-1.325,0.243,-121.0,1,0x75503d)
+        stage(mut p,room,FAN,0.08,-0.458,0.0)
+    } else if tiny {
+        stage(mut p,room,ART,-0.136,0.0,0.0,1,0,0,42,1.35,0.832,1.183)
+        stage(mut p,room,BLIND,0.0,0.0,0.0,0,0x9d7246,1,4,3.16,0.774)
+        stage(mut p,room,LANTERN,-1.355,-z+0.524,0.0)
+        stage(mut p,room,NIGHTSTAND,1.142,-z+0.351,0.0,0,0x976f4d,4,4,0.478,0.354)
+        stage(mut p,room,BOOKS,1.142,-z+0.351,0.0)
+        stage(mut p,room,FERN,1.718,-z+0.439,0.0)
+        stage(mut p,room,PENDANT,0.76,-0.483,0.0,0)
+        stage(mut p,room,POUF,-0.864,0.574,0.0,1,0x8d806c,4,27)
+        stage(mut p,room,CHEST,-x+0.352,-0.414,90.0,0)
+        return
+    } else {
+        stage(mut p,room,ART,0.0,0.0,0.0,1,0,0,if garden {42} else {40},1.414,0.863,1.334)
+        stage(mut p,room,PENDANT,0.8,-0.43,0.0,3)
+        stage(mut p,room,BENCH,0.0,-z+2.84,0.0)
+        stage(mut p,room,WARDROBE,-x+0.34,0.6,90.0)
+        if garden {
+            stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,0xf1e8d7,1)
+            stage(mut p,room,DIVIDER,-x+0.479,-z+1.243,76.0,0,0x885d3a)
+            stage(mut p,room,FERN,-1.981,-z+0.557,0.0)
+            stage(mut p,room,LANTERN,1.959,-z+0.563,0.0,0)
+        }
+    }
+    for j in 0..2u64 {
+        let at = if j == 0 { -1.31f32 } else { 1.31f32 }
+        stage(mut p,room,NIGHTSTAND,at,-z+0.36,0.0)
+        if cabin {
+            stage(mut p,room,if j==0 { BOOKS } else { BANKER },at,-z+0.36,0.0)
+        } else {
+            stage(mut p,room,if j == 0 { VASE } else { TABLELAMP },at,-z+0.36,0.0)
+        }
+        stage(mut p,room,SCONCE,at,0.0,0.0,1)
+    }
+    stage(mut p,room,if cabin {THROWBASKET} else {PALM},x-0.746,-z+0.742,0.0)
+}
+
+fn working(mut p: Plan,room: u32,x: f32,z: f32,use_id: u32) {
+    if use_id==4 {
+        stage(mut p,room,DESK,-0.12,-0.348,180.0,0,0x986037)
+        stage(mut p,room,TASK,-0.114,-1.187,0.0)
+        stage(mut p,room,MONITOR,-0.151,-0.32,174.0,0,0x35373a)
+        stage(mut p,room,BANKER,0.479,-0.341,-33.0,0,0xa88244)
+        stage(mut p,room,BOOKS,-0.777,-0.325,-14.0)
+        stage(mut p,room,BUILTIN,-x+1.554,-z+0.28,0.0,0,0x2e312d)
+        stage(mut p,room,ART,1.107,0.0,0.0,2,0,0,41,1.552,1.281,1.234)
+        stage(mut p,room,CREDENZA,1.1,-z+0.287,0.0,2,0x534335)
+        stage(mut p,room,FERN,0.612,-z+0.286,0.0)
+        stage(mut p,room,BOOKS,1.236,-z+0.288,-18.0)
+        stage(mut p,room,TRACK,0.56,-z+0.744,0.0,3,0x37332d,4,23,3.591)
+        stage(mut p,room,ARMCHAIR,1.78,0.612,-110.0,0,0x8a5438)
+        stage(mut p,room,TREE,x-0.749,-z+0.797,0.0)
+        stage(mut p,room,RUG,0.09,-0.19,0.0,0,0x59534b)
+        stage(mut p,room,FLOORLAMP,x-0.673,-0.167,0.0)
+        stage(mut p,room,CHAIR,-1.761,0.443,108.0)
+        stage(mut p,room,MOBILE,0.04,-0.515,0.0,0,0x382c22)
+        return
+    }
+    let shop=use_id==7
+    stage(mut p,room,RECEPTION,if shop {-1.057f32} else {-0.21f32},if shop {-z+1.438} else {-0.707},180.0)
+    stage(mut p,room,TASK,-0.6,-z+0.666,0.0)
+    stage(mut p,room,TREE,x-0.87,-z+0.759,0.0)
+    if shop {
+        stage(mut p,room,TRACK,-0.064,-z+1.366,0.0,3,0x433433,4,8,3.469)
+        stage(mut p,room,TRACK,0.57,0.745,0.0,1,0x504136,4,8,2.89)
+        stage(mut p,room,ART,-0.91,0.0,0.0,2,0,0,41,1.811,1.294,1.359)
+        stage(mut p,room,LAPTOP,-1.052,-z+1.439,174.0)
+        stage(mut p,room,BLOOMS,-1.961,-z+1.438,0.0)
+        stage(mut p,room,DISPLAY,-x+0.348,0.078,90.0)
+        stage(mut p,room,DISPLAY,-x+0.348,1.68,90.0)
+        stage(mut p,room,BUILTIN,x-2.058,-z+0.286,0.0,1,0xb9a183,4,4,1.46,2.475)
+        for i in 0..3u64 {
+            let dx=0.153+i.to_f32()*0.719
+            let dz=0.313-i.to_f32()*0.462
+            stage(mut p,room,PEDESTAL,dx,dz,0.0,if i==1 {1} else {0},0xc6af95,4,7,0.541,0.71+i.to_f32()*0.219)
+            stage(mut p,room,if i==0 {VASE} else if i==1 {BUST} else {BOWL},dx,dz,-12.0,if i==0 {3} else {0},if i==0 {0x824528} else {0xe6d6bf})
+        }
+        stage(mut p,room,SCULPTURE,x-0.818,0.664,-19.0,1,0x624631,4,47)
+        stage(mut p,room,BENCH,-1.701,1.272,90.0,0)
+    } else {
+        stage(mut p,room,MIRROR,-0.284,0.0,0.0,1,0,0,24,1.649,1.704,1.442)
+        stage(mut p,room,SCONCE,-1.765,0.0,0.0,1)
+        stage(mut p,room,SCONCE,1.19,0.0,0.0,1)
+        stage(mut p,room,MOBILE,-0.246,-0.862,0.0,3,0xc7a361,4,8,2.36,1.323)
+        stage(mut p,room,BLOOMS,-1.184,-0.723,0.0,1)
+        stage(mut p,room,LAPTOP,0.139,-0.709,181.0)
+        stage(mut p,room,BANKER,0.884,-0.724,2.0)
+        stage(mut p,room,COLUMN,x-1.125,-1.266,0.0,1,0xe5d9c8,4,7,0.443,p.rooms[room.to_u64()].h)
+        stage(mut p,room,COLUMN,-x+0.829,-1.541,0.0,1,0xe5d9c8,4,7,0.443,p.rooms[room.to_u64()].h)
+        stage(mut p,room,RUG,1.652,1.144,0.0,1,0x97aba2,4,11,2.837)
+        stage(mut p,room,ARMCHAIR,x-0.96,0.311,-66.0,2,0x347373)
+        stage(mut p,room,ARMCHAIR,x-1.176,1.783,-121.0,2,0x347373)
+        stage(mut p,room,SIDE,x-1.782,0.996,0.0)
+        stage(mut p,room,VASE,x-1.782,0.996,0.0)
+        stage(mut p,room,SCULPTURE,-x+0.979,-0.531,0.0)
+        stage(mut p,room,PALM,-x+0.883,-z+0.702,0.0)
+    }
+}
+
+fn dining(mut p: Plan,room: u32,x: f32,z: f32) {
+    let service=p.property is 9 | 16
+    let bistro=p.property==16
+    let special=p.property==3
+    let seat=if bistro {0x487064u32} else {collection(p.style).palette[0]}
+    stage(mut p,room,DINING,0.0,0.0,0.0,if service {2} else {1})
+    for j in 0..4u64 {
+        let at=sign_at(j)*0.536
+        let s=if j<2 {-1.0f32} else {1.0f32}
+        let yaw=if j<2 {0.0f32} else {180.0f32}
+        stage(mut p,room,CHAIR,at,s*0.852,yaw,if special {1} else {0},seat)
+        stage(mut p,room,SETTING,at,s*0.209,yaw)
+    }
+    stage(mut p,room,BLOOMS,0.0,0.0,0.0)
+    stage(mut p,room,MOBILE,0.0,0.0,0.0,if special {3} else {1},0,4,8,if special {2.12} else {1.884},if special {1.483} else {1.152})
+    if bistro {
+        stage(mut p,room,BUILTIN,0.0,-z+0.26,0.0,2,0x563e30,4,5,2.896,3.065)
+        for j in 0..2u64 {
+            let at=sign_at(j)*2.091
+            stage(mut p,room,ART,at,0.0,0.0,2,0,0,if j==0 {43} else {41},0.976,1.309,1.563)
+            stage(mut p,room,SCONCE,sign_at(j)*2.847,0.0,0.0,2)
+        }
+    } else {
+        stage(mut p,room,if special {MIRROR} else {ART},0.0,0.0,0.0,if special {1} else {3},0,0,if special {24} else {43},if special {1.814} else {1.473},if special {1.813} else {1.126},if special {1.113} else {1.207})
+        stage(mut p,room,CREDENZA,0.0,-z+0.281,0.0,if special {3} else {0})
+        stage(mut p,room,SCONCE,-1.29,0.0,0.0)
+        stage(mut p,room,SCONCE,1.29,0.0,0.0)
+        stage(mut p,room,if service {ESPRESSO} else {CANDLES},-0.481,-z+0.265,0.0)
+        stage(mut p,room,if service {FRUIT} else {VASE},0.512,-z+0.265,0.0,0,0xc5ab83)
+    }
+    if service {
+        for j in 0..2u64 {
+            let at=sign_at(j)*(x-1.103)
+            stage(mut p,room,CAFE,at,0.25,0.0)
+            stage(mut p,room,CHAIR,at,-0.48,0.0,1,seat)
+            stage(mut p,room,CHAIR,at,0.99,180.0,1,seat)
+            stage(mut p,room,CANDLES,at,0.25,0.0)
+            stage(mut p,room,PENDANT,at,0.25,0.0,1,0,4,8,0.381,if bistro {1.587} else {1.085})
+            stage(mut p,room,PLANTER,at,-z+0.418,0.0)
+        }
+    } else {
+        stage(mut p,room,CHAIR,1.321,0.0,-90.0,1,seat)
+        stage(mut p,room,CHAIR,-1.321,0.0,90.0,1,seat)
+        stage(mut p,room,TROLLEY,-2.197,-z+0.512,-14.0)
+        stage(mut p,room,SCULPTURE,1.987,-z+0.59,-18.0,3,0xb1884c,4,8)
+        stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,0xdac19b,1)
+    }
+    stage(mut p,room,PALM,x-0.826,-z+1.238,0.0)
+}

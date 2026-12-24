@@ -19,10 +19,12 @@ const QUAD: u32 = 14
 const TUB: u32 = 15
 const SHELL: u32 = 16
 const HOOP: u32 = 17
-const MARK: u32 = 64
-const PANEL: u32 = 65
-const LATTICE: u32 = 66
-const CONTACT: u32 = 67
+const FLAME: u32 = 18
+const EMBER: u32 = MARK+5
+const MARK: u32 = FINISH_COUNT*2
+const PANEL: u32 = MARK+1
+const LATTICE: u32 = MARK+2
+const CONTACT: u32 = MARK+3
 
 fn xyz(x: f32,y: f32,z: f32) -> math.Vec3 { math.Vec3.new(x,y,z) }
 
@@ -140,18 +142,26 @@ fn materials(mut w: bxr.World) {
     let _ = w.mesh(pottery([0.0f32,0.0,0.29,0.0,0.37,0.1,0.42,0.29,0.497,0.92,0.5,0.98,0.475,1.0,0.45,0.96,0.4,0.45,0.32,0.21,0.23,0.15,0.0,0.15],40))
     let _ = w.mesh(bxr.geo.rounded_box(math.Vec3.ONE,0.34,3))
     let _ = w.mesh(bxr.geo.torus(0.491,0.009,52,6))
-    for i in 0..64u64 {
-        let f = (i%32).to_u32()
-        let flags = if i < 32 { 0u32 } else { bxr.abi.MATF_ROUND }
-        if f == 10 { flags = flags | bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE }
-        if f is 20 | 1 | 27 | 10 | 21 { flags = flags | bxr.abi.MATF_TWO_SIDED }
+    let fire=pottery([0.0f32,0.0,0.29,0.002,0.47,0.073,0.5,0.211,0.342,0.382,0.159,0.626,0.109,0.781,0.0,1.0],8)
+    for i in 0..fire.vertex_count() {
+        let p=fire.position(i)
+        let y=p.y+0.5
+        p.x+=y*std.f32.sin(y*6.7)*0.315
+        fire.set_position(i,p)
+    }
+    let _ = w.mesh(move fire)
+    for i in 0..(FINISH_COUNT*2).to_u64() {
+        let f = i.to_u32()%FINISH_COUNT
+        let flags = if i.to_u32() < FINISH_COUNT { 0u32 } else { bxr.abi.MATF_ROUND }
+        if f is 10 | 46 { flags = flags | bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE }
+        if f is 20 | 1 | 27 | 10 | 21 | 46 { flags = flags | bxr.abi.MATF_TWO_SIDED }
         let rough: f32 = match f {
-            8 | 23 => 0.28, 6 => 0.23, 7 | 9 | 15 | 28 => 0.42,
+            8 | 23 | 47 => 0.28, 6 => 0.23, 7 | 9 | 15 | 28 | 36 | 37 | 45 | 46 => 0.42,
             10 | 24 => 0.1, 3 | 4 | 5 | 12 | 13 | 14 | 18 | 26 => 0.5, _ => 0.86
         }
         let _ = w.material(bxr.Material {
-            flags, roughness: rough, opacity: if f == 10 { 0.089 } else { 1.0 },
-            metallic: if f is 8 | 23 | 24 { 0.86 } else { 0.0 },
+            flags, roughness: rough, opacity: if f == 10 { 0.089 } else if f==46 {0.58} else { 1.0 },
+            metallic: if f is 8 | 23 | 24 | 47 { 0.86 } else { 0.0 },
             params: math.Vec4.new(f.to_f32(),0.0,0.0,1.0)
         })
     }
@@ -160,4 +170,5 @@ fn materials(mut w: bxr.World) {
     let _ = w.material(bxr.Material { shade: 4, params: math.Vec4.new(0.25,0.009,6.0,15.0), opacity: 0.48 })
     let _ = w.material(bxr.Material { shade: 0, texture: 3, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, opacity: 0.52 })
     let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(3.1), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 12, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
+    let _ = w.material(bxr.Material { params: math.Vec4.new(99.0,0.0,0.0,1.0) })
 }

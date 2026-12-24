@@ -1,3 +1,5 @@
+import {blueprints} from './blueprints.mjs'
+
 export const modes = [
  ['Career','Start your own firm. Take on commissions, hire a team and earn a place on the design circuit.','briefcase-business'],
  ['Creative','Every piece, every finish and an open budget. Start furnished or bring your own vision.','armchair'],
@@ -14,26 +16,26 @@ export const modes = [
 
 // Name, area, category, style, starting room, nominal dimensions, rooms, investment, view
 export const properties = [
- ['Willow Cottage','Hudson, NY','Starter home',0,0,6.2,5.1,2,89500,'lake'],
- ['Atelier 6','Copenhagen, Denmark','Studio apartment',2,0,5.6,5.2,1,129000,'city'],
+ ['Willow Cottage','Hudson, NY','Starter home',0,0,6.2,5.1,2,89500,'meadow'],
+ ['Atelier 6','Copenhagen, Denmark','Studio apartment',2,0,5.6,5.2,1,129000,'canal'],
  ['Maple Court','Portland, OR','Family home',6,0,6.6,5.4,5,349000,'forest'],
  ['The Meridian','New York, NY','Luxury penthouse',9,5,8.2,6.4,5,3450000,'city'],
- ['Maison Rivoli','Paris, France','Historic mansion',5,1,7.6,5.6,6,4150000,'city'],
+ ['Maison Rivoli','Paris, France','Historic mansion',5,1,7.6,5.6,6,4150000,'parisian'],
  ['Villa Aurelia','Lake Como, Italy','Lake house',4,0,8.4,6.6,4,2250000,'lake'],
- ['Cedar Ridge','Whistler, Canada','Mountain cabin',3,2,6.4,5.6,3,510000,'forest'],
+ ['Cedar Ridge','Whistler, Canada','Mountain cabin',3,2,6.4,5.6,3,510000,'alpine'],
  ['Casa Sol','Mallorca, Spain','Beachfront villa',12,0,7.8,6.2,4,1940000,'coast'],
  ['The Hideaway','Kyoto, Japan','Tiny home',3,2,4.5,4.8,1,103000,'forest'],
  ['Café Alba','Lisbon, Portugal','Café',10,5,6.4,5.4,2,185000,'coast'],
  ['Hotel Orla','Nice, France','Boutique hotel',7,8,7.2,6.2,5,2860000,'coast'],
  ['Grid House','Berlin, Germany','Corporate office',8,4,7.5,5.9,4,790000,'city'],
- ['Rue No. 9','Brussels, Belgium','Retail store',15,7,6.2,6.6,2,349000,'city'],
+ ['Rue No. 9','Brussels, Belgium','Retail store',15,7,6.2,6.6,2,349000,'canal'],
  ['Drift House','Big Sur, CA','Vacation rental',11,0,6.3,5.7,3,476000,'coast'],
- ['Old Station','Beacon, NY','Abandoned property',8,0,6.2,5.6,3,58000,'lake'],
- ['Linden Hall','Bath, England','Country house',13,0,7,5.7,4,825000,'forest'],
+ ['Old Station','Beacon, NY','Abandoned property',8,0,6.2,5.6,3,58000,'meadow'],
+ ['Linden Hall','Bath, England','Country house',13,0,7,5.7,4,825000,'meadow'],
  ['Juniper Room','Brooklyn, NY','Restaurant',1,5,8,6,3,540000,'city'],
  ['The Collector','Mexico City, Mexico','Gallery loft',14,9,7,6,2,590000,'city'],
  ['Moss House','Kyoto, Japan','Garden retreat',3,2,7.2,5.6,3,976000,'forest']
-].map(([name,place,type,style,room,w,d,count,value,view],id)=>({id,name,place,type,style,room,w,d,count,value,view}))
+].map(([name,place,type,style,room,w,d,count,value,view],id)=>({id,name,place,type,style,room,w,d,count,value,view,blueprint:blueprints[name],commercial:!!blueprints[name]?.commercial}))
 
 export const clients = [
  ['Amara & Eli','A growing family','We read together on the sofa every night. Give us room to curl up and a place for the toys before friends drop by.','Family nights'],

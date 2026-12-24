@@ -15,7 +15,7 @@ function frame(x) {
   }
   x.frame()
 }
-test('all 5,120 pieces emit finite transforms and valid meshes',async()=>{
+test('all '+(families.length*64).toLocaleString('en-US')+' pieces emit finite transforms and valid meshes',async()=>{
   const g=await Studio.load(wasm)
   const {x}=g
   let shapeCount=0

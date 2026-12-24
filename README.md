@@ -9,13 +9,13 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 ## What's here
 
 - Eleven modes, nineteen starting properties, seeded floor plans, twelve client profiles and daily briefs.
-- Eighty model families in sixteen style collections and four forms, yielding 5,120 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and thirty-two surface treatments.
+- One hundred model families in sixteen style collections and four forms, yielding 6,400 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and forty-eight surface treatments.
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
 - Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.
 - IndexedDB saves, editable layout links, import and export, before-and-after photography, guided tours and offline portfolio export.
 
-The target devices are Meta Quest 3, Quest 3S and Android XR through their WebXR browsers. The automated headset suite uses IWER. Physical hardware validation is still needed, including sustained frame rate, tracking comfort and real-world room mapping. The Android work is an ARM64 library investigation. Installable store packages are outside the current distribution.
+The target devices are Meta Quest 3, Quest 3S and Android XR through their WebXR browsers. The automated headset suite uses IWER. Physical hardware validation is still needed, including sustained frame rate, tracking comfort and real-world room mapping. The [native portability check](docs/PLATFORMS.md) covers desktop replay and an Android ARM64 library. Installable store packages are outside the current distribution.
 
 ## Build and run
 
@@ -35,6 +35,7 @@ Open [localhost on port 4173](http://localhost:4173/). Use HTTPS when testing ac
 
 ```sh
 npm run test:blood
+npm run test:native
 npm test
 node tools/check-site.mjs
 npx playwright-core install chromium
@@ -54,7 +55,8 @@ Build first so the tests exercise the same Wasm as the published game. Set `CHRO
 | [web](web) | Magazine site, flat and immersive menus, camera, persistent storage, sharing and photography |
 | [tools](tools) | Project builds, catalog code generation, asset photography, film production and local serving |
 | [tests](tests) | Wasm, renderer, persistence, navigation, sharing, mobile and XR regressions |
+| [native](native) | Native replay host and Android ARM64 checks |
 
 ## License and credits
 
-[MIT](LICENSE). Blood XR is vendored from [5dfcc10](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc) under [MIT](engine/LICENSE). The [editorial illustrations and scenic backdrops](web/assets/art) were made for this project with OpenAI ImageGen. The [interaction sounds and ambience](web/assets/audio) were generated with OpenAI Sound. Property photographs, catalog thumbnails and the gallery film come from the game renderer. The [font licenses](web/assets/fonts) and [third-party notices](web/assets/licenses) travel with the site.
+[MIT](LICENSE). Blood XR is vendored from [5dfcc10](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc) under [MIT](engine/LICENSE). The [editorial illustrations, wall art and scenic backdrops](docs/ART.md) were made for this project with OpenAI ImageGen. The [interaction sounds and ambience](web/assets/audio) were generated with OpenAI Sound. Property photographs, catalog thumbnails and the gallery film come from the game renderer. The [font licenses](web/assets/fonts) and [third-party notices](web/assets/licenses) travel with the site.

@@ -40,6 +40,7 @@ jobs:
           npm run build
           git diff --exit-code -- game/catalog.blood game/addresses.blood package.lock
           npm run test:blood
+          npm run test:native
           npm test
           node tools/check-site.mjs
       - name: Play on desktop, mobile and emulated headsets

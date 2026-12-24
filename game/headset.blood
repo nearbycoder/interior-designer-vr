@@ -1,7 +1,7 @@
 /// Seated-first XR interaction state. World and model positions are distinct in tabletop and AR.
 namespace maison
 
-const LASER: u32 = 68
+const LASER: u32 = MARK+4
 const STUDIO_W: f32 = 1.07
 const STUDIO_H: f32 = 0.75234375
 const NO_HAND: u64 = 2
@@ -125,7 +125,7 @@ fn Headset.settings(mut h: Headset,a: [f32]) {
     h.snap=clamp(a[4],0.0,0.5)
     h.align=a[5]>0.0
     h.tool=uint(a[6],5)
-    h.brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],31),trim:uint(a[9],3)}
+    h.brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],FINISH_COUNT-1),trim:uint(a[9],3)}
     h.scale=clamp(a[10],0.72,1.35)
     if h.tool!=2 { h.ruler=0 }
 }

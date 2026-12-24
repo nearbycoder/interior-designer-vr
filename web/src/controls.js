@@ -13,6 +13,7 @@ export class Controls {
     this.reset()
     this.pending=0
     this.previous=0
+    this.reducedMotion=matchMedia("(prefers-reduced-motion: reduce)")
     this.tick=this.tick.bind(this)
     canvas.addEventListener('pointerdown',e=>this.down(e))
     canvas.addEventListener('pointermove',e=>this.move(e))
@@ -84,7 +85,12 @@ export class Controls {
     }
     a.scene.draw(now)
     if(a.measure)this.drawMeasure()
+    clearTimeout(this.emberTimer)
     if(!idle||a.scene.renderer.stats.compiling>0||a.scene.renderer.programs.waiting.length)this.request()
+    else if(a.view==='walk'&&!this.reducedMotion.matches&&!document.hidden&&!$('#modal').open&&
+        a.scope.pieces.some(v=>v.room===a.status.room&&v.power>0&&['fireplace','stove'].includes(typeOf(v).model))){
+      this.emberTimer=setTimeout(()=>this.request(),54)
+    }
   }
   tourStart(recording=false){
     const a=this.app

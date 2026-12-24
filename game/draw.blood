@@ -39,7 +39,7 @@ fn Drawing.at(mut d: Drawing, p: math.Vec3, yaw: f32, owner: u32) {
 fn Drawing.part(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u32,
                 p: math.Vec3, size: math.Vec3, q: math.Quat, round: f32 = 0.0) {
     if size.x <= 0.0001 || size.y <= 0.0001 || size.z <= 0.0001 || d.owners.len() >= 16100 { return }
-    let offset = if shape == ROUND || shape == ROD { 32u32 } else { 0u32 }
+    let offset = if shape == ROUND || shape == ROD { FINISH_COUNT } else { 0u32 }
     let e = w.spawn(bxr.MeshId {raw: shape},bxr.MaterialId {raw: mat+offset}, d.local.point(p.scale(d.scale)))
     w.set_scale(e,size.scale(d.scale))
     w.set_rot(e,d.local.rot.mul(q))

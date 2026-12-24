@@ -1,0 +1,292 @@
+namespace maison
+
+/// Close-up objects use local metre coordinates. The reduced pass keeps the silhouette of each.
+fn Drawing.study(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id=v.kind()
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    if id==RADIATOR {
+        let count=if d.simple {8u64} else {std.num.min(28u64,std.num.max(5u64,(x/0.053).to_u64()))}
+        let step=x/count.to_f32()
+        for i in 0..count {
+            let at=(i.to_f32()+0.5)*step-x*0.5
+            d.box(mut w,f,col,at,y*0.5,0.0,step*0.81,y,z*0.96,step*0.33)
+        }
+        for i in 0..2u64 {
+            d.rod(mut w,f,col,0.0,y*(0.5+sign_at(i)*0.416),0.0,z*0.43,x*0.979,z*0.43,0.005,0.0,0.0,90.0)
+            d.rod(mut w,8,v.metal,sign_at(i)*(x*0.5-0.034),y*0.112,z*0.303,0.036,0.065,0.036,0.005)
+        }
+        return
+    }
+    if id==CLOCK {
+        d.rod(mut w,f,col,0.0,y*0.5,-z*0.045,x,z*0.91,y,0.008,0.0,90.0)
+        d.rod(mut w,28,0xeadfcb,0.0,y*0.5,z*0.367,x*0.907,z*0.098,y*0.907,0.002,0.0,90.0)
+        if !d.simple {
+            for i in 0..12u64 {
+                let a=i.to_f32()*30.0
+                let rad=radians(a)
+                d.box(mut w,8,v.metal,x*0.387*std.f32.sin(rad),y*(0.5+0.387*std.f32.cos(rad)),z*0.421,x*0.015,y*0.066,z*0.026,0.0,0.0,0.0,-a)
+            }
+        }
+        let pivot=xyz(0.0,y*0.5,z*0.456)
+        d.bar(mut w,23,0x292526,pivot,xyz(-x*0.194,y*0.662,pivot.z),x*0.025)
+        d.bar(mut w,23,0x292526,pivot,xyz(x*0.289,y*0.691,pivot.z),x*0.014)
+        d.form(mut w,BALL,8,v.metal,0.0,y*0.5,z*0.458,x*0.066,y*0.066,z*0.108)
+        return
+    }
+    let laptop=id==LAPTOP
+    let sz=if laptop {y*0.9} else {y*0.782}
+    let tilt=if laptop {-11.0f32} else {-3.0f32}
+    let back=if laptop {-z*0.408} else {-z*0.233}
+    let offset=if laptop {0.009f32} else {0.02f32}
+    if !laptop {
+        d.box(mut w,f,col,0.0,y*0.022,-z*0.234,x*0.44,y*0.044,z*0.439,0.009)
+        d.box(mut w,f,col,0.0,y*0.274,-z*0.315,x*0.113,y*0.481,z*0.115,0.008)
+    }
+    d.box(mut w,f,col,0.0,y-sz*0.5,back,x,sz,offset*1.32,offset*0.57,0.0,tilt)
+    d.box(mut w,28,0x171a1b,0.0,y-sz*0.49,back+offset*0.62,x*0.982,sz*0.963,offset*0.27,0.004,0.0,tilt)
+    d.box(mut w,if v.form()==2 {22} else {42},v.accent,0.0,y-sz*0.487,back+offset*0.784,x*0.942,sz*0.868,offset*0.076,0.0,0.0,tilt)
+    let wide=if laptop {x} else {x*0.59}
+    let depth=if laptop {z*0.852} else {z*0.329}
+    let cx=if laptop {0.0f32} else {-0.053f32}
+    let cz=(z-depth)*0.5
+    d.box(mut w,f,col,cx,0.009,cz,wide,0.018,depth,0.006)
+    let top=if laptop {cz-depth*0.167} else {cz}
+    if !d.simple {
+        for i in 0..5u64 {
+            d.box(mut w,28,0x282627,cx,0.019,top+(i.to_f32()-2.0)*0.025,wide*0.91,0.004,0.021,0.001)
+        }
+        if laptop { d.box(mut w,23,pale(col),0.0,0.0189,z*0.333,x*0.412,0.002,z*0.235,0.001) }
+        else { d.form(mut w,BALL,28,v.accent,x*0.35,0.016,cz,0.076,0.036,0.116) }
+    }
+}
+
+fn Drawing.kitchenware(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id=v.kind()
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let metal=v.metal
+    if id==SETTING {
+        for i in 0..2u64 {
+            let wide=x*(0.69-i.to_f32()*0.167)
+            let h=y*(0.089+i.to_f32()*0.134)
+            d.rod(mut w,8,metal,0.0,h,0.0,wide,y*0.148,wide,0.006)
+            d.rod(mut w,f,col,0.0,h+y*0.038,0.0,wide*0.978,y*0.157,wide*0.978,0.006)
+            d.box(mut w,8,metal,sign_at(i)*x*0.415,y*0.055,z*0.07,x*0.038,y*0.066,z*0.552,0.003)
+            d.box(mut w,8,metal,sign_at(i)*x*0.415,y*0.063,-z*0.136,x*0.064,y*0.061,z*0.197,0.003)
+        }
+        d.box(mut w,1,v.accent,0.0,y*0.384,0.0,x*0.245,y*0.134,z*0.455,0.006,15.0)
+        d.rod(mut w,10,0xc4c9c9,x*0.391,y*0.501,-z*0.381,x*0.18,y,x*0.18,0.008)
+        d.rod(mut w,8,metal,x*0.391,y*0.983,-z*0.381,x*0.182,0.002,x*0.182)
+    } else if id==FRUIT {
+        d.form(mut w,DISH,f,col,0.0,y*0.28,0.0,x,y*0.55,z)
+        for j in 0..8u64 {
+            let a=j.to_f32()*PI/3.0
+            let outer=j<6
+            let tint=if j%3==0 {0xb3592bu32} else if j%3==1 {0xdcb444} else {0x859049}
+            let r=if outer {0.295f32} else {0.09f32}
+            d.form(mut w,BALL,28,tint,std.f32.cos(a)*r*x,if outer {y*0.519} else {y*0.747},std.f32.sin(a)*r*z,x*0.243,y*0.506,z*0.249)
+        }
+    } else if id==BOARD {
+        for i in 0..2u64 {
+            let s=sign_at(i)
+            let width=x*if i==0 {0.716f32} else {0.52f32}
+            let tall=y*if i==0 {0.79f32} else {0.552f32}
+            let wood=if i==0 {col} else {dark(col)}
+            d.box(mut w,f,wood,x*s*0.133,tall*0.5,z*s*0.135,width,tall,z*0.153,width*0.18,0.0,-9.0)
+            d.box(mut w,f,wood,x*s*0.133,tall*1.11,z*s*0.135-tall*0.097,width*0.254,tall*0.307,z*0.145,width*0.089,0.0,-9.0)
+            d.form(mut w,BALL,8,metal,x*s*0.133,tall*1.181,z*s*0.135-tall*0.038,0.024,0.024,0.017)
+        }
+    } else if id==RAIL {
+        d.rod(mut w,f,col,0.0,y*0.935,0.0,z*0.214,x,z*0.214,0.006,0.0,0.0,90.0)
+        for i in 0..5u64 {
+            let dx=(i.to_f32()-2.0)*x*0.184
+            let m=if i%2==0 {4u32} else {47u32}
+            let c=if i%2==0 {wood_of(v)} else {0xc77b54u32}
+            d.rod(mut w,m,c,dx,y*0.581,0.0,x*0.033,y*0.729,x*0.033,0.006)
+            d.form(mut w,BALL,m,c,dx,y*0.218,0.0,x*(0.081+i.to_f32()*0.017),y*0.345,z*0.305)
+        }
+    } else if id==TROLLEY {
+        for i in 0..2u64 {
+            let h=if i==0 {y*0.194} else {y*0.902}
+            d.box(mut w,f,col,0.0,h,0.0,x,0.044,z,0.017)
+            for j in 0..2u64 {
+                let dx=x*0.461*sign_at(i)
+                let dz=z*0.438*sign_at(j)
+                d.rod(mut w,8,metal,dx,y*0.538,dz,0.031,y*0.916,0.031,0.006)
+                d.rod(mut w,23,0x302c27,dx,0.05,dz,0.09,0.03,0.09,0.008,0.0,0.0,90.0)
+                d.rod(mut w,8,metal,0.0,h+0.064,dz,0.018,x*0.946,0.018,0.0,0.0,0.0,90.0)
+            }
+        }
+        for i in 0..4u64 {
+            let pos=x*(i.to_f32()*0.141-0.274)
+            let ink=if i%2==0 {0x364d32u32} else {0x742e29u32}
+            d.rod(mut w,9,ink,pos,y*0.367,0.0,0.086,y*0.299,0.086,0.019)
+            d.rod(mut w,9,ink,pos,y*0.533,0.0,0.035,y*0.16,0.035,0.006)
+            d.rod(mut w,1,0xe3d5b9,pos,y*0.369,0.0,0.09,y*0.114,0.09)
+        }
+    } else if id==KETTLE {
+        d.form(mut w,BALL,f,col,0.0,y*0.38,0.0,x*0.721,y*0.671,z)
+        d.rod(mut w,8,metal,0.0,y*0.687,0.0,x*0.443,y*0.052,z*0.488,0.006)
+        d.form(mut w,HOOP,4,wood_of(v),0.0,y*0.71,0.0,x*0.544,z*0.686,y*0.563,0.0,90.0)
+        d.bar(mut w,8,metal,xyz(x*0.23,y*0.442,0.0),xyz(x*0.476,y*0.701,0.0),x*0.134)
+        d.rod(mut w,23,0x3d322b,0.0,y*0.055,0.0,x*0.451,y*0.106,z*0.562,0.009)
+    } else {
+        d.box(mut w,f,col,0.0,y*0.516,-z*0.201,x,y*0.952,z*0.598,0.039)
+        d.box(mut w,f,col,0.0,y*0.801,z*0.109,x,y*0.386,z*0.749,0.032)
+        d.box(mut w,23,0x2d2825,0.0,y*0.076,0.0,x,y*0.151,z,0.018)
+        d.box(mut w,8,metal,0.0,y*0.143,z*0.194,x*0.939,0.013,z*0.563,0.006)
+        d.rod(mut w,23,0xbebab4,0.0,y*0.563,z*0.271,x*0.29,y*0.135,z*0.29,0.013)
+        for i in 0..2u64 {
+            d.rod(mut w,8,metal,x*0.296*sign_at(i),y*0.795,z*0.469,x*0.149,0.031,x*0.149,0.005,0.0,90.0)
+            d.form(mut w,POT,9,0xe5d4bd,x*0.124*sign_at(i),y*0.258,z*0.301,x*0.229,y*0.203,z*0.224)
+        }
+        d.rod(mut w,9,0xefe3c9,0.0,y*0.79,z*0.49,x*0.208,0.015,x*0.208,0.005,0.0,90.0)
+        d.bar(mut w,23,metal,xyz(-x*0.36,y*0.603,z*0.323),xyz(-x*0.454,y*0.364,z*0.397),0.021)
+    }
+}
+
+fn Drawing.specialty_light(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id=v.kind()
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let metal=v.metal
+    let glow=if v.power>0 {21u32} else {9u32}
+    let bulb=lerp_color(0x645141,warmth(v.kelvin),v.power.to_f32()*0.01)
+    if id==BANKER {
+        d.rod(mut w,f,col,0.0,y*0.053,0.0,x*0.61,y*0.105,z*0.811,0.017)
+        d.rod(mut w,f,col,0.0,y*0.144,0.0,x*0.239,y*0.096,z*0.358,0.009)
+        d.rod(mut w,f,col,0.0,y*0.425,0.0,0.031,y*0.613,0.031,0.004)
+        for j in 0..2u64 {
+            let side=sign_at(j)
+            d.bar(mut w,f,col,xyz(0.0,y*0.624,0.0),xyz(x*0.45*side,y*0.723,0.0),0.016)
+            d.bar(mut w,f,col,xyz(x*0.45*side,y*0.723,0.0),xyz(x*0.45*side,y*0.865,0.0),0.016)
+        }
+        d.box(mut w,9,if v.form()==0 {0x235441} else {v.accent},0.0,y*0.862,0.0,x*0.869,y*0.271,z*0.697,0.058,0.0,-12.0)
+        d.box(mut w,glow,bulb,0.0,y*0.736,0.009,x*0.764,0.026,z*0.587,0.013,0.0,-12.0)
+        d.rod(mut w,8,metal,x*0.284,y*0.56,z*0.222,0.005,y*0.326,0.005)
+        d.form(mut w,BALL,8,metal,x*0.284,y*0.393,z*0.222,0.022,0.022,0.022)
+        d.source(mut w,v,xyz(0.0,y*0.57,z*0.23),0.652)
+    } else if id==GALLERYLIGHT {
+        d.box(mut w,f,col,0.0,y*0.5,-z*0.418,x*0.313,y*0.78,z*0.164,0.011)
+        for j in 0..2u64 {
+            let dx=x*sign_at(j)*0.105
+            d.bar(mut w,f,col,xyz(dx,y*0.415,-z*0.327),xyz(dx,y*0.642,z*0.338),0.022)
+        }
+        d.rod(mut w,f,col,0.0,y*0.577,z*0.34,y*0.492,x,y*0.492,0.009,0.0,0.0,90.0)
+        d.box(mut w,glow,bulb,0.0,y*0.379,z*0.289,x*0.867,0.024,z*0.192,0.007,0.0,13.0)
+        d.source(mut w,v,xyz(0.0,-0.22,z*0.73),0.539)
+    } else if id==LANTERN {
+        for j in 0..3u64 {
+            let a=2.0*PI*j.to_f32()/3.0
+            d.bar(mut w,5,wood_of(v),xyz(x*0.365*std.f32.sin(a),0.0,z*0.365*std.f32.cos(a)),xyz(0.0,y*0.517,0.0),0.026)
+        }
+        d.form(mut w,BALL,if v.power>0 {glow} else {f},lerp_color(col,bulb,0.681),0.0,y*0.603,0.0,x,y*0.777,z)
+        if !d.simple {
+            for i in 0..10u64 {
+                let t=(i.to_f32()+0.5)*PI/10.0
+                let radius=std.f32.sin(t)
+                d.rod(mut w,4,wood_of(v),0.0,y*(0.603+0.388*std.f32.cos(t)),0.0,x*radius*1.013,0.004,z*radius*1.013)
+            }
+        }
+        d.source(mut w,v,xyz(0.0,y*0.602,0.0),1.21)
+    } else {
+        let count=if v.form()==1 {3u64} else if v.form()==3 {6u64} else {4u64}
+        d.rod(mut w,8,metal,0.0,y*0.956,0.0,x*0.165,y*0.089,z*0.165,0.009)
+        d.rod(mut w,8,metal,0.0,y*0.689,0.0,x*0.034,y*0.538,z*0.034,0.007)
+        d.rod(mut w,8,metal,0.0,y*0.401,0.0,x*0.181,y*0.289,z*0.181,0.027)
+        d.form(mut w,BALL,glow,bulb,0.0,y*0.188,0.0,x*0.167,y*0.36,z*0.167)
+        for j in 0..count {
+            let rad=j.to_f32()*PI*2.0/count.to_f32()
+            d.box(mut w,f,col,x*0.286*std.f32.cos(rad),y*0.404,-z*0.286*std.f32.sin(rad),x*0.426,0.024,z*0.101,0.012,degrees(rad),8.0)
+        }
+        d.source(mut w,v,xyz(0.0,y*0.112,0.0),2.16)
+    }
+}
+
+fn Drawing.hearth(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let id=v.kind()
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let col=v.color
+    let f=v.finish
+    let metal=v.metal
+    if id==THROWBASKET {
+        d.form(mut w,POT,f,col,0.0,y*0.356,0.0,x,y*0.701,z)
+        for j in 0..2u64 {
+            d.form(mut w,PILLOW,if j==0 {39} else {30},if j==0 {v.accent} else {0xe0cdb7},x*0.163*sign_at(j),y*0.718,-z*0.018,x*0.418,y*0.508,z*0.715,13.0,7.0,sign_at(j)*15.0)
+        }
+        d.box(mut w,11,v.accent,x*0.143,y*0.523,z*0.455,x*0.429,y*0.472,0.034,0.012,13.0,8.0,2.0)
+    } else if id==LOGS {
+        for j in 0..2u64 {
+            let s=sign_at(j)
+            d.box(mut w,f,col,0.0,(0.5+s*0.459)*y,0.0,x,y*0.052,z,0.007)
+            d.box(mut w,f,col,s*x*0.467,y*0.5,0.0,x*0.066,y,z*0.92,0.009)
+        }
+        let count=if d.simple {3u64} else {5u64}
+        let h=y*0.763/count.to_f32()
+        for j in 0..count {
+            for k in 0..3u64 {
+                let dx=x*((k.to_f32()-1.0)*0.273+sign_at(j)*0.012)
+                let dz=sign_at(k+j)*0.016
+                let height=h*(j.to_f32()+0.516)+y*0.069
+                d.rod(mut w,5,0x69462d,dx,height,dz,x*0.228,z*0.864,h*0.968,0.002,0.0,90.0)
+                if !d.simple { d.rod(mut w,4,if k==1 {0x926943} else {0xc09661},dx,height,dz+z*0.435,x*0.196,z*0.011,h*0.908,0.001,0.0,90.0) }
+            }
+        }
+    } else if id==STOVE {
+        let top=std.f32.min(x*1.203,y*0.771)
+        d.rod(mut w,f,col,0.0,(y+top)*0.5,-z*0.192,x*0.189,y-top,x*0.189)
+        d.rod(mut w,f,dark(col),0.0,y-0.035,-z*0.192,x*0.331,0.071,x*0.331,0.009)
+        d.box(mut w,f,col,0.0,top*0.533,0.0,x*0.974,top*0.828,z*0.92,0.046)
+        for j in 0..2u64 {
+            d.box(mut w,f,dark(col),0.0,top*(0.533+sign_at(j)*0.431),0.0,x,top*0.065,z,0.024)
+            d.box(mut w,f,col,x*0.331*sign_at(j),top*0.094,0.0,x*0.076,top*0.184,z*0.716,0.012)
+        }
+        d.box(mut w,8,metal,0.0,top*0.578,z*0.448,x*0.806,top*0.492,z*0.095,0.027)
+        d.box(mut w,29,0x1b1510,0.0,top*0.58,z*0.487,x*0.757,top*0.454,0.014,0.007)
+        d.rod(mut w,8,metal,0.0,top*0.217,z*0.478,0.034,x*0.399,0.034,0.005,0.0,0.0,90.0)
+        d.embers(mut w,v,xyz(0.0,top*0.378,z*0.509),x*0.689,top*0.328)
+    } else if id==PEDESTAL {
+        if v.form()==1 { d.rod(mut w,f,col,0.0,y*0.543,0.0,x,y*0.914,z,0.006) }
+        else { d.box(mut w,f,col,0.0,y*0.529,0.0,x,y*0.943,z,0.007) }
+        d.box(mut w,8,metal,0.0,y*0.031,0.0,x*0.913,y*0.062,z*0.914,0.004)
+    } else {
+        // A carved, faceted study of a head and shoulders on a dark foot.
+        d.box(mut w,29,0x292321,0.0,y*0.056,0.0,x*0.668,y*0.111,z*0.721,0.012)
+        d.rod(mut w,8,metal,0.0,y*0.164,0.0,x*0.221,y*0.124,z*0.232,0.007)
+        d.form(mut w,BALL,f,col,0.0,y*0.334,0.0,x,y*0.282,z*0.734,-12.0,-18.0)
+        d.rod(mut w,f,col,0.0,y*0.529,-z*0.026,x*0.398,y*0.424,z*0.399,0.041)
+        d.form(mut w,BALL,f,col,0.0,y*0.761,0.0,x*0.585,y*0.464,z*0.734,-12.0,7.0)
+        d.form(mut w,SHELL,f,col,-x*0.053,y*0.699,z*0.194,x*0.48,y*0.327,z*0.417,-12.0,-8.0,1.0)
+        d.form(mut w,BALL,f,col,-x*0.113,y*0.712,z*0.391,x*0.11,y*0.137,z*0.159,-12.0,14.0)
+        d.form(mut w,BALL,f,dark(col),x*0.044,y*0.858,-z*0.166,x*0.614,y*0.286,z*0.637,-12.0,-19.0)
+    }
+}
+
+fn Drawing.embers(mut d: Drawing, mut w: bxr.World, v: Piece, at: math.Vec3, wide: f32, h: f32) {
+    if v.power==0 { return }
+    let layers=if d.simple {6u64} else {15u64}
+    for i in 0..layers {
+        let t=i.to_f32()/layers.to_f32()-0.5
+        let dx=t*wide*0.94
+        let height=h*(0.372+((i.to_u32()*5)%11).to_f32()*0.058)*(1.0-t.abs()*0.51)
+        let ink=if i%3==0 {0xeca349u32} else {0xec7319u32}
+        d.form(mut w,FLAME,EMBER,ink,at.x+dx,at.y+height*0.474,at.z+0.004*sign_at(i),wide*0.11,height,0.019,0.0,0.0,sign_at(i)*6.0)
+    }
+    for j in 0..3u64 {
+        let dx=wide*(j.to_f32()-1.0)*0.249
+        d.rod(mut w,5,0x462819,at.x+dx,at.y+0.002,at.z+0.026,wide*0.072,wide*0.348,wide*0.073,0.009,0.0,0.0,79.0+sign_at(j)*18.0)
+    }
+    d.source(mut w,Piece {kelvin:1850,..v},xyz(at.x,at.y,at.z+0.41),1.54)
+}

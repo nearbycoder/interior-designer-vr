@@ -35,7 +35,7 @@ fn Game.begin(mut g: Game, mode: u32, property: u32, seed: u32, style: u32, vari
     if property >= ADDRESS_COUNT || mode > 10 || style >= 16 || variant > 2 { return INVALID }
     if mode == CAREER && !available_contract(g.firm,property) { return LOCKED }
     if mode == LUXURY && address(property).value < 1500000 { return LOCKED }
-    if mode == COMMERCIAL && !(property is 9 | 10 | 11 | 12 | 16) { return LOCKED }
+    if mode == COMMERCIAL && !address(property).commercial { return LOCKED }
     let staging = if mode is CREATIVE | RELAX | SHOWCASE { variant } else if mode == BUILDER { 2u32 } else { 0u32 }
     let p = generate(mode,property,seed,style,staging,use_id)
     if mode == FLIP {
@@ -92,8 +92,9 @@ fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u3
 
 fn material_cost(finish: u32) -> u32 {
     match finish {
-        6 | 24 => 78, 7 | 13 | 15 | 26 => 42, 4 | 5 | 12 | 14 | 18 | 29 => 26,
-        16 | 17 | 31 => 12, _ => 6
+        6 | 24 | 37 | 46 | 47 => 78, 7 | 13 | 15 | 26 | 33 | 36 | 45 => 42,
+        4 | 5 | 12 | 14 | 18 | 29 | 32 | 35 | 40 | 41 | 42 | 43 => 26,
+        16 | 17 | 31 | 34 | 38 | 39 => 12, _ => 6
     }
 }
 

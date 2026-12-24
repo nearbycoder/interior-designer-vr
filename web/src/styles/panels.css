@@ -182,3 +182,16 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:non
 .plan-buttons{position:absolute;right:var(--pad);display:flex;flex-direction:column;padding:4px;top:50%;transform:translateY(-50%);border-radius:24px;background:var(--ui);box-shadow:var(--shadow)}
 .blueprint-on #viewport{visibility:hidden}
 #game:has(.tour-bar) #viewport{object-fit:contain;background:#201814}
+.mat-32,.mat-33{background-image:linear-gradient(0deg,#edd9c1aa 1px,transparent 1px),linear-gradient(90deg,#edd9c1aa 1px,transparent 1px);background-size:24px 9px;background-blend-mode:normal}
+.mat-33{background-image:repeating-linear-gradient(0deg,#281d18 0 1px,#fff3 1px 5px,#0003 6px 7px),linear-gradient(90deg,#392c23b0 1px,transparent 1px);background-size:18px 14px}
+.mat-34{background-image:repeating-linear-gradient(2deg,#fff8 0 1px,#0008 1px 3px,transparent 3px 5px)}
+.mat-35{background-image:repeating-radial-gradient(ellipse at 50% 100%,transparent 0 5px,#bd9d61 6px 7px);background-size:18px 12px;background-blend-mode:normal}
+.mat-36{background-image:repeating-conic-gradient(#e8daba 0deg 22.5deg,transparent 22.5deg 45deg);background-size:22px 22px;background-blend-mode:normal}
+.mat-37{background-image:linear-gradient(90deg,#0008 0 18%,#fff6 18% 20%,transparent 20%),repeating-linear-gradient(0deg,#0003 0 1px,#fff6 2px 4px);background-size:28px 100%,100%}
+.mat-38{background-image:radial-gradient(#e0c6a0 0 14%,transparent 16% 41%,#e0c6a0 42%);background-size:15px 15px;background-blend-mode:normal}
+.mat-39{background-image:linear-gradient(0deg,#fbf1d980 50%,transparent 50%),linear-gradient(90deg,#fbf1d980 50%,transparent 50%);background-size:15px 15px;background-blend-mode:normal}
+.mat-40,.mat-41,.mat-42,.mat-43{background-image:url("assets/art/prints.webp");background-size:203% 203%;background-blend-mode:normal}
+.mat-40{background-position:0.5% 0.5%}.mat-41{background-position:99.5% 0.5%}.mat-42{background-position:0.5% 99.5%}.mat-43{background-position:99.5% 99.5%}
+.mat-44,.mat-47{background-image:radial-gradient(at 35% 70%,#0005,transparent 54%),repeating-radial-gradient(at 25% 50%,#fff8 0 3px,#0008 4px 5px);background-size:33px 47px,6px 7px}
+.mat-45{background-image:radial-gradient(circle closest-side,transparent 84%,#e0d6be 89%);background-size:9px 9px;background-blend-mode:normal}
+.mat-46{background-image:repeating-linear-gradient(90deg,#000b 0 1px,#fffd 3px 4px,#0004 5px 8px)}

@@ -118,9 +118,9 @@ fn Drawing.feature(mut d: Drawing,mut w: bxr.World,v: Piece) {
         for j in 0..2u64 { d.box(mut w,f,col,sign_at(j)*x*0.401,y*0.432,0.0,x*0.15,y*0.742,z*0.814,0.02) }
         for j in 0..6u64 {
             d.box(mut w,5,0x462a18,(j.to_f32()-2.5)*x*0.081,y*0.161,z*0.224,0.137,y*0.092,z*0.34,0.03,12.0*sign_at(j))
-            d.rod(mut w,21,0xdf7421,(j.to_f32()-2.5)*x*0.081,y*0.221,z*0.155,0.071,0.043,0.076)
+
         }
-        d.source(mut w,Piece {kelvin:1850,..v},xyz(0.0,y*0.24,z*0.74),1.34)
+        d.embers(mut w,v,xyz(0.0,y*0.192,z*0.167),x*0.542,y*0.473)
     } else if id==COLUMN {
         d.rod(mut w,f,col,0.0,y*0.5,0.0,x*0.818,y,z*0.818,0.029)
         for j in 0..2u64 {
@@ -181,6 +181,10 @@ fn Drawing.furniture(mut d: Drawing,mut w: bxr.World,v: Piece) {
         TREE | PALM | BLOOMS | FERN | PLANTER => d.plant(mut w,v)
         PARASOL | LOUNGER => d.garden(mut w,v)
         VASE | BOWL | SCULPTURE | CANDLES | BOOKS | RECORD => d.accessory(mut w,v)
+        MONITOR | LAPTOP | CLOCK | RADIATOR => d.study(mut w,v)
+        SETTING | TROLLEY | ESPRESSO | KETTLE | FRUIT | BOARD | RAIL => d.kitchenware(mut w,v)
+        BANKER | FAN | LANTERN | GALLERYLIGHT => d.specialty_light(mut w,v)
+        THROWBASKET | LOGS | STOVE | BUST | PEDESTAL => d.hearth(mut w,v)
         _ => d.feature(mut w,v)
     }
 }

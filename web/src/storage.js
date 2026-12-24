@@ -33,7 +33,7 @@ export function parseDesign(json) {
     for(const piece of v.pieces){validatePiece(piece);piece.angle??=0}
     if(v.link!=null&&typeof v.link!=='boolean')throw invalid()
   }else if(data.kind==='palette'){
-    if(!Array.isArray(v.samples)||!v.samples.length||v.samples.length>36||v.samples.some(s=>!s||!Number.isInteger(s.color)||s.color<0||s.color>0xffffff||!Number.isInteger(s.finish)||s.finish<0||s.finish>31))throw invalid()
+    if(!Array.isArray(v.samples)||!v.samples.length||v.samples.length>36||v.samples.some(s=>!s||!Number.isInteger(s.color)||s.color<0||s.color>0xffffff||!Number.isInteger(s.finish)||s.finish<0||s.finish>=finishes.length))throw invalid()
   }else throw invalid()
   return documentFor(data.kind,data.name.trim(),v)
 }

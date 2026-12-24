@@ -336,7 +336,7 @@ export class XRMenu {
     this.row(190,[['Place',()=>this.use(4),true,blocked],['Rotate −15°',()=>a.move({angle:v.angle-15}),false,blocked],['Rotate +15°',()=>a.move({angle:v.angle+15}),false,blocked],[v.locked?'Unlock':'Lock',()=>a.op('lock'),false,!a.editable]])
     this.row(276,[['Materials',()=>this.go('materials'),false,blocked],['Precision',()=>this.go('dimensions'),false,blocked],['Duplicate',()=>a.op('copy'),false,blocked],['Remove',()=>{if(a.op('remove'))this.go('inventory')},false,blocked]])
     this.row(362,[['Save piece',()=>this.keep('piece')],['Register · $850',()=>this.keep('signature'),false,blocked],[v.group?'Unlink':'Link pieces',()=>v.group?a.op('unlink'):this.go('link'),false,blocked]])
-    if(typeOf(v).tag===3&&!blocked){
+    if((typeOf(v).tag===3||['fireplace','stove'].includes(typeOf(v).model))&&!blocked){
       this.pair(451,['Light',v.power+'%',k=>a.finish({power:range(v.power,k,10,0,100)})],['Temperature',v.kelvin+' K',k=>a.finish({kelvin:range(v.kelvin,k,250,1800,7000)})])
     }else this.text('Grip to drag. Use both hands to resize.',32,492,27,grey)
     this.row(548,[['Inventory',()=>this.go('inventory')],['Design board',()=>this.go('board')]],63)

@@ -137,29 +137,29 @@ fn generate(mode: u32, property: u32, seed: u32, style: u32, variant: u32, use_i
     let roll = mix_seed(seed)
     let w = home.w + if seed == 0 { 0.0 } else { (roll % 12).to_f32()*0.1-0.3 }
     let d = home.d + if seed == 0 { 0.0 } else { ((roll/13) % 13).to_f32()*0.1-0.2 }
-    let h: f32 = if home.value > 1000000 { 3.45 } else if home.count == 1 { 2.78 } else { 3.05 }
+    let h: f32 = if home.height>0.0 { home.height } else if home.value > 1000000 { 3.45 } else if home.count == 1 { 2.78 } else { 3.05 }
     let principal = if use_id < 11 { use_id } else { home.use_id }
     p.brief(principal)
     let r = fresh_room(principal, w, d, h, style, old)
-    if principal == 0 && property is 5 | 7 | 13 {
-        r.sides[0].opening = 2
-        r.sides[3].finish = 18
-        r.sides[3].color = 0x825439
-        r.sides[5].finish = 4
-        r.sides[5].color = 0x8a5c3f
-    }
-    if principal == 2 && !old {
-        r.sides[0].finish = 18
-        r.sides[0].color = collection(style).palette[2]
+    if home.use_id==principal && mode!=BUILDER {
+        r.sides[0].opening=home.north
+        r.sides[1].opening=home.east
+        if !old && variant==1 { scene_finishes(mut r,property) }
     }
     if property == 14 && old {
-        r.sides[4].finish = 19
-        r.sides[0].color = 0x8b8061
-        r.sides[0].finish = 29
+        dress_face(mut r,0,44,0x94856c,0)
+        dress_face(mut r,3,32,0x785039,0)
+        dress_face(mut r,4,19,0x7c6e5e,0)
+        dress_face(mut r,5,37,0x534537,0)
     }
     p.rooms.push(move r)
     let rooms = if mode is CHALLENGE | DAILY | MAKEOVER | BUILDER { 1u32 } else { home.count }
     for i in 1..rooms.to_u64() {
+        let link=blueprint(property,i.to_u32())
+        if seed==0 && link.extent>0.0 && p.append(link.parent,link.face,link.use_id,link.extent,old) {
+            p.connect(link.parent,link.face,link.opening)
+            continue
+        }
         let rand = mix_seed((seed%10000000) + i.to_u32() * 871)
         let extent = 4.2f32 + (rand % 21).to_f32()*0.1
         let primary_edge: u32 = if roll % 2 == 0 { 3 } else { 2 }

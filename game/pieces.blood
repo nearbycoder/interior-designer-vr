@@ -37,7 +37,9 @@ fn piece(sku: u32) -> Piece {
         color: c.palette[f.channel.to_u64()],
         accent: c.palette[if f.channel == 1 { 0u64 } else { 1u64 }],
         metal: c.palette[3],
-        finish: if f.finish == 99 { c.cloth } else { f.finish }
+        finish: if kind == ART && form != 0 {
+            match form { 1 => 42, 2 => 41, _ => if style is 0 | 3 | 5 | 6 | 13 { 40 } else { 43 } }
+        } else if f.finish == 99 { c.cloth } else { f.finish }
     }
 }
 
@@ -90,6 +92,10 @@ fn Piece.default_height(v: Piece, r: Room) -> f32 {
             UPPER | HOOD => 1.45
             SPLASH => 0.965
             MIRROR => 1.116
+            GALLERYLIGHT => 2.35
+            RADIATOR => 0.12
+            CLOCK => 1.67
+            RAIL => 1.169
             WINDOW => 0.35
             _ => 1.56 - v.h * 0.5
         }, 0.0, r.h - v.h)
@@ -118,7 +124,7 @@ fn Room.nearest(r: Room, x: f32, z: f32) -> u32 {
 fn Piece.support(v: Piece) -> bool {
     let tag = v.tag()
     tag == 2 || tag == 6 || v.kind() == DESK || v.kind() == NIGHTSTAND || v.kind() == CHEST ||
-    v.kind() == ISLAND || v.kind() == BASE || v.kind() == COUNTER || v.kind() == RECEPTION
+    v.kind() == ISLAND || v.kind() == BASE || v.kind() == COUNTER || v.kind() == RECEPTION || v.kind() == FIREPLACE
 }
 
 fn Plan.rest(p: Plan, mut v: Piece) {

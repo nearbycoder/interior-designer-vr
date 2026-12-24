@@ -39,10 +39,11 @@ export class Scene {
     x.sync(this.renderer)
     this.renderer.prepare(x)
     this.renderer.begin(x)
-    await this.renderer.ready()
+    const loadArt=()=>this.renderer.light.gallery('assets/art/prints.webp')
+    await Promise.all([this.renderer.ready(),loadArt()])
     this.canvas.addEventListener('webglcontextrestored',()=>{
       this.viewKey=''
-      this.renderer.light.exterior(this.exterior).then(()=>this.redraw?.())
+      Promise.all([this.renderer.light.exterior(this.exterior),loadArt()]).then(()=>this.redraw?.())
       this.redraw?.()
     })
     return this

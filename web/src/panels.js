@@ -79,7 +79,7 @@ function inspect(a){
     '<div class="tones">'+tone('color',f.tag===1||f.tag===7?'Fabric':'Main',v.color)+tone('accent','Accent',v.accent)+tone('metal','Hardware',v.metal)+'</div>'+
     palettes(a,v.color)+pair(choose('variantStyle','Collection',styles,type.style),choose('variantForm','Form',forms,type.form)),
     button('pin-finish','Save sample','bookmark','mini'))
-  const lighting=f.tag===3?section('Lighting',
+  const lighting=f.tag===3||['fireplace','stove'].includes(f.model)?section('Lighting',
     range('power','Brightness',v.power,0,100,1,'%')+range('kelvin','Temperature',v.kelvin,1800,7000,100,' K')):''
   const dimension=section('Dimensions',pair(number('w','Width',v.w,0.04,16),number('h','Height',v.h,0.012,6),number('d','Depth',v.d,0.02,16))+
     '<div class="scale-row">'+button('smaller','− 10%','','chip')+button('reset-size','Catalog size','','chip')+button('larger','+ 10%','','chip')+'</div>')
@@ -98,7 +98,7 @@ function inspect(a){
 }
 function surface(a) {
   const b=a.brush
-  const samples=[0,28,4,5,6,7,12,13,14,15,16,17,18,19,26,29,31]
+  const samples=[0,28,4,5,6,7,12,13,14,15,16,17,18,19,26,29,31,32,33,34,35,36,37,38,39,44,45,46,47,40,41,42,43]
   return `<div class="panel-inset">
     ${choose('wall','Surface',walls,a.wall)}
     <div class="material-sample mat-${b.finish}" style="--c:${color(b.color)}"><span>${finishes[b.finish]}</span></div>
@@ -113,7 +113,7 @@ function surface(a) {
 }
 export function defaultFinish(n,style) {
   const p=styles[style].palette
-  return ({4:0xb48b60,5:0x774a36,6:0xede5d9,7:0xbfa990,8:p[3],9:0xf2eee7,10:0xb0bebc,12:p[2],13:p[2],14:0x513634,15:0x88a09a,16:0x9fa083,17:0xdbbf99,18:p[2],19:0xb6aea3,23:0xa69f91,26:0xcbbbaf,29:0x454341,31:0xecdfce})[n]??p[5]
+  return ({4:0xb48b60,5:0x774a36,6:0xede5d9,7:0xbfa990,8:p[3],9:0xf2eee7,10:0xb0bebc,12:p[2],13:p[2],14:0x513634,15:0x88a09a,16:0x9fa083,17:0xdbbf99,18:p[2],19:0xb6aea3,23:0xa69f91,26:0xcbbbaf,29:0x454341,31:0xecdfce,32:0xa56245,33:0x9a8775,34:0xccb9a2,35:0x344b42,36:0x365468,37:0x94643f,38:0x835448,39:0x57634b,44:0xb9a381,45:0x477c74,46:0xa8bab8,47:0xc4805b})[n]??p[5]
 }
 function build(a) {
   const r=a.r,side=Math.min(a.wall,3),s=r.sides[side]

@@ -1,6 +1,7 @@
 // One box-projected reflection probe at a time. Static geometry only, no per-eye updates.
 // The six camera bases follow the GL cubemap face order and orientation.
-import { IN_VIEWS, ENV_ROOMS, IN_WORDS, DRAW_STRIDE, INSTANCE_STRIDE } from '../abi.js'
+import { finishes } from '../../content/catalog.mjs'
+import { IN_VIEWS, ENV_ROOMS, IN_WORDS, DRAW_STRIDE, INSTANCE_STRIDE, OUT_DRAWS, DRAW_FIRST, DRAW_MATERIAL, DRAW_COUNT } from '../abi.js'
 
 const faces=[
   [[0,0,-1],[0,-1,0],[1,0,0]], [[0,0,1],[0,-1,0],[-1,0,0]],
@@ -8,6 +9,28 @@ const faces=[
   [[1,0,0],[0,-1,0],[0,0,1]], [[-1,0,0],[0,-1,0],[0,0,-1]]
 ]
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+
+// Pick the largest mirror in the active room. Rounded and flat variants use different
+// material slots and a batch can include instances from several rooms.
+export function probePosition({env,draws,inst,out}){
+  const origin=Array.from(env.subarray(ENV_ROOMS,ENV_ROOMS+3))
+  const result=origin.slice()
+  let best=0
+  for(let d=0;d<out[OUT_DRAWS]*DRAW_STRIDE;d+=DRAW_STRIDE){
+    const material=draws[d+DRAW_MATERIAL]
+    if(material!==24 && material!==24+finishes.length)continue
+    for(let n=0;n<draws[d+DRAW_COUNT];n++){
+      const k=(draws[d+DRAW_FIRST]+n)*INSTANCE_STRIDE
+      if(Math.abs(inst[k]-origin[0])>env[ENV_ROOMS+4]||Math.abs(inst[k+2]-origin[2])>env[ENV_ROOMS+6])continue
+      const w=inst[k+8],h=inst[k+9],z=inst[k+10]
+      const area=Math.max(w*h,w*z,h*z)
+      if(area<=best)continue
+      best=area
+      for(let j=0;j<3;j++)result[j]=inst[k+j]*0.955+origin[j]*0.045
+    }
+  }
+  return result
+}
 
 export class Reflections {
   constructor(gl) {
@@ -48,16 +71,7 @@ export class Reflections {
     const {gl,input,size}=this
     this.revision=x.out[18]
     this.valid=false
-    const origin=this.origin=Array.from(x.env.subarray(ENV_ROOMS,ENV_ROOMS+3))
-    // A mirror benefits more than rough surfaces from a probe positioned at its centre.
-    const {draws,inst,env}=x
-    for(let d=0;d<x.out[0]*DRAW_STRIDE;d+=DRAW_STRIDE){
-      if(draws[d+1]!==24 && draws[d+1]!==56)continue
-      const k=draws[d+2]*INSTANCE_STRIDE
-      if(Math.abs(inst[k]-origin[0])>env[36]||Math.abs(inst[k+2]-origin[2])>env[38])continue
-      for(let j=0;j<3;j++)origin[j]=inst[k+j]*0.955+origin[j]*0.045
-      break
-    }
+    const origin=this.origin=probePosition(x)
     gl.activeTexture(gl.TEXTURE6)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.dummy)
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.frame)

@@ -4,29 +4,198 @@ namespace maison
 const ADDRESS_COUNT: u32 = 19
 
 @derive(Copy)
-struct Address { w: f32, d: f32, count: u32, style: u32, use_id: u32, value: u32 }
+struct Address { w: f32, d: f32, count: u32, style: u32, use_id: u32, value: u32, commercial: bool, height: f32, north: u32, east: u32 }
 
 fn address(id: u32) -> Address {
     match id {
-        0 => Address { w: 6.20, d: 5.10, count: 2, style: 0, use_id: 0, value: 89500 }
-        1 => Address { w: 5.60, d: 5.20, count: 1, style: 2, use_id: 0, value: 129000 }
-        2 => Address { w: 6.60, d: 5.40, count: 5, style: 6, use_id: 0, value: 349000 }
-        3 => Address { w: 8.20, d: 6.40, count: 5, style: 9, use_id: 5, value: 3450000 }
-        4 => Address { w: 7.60, d: 5.60, count: 6, style: 5, use_id: 1, value: 4150000 }
-        5 => Address { w: 8.40, d: 6.60, count: 4, style: 4, use_id: 0, value: 2250000 }
-        6 => Address { w: 6.40, d: 5.60, count: 3, style: 3, use_id: 2, value: 510000 }
-        7 => Address { w: 7.80, d: 6.20, count: 4, style: 12, use_id: 0, value: 1940000 }
-        8 => Address { w: 4.50, d: 4.80, count: 1, style: 3, use_id: 2, value: 103000 }
-        9 => Address { w: 6.40, d: 5.40, count: 2, style: 10, use_id: 5, value: 185000 }
-        10 => Address { w: 7.20, d: 6.20, count: 5, style: 7, use_id: 8, value: 2860000 }
-        11 => Address { w: 7.50, d: 5.90, count: 4, style: 8, use_id: 4, value: 790000 }
-        12 => Address { w: 6.20, d: 6.60, count: 2, style: 15, use_id: 7, value: 349000 }
-        13 => Address { w: 6.30, d: 5.70, count: 3, style: 11, use_id: 0, value: 476000 }
-        14 => Address { w: 6.20, d: 5.60, count: 3, style: 8, use_id: 0, value: 58000 }
-        15 => Address { w: 7.00, d: 5.70, count: 4, style: 13, use_id: 0, value: 825000 }
-        16 => Address { w: 8.00, d: 6.00, count: 3, style: 1, use_id: 5, value: 540000 }
-        17 => Address { w: 7.00, d: 6.00, count: 2, style: 14, use_id: 9, value: 590000 }
-        18 => Address { w: 7.20, d: 5.60, count: 3, style: 3, use_id: 2, value: 976000 }
+        0 => Address { w: 6.20, d: 5.10, count: 2, style: 0, use_id: 0, value: 89500, commercial: false, height: 0.00, north: 0, east: 5 }
+        1 => Address { w: 5.60, d: 5.20, count: 1, style: 2, use_id: 0, value: 129000, commercial: false, height: 3.18, north: 0, east: 2 }
+        2 => Address { w: 6.60, d: 5.40, count: 5, style: 6, use_id: 0, value: 349000, commercial: false, height: 0.00, north: 0, east: 2 }
+        3 => Address { w: 8.20, d: 6.40, count: 5, style: 9, use_id: 5, value: 3450000, commercial: false, height: 3.80, north: 0, east: 2 }
+        4 => Address { w: 7.60, d: 5.60, count: 6, style: 5, use_id: 1, value: 4150000, commercial: false, height: 3.74, north: 0, east: 5 }
+        5 => Address { w: 8.40, d: 6.60, count: 4, style: 4, use_id: 0, value: 2250000, commercial: false, height: 0.00, north: 2, east: 2 }
+        6 => Address { w: 6.40, d: 5.60, count: 3, style: 3, use_id: 2, value: 510000, commercial: false, height: 3.32, north: 0, east: 2 }
+        7 => Address { w: 7.80, d: 6.20, count: 4, style: 12, use_id: 0, value: 1940000, commercial: false, height: 0.00, north: 2, east: 2 }
+        8 => Address { w: 4.50, d: 4.80, count: 1, style: 3, use_id: 2, value: 103000, commercial: false, height: 2.68, north: 0, east: 5 }
+        9 => Address { w: 6.40, d: 5.40, count: 2, style: 10, use_id: 5, value: 185000, commercial: true, height: 0.00, north: 0, east: 2 }
+        10 => Address { w: 7.20, d: 6.20, count: 5, style: 7, use_id: 8, value: 2860000, commercial: true, height: 4.08, north: 0, east: 2 }
+        11 => Address { w: 7.50, d: 5.90, count: 4, style: 8, use_id: 4, value: 790000, commercial: true, height: 3.55, north: 0, east: 2 }
+        12 => Address { w: 6.20, d: 6.60, count: 2, style: 15, use_id: 7, value: 349000, commercial: true, height: 3.53, north: 0, east: 2 }
+        13 => Address { w: 6.30, d: 5.70, count: 3, style: 11, use_id: 0, value: 476000, commercial: false, height: 0.00, north: 2, east: 2 }
+        14 => Address { w: 6.20, d: 5.60, count: 3, style: 8, use_id: 0, value: 58000, commercial: false, height: 3.84, north: 0, east: 2 }
+        15 => Address { w: 7.00, d: 5.70, count: 4, style: 13, use_id: 0, value: 825000, commercial: false, height: 3.24, north: 0, east: 5 }
+        16 => Address { w: 8.00, d: 6.00, count: 3, style: 1, use_id: 5, value: 540000, commercial: true, height: 3.54, north: 0, east: 2 }
+        17 => Address { w: 7.00, d: 6.00, count: 2, style: 14, use_id: 9, value: 590000, commercial: false, height: 4.10, north: 0, east: 2 }
+        18 => Address { w: 7.20, d: 5.60, count: 3, style: 3, use_id: 2, value: 976000, commercial: false, height: 3.07, north: 0, east: 2 }
         _ => address(0)
+    }
+}
+
+@derive(Copy)
+struct Wing { parent: u64, face: u32, use_id: u32, extent: f32, opening: u32 }
+
+fn blueprint(id: u32, index: u32) -> Wing {
+    match id*16+index {
+        1 => Wing { parent: 0, face: 3, use_id: 1, extent: 4.60, opening: 4 }
+        33 => Wing { parent: 0, face: 2, use_id: 5, extent: 4.20, opening: 3 }
+        34 => Wing { parent: 1, face: 3, use_id: 1, extent: 5.20, opening: 4 }
+        35 => Wing { parent: 0, face: 3, use_id: 2, extent: 5.20, opening: 1 }
+        36 => Wing { parent: 3, face: 3, use_id: 3, extent: 3.80, opening: 1 }
+        49 => Wing { parent: 0, face: 3, use_id: 0, extent: 7.10, opening: 4 }
+        50 => Wing { parent: 1, face: 0, use_id: 4, extent: 4.90, opening: 1 }
+        51 => Wing { parent: 0, face: 2, use_id: 2, extent: 6.20, opening: 1 }
+        52 => Wing { parent: 3, face: 3, use_id: 3, extent: 7.10, opening: 1 }
+        65 => Wing { parent: 0, face: 3, use_id: 5, extent: 6.80, opening: 4 }
+        66 => Wing { parent: 1, face: 3, use_id: 0, extent: 8.20, opening: 4 }
+        67 => Wing { parent: 1, face: 2, use_id: 10, extent: 4.40, opening: 4 }
+        68 => Wing { parent: 3, face: 2, use_id: 2, extent: 6.60, opening: 1 }
+        69 => Wing { parent: 4, face: 3, use_id: 3, extent: 5.10, opening: 1 }
+        81 => Wing { parent: 0, face: 3, use_id: 1, extent: 5.60, opening: 1 }
+        82 => Wing { parent: 0, face: 2, use_id: 2, extent: 5.60, opening: 1 }
+        83 => Wing { parent: 2, face: 3, use_id: 3, extent: 5.60, opening: 1 }
+        97 => Wing { parent: 0, face: 2, use_id: 0, extent: 6.80, opening: 1 }
+        98 => Wing { parent: 1, face: 3, use_id: 1, extent: 4.90, opening: 3 }
+        113 => Wing { parent: 0, face: 3, use_id: 5, extent: 5.90, opening: 4 }
+        114 => Wing { parent: 1, face: 2, use_id: 2, extent: 5.30, opening: 4 }
+        115 => Wing { parent: 0, face: 2, use_id: 6, extent: 5.30, opening: 3 }
+        145 => Wing { parent: 0, face: 3, use_id: 1, extent: 4.20, opening: 4 }
+        161 => Wing { parent: 0, face: 3, use_id: 10, extent: 4.10, opening: 4 }
+        162 => Wing { parent: 1, face: 0, use_id: 2, extent: 5.60, opening: 1 }
+        163 => Wing { parent: 1, face: 2, use_id: 2, extent: 6.20, opening: 1 }
+        164 => Wing { parent: 0, face: 2, use_id: 5, extent: 6.20, opening: 4 }
+        177 => Wing { parent: 0, face: 3, use_id: 4, extent: 5.60, opening: 3 }
+        178 => Wing { parent: 1, face: 3, use_id: 8, extent: 6.10, opening: 4 }
+        179 => Wing { parent: 2, face: 0, use_id: 5, extent: 5.50, opening: 1 }
+        193 => Wing { parent: 0, face: 2, use_id: 9, extent: 5.70, opening: 4 }
+        209 => Wing { parent: 0, face: 2, use_id: 2, extent: 5.20, opening: 1 }
+        210 => Wing { parent: 0, face: 3, use_id: 6, extent: 4.90, opening: 3 }
+        225 => Wing { parent: 0, face: 3, use_id: 1, extent: 6.30, opening: 4 }
+        226 => Wing { parent: 1, face: 0, use_id: 2, extent: 4.50, opening: 1 }
+        241 => Wing { parent: 0, face: 3, use_id: 10, extent: 3.30, opening: 4 }
+        242 => Wing { parent: 1, face: 3, use_id: 5, extent: 5.70, opening: 4 }
+        243 => Wing { parent: 1, face: 2, use_id: 2, extent: 5.30, opening: 1 }
+        257 => Wing { parent: 0, face: 2, use_id: 8, extent: 4.60, opening: 4 }
+        258 => Wing { parent: 0, face: 3, use_id: 1, extent: 5.80, opening: 1 }
+        273 => Wing { parent: 0, face: 3, use_id: 0, extent: 6.20, opening: 3 }
+        289 => Wing { parent: 0, face: 3, use_id: 3, extent: 5.20, opening: 1 }
+        290 => Wing { parent: 0, face: 2, use_id: 0, extent: 5.80, opening: 1 }
+        _ => Wing { parent: 0, face: 0, use_id: 0, extent: 0.0, opening: 0 }
+    }
+}
+
+fn dress_face(mut r: Room, index: u64, finish: u32, color: u32, trim: u32) {
+    r.sides[index].finish=finish
+    r.sides[index].color=color
+    r.sides[index].trim=trim
+}
+
+fn scene_finishes(mut r: Room, id: u32) {
+    match id {
+        0 => {
+            dress_face(mut r,0,31,0xede4ce,1)
+            dress_face(mut r,4,12,0xb7865e,1)
+            dress_face(mut r,5,37,0xeee5d5,1)
+        }
+        1 => {
+            dress_face(mut r,0,0,0xbfc7bd,0)
+            dress_face(mut r,1,0,0xeeeae2,2)
+            dress_face(mut r,4,12,0xcdaf8b,1)
+        }
+        2 => {
+            dress_face(mut r,0,0,0x3c5360,2)
+            dress_face(mut r,4,13,0x966547,1)
+        }
+        3 => {
+            dress_face(mut r,0,35,0x223b3b,2)
+            dress_face(mut r,5,28,0xd7bd94,1)
+            dress_face(mut r,4,14,0x453123,1)
+        }
+        4 => {
+            dress_face(mut r,0,0,0xe9dfcf,1)
+            dress_face(mut r,1,0,0xe9dfcf,2)
+            dress_face(mut r,4,13,0x895435,1)
+        }
+        5 => {
+            dress_face(mut r,3,18,0x825439,1)
+            dress_face(mut r,5,4,0x8a5c3f,1)
+        }
+        6 => {
+            dress_face(mut r,0,31,0x966541,3)
+            dress_face(mut r,1,31,0x966541,3)
+            dress_face(mut r,2,31,0x966541,3)
+            dress_face(mut r,3,31,0x966541,3)
+            dress_face(mut r,0,33,0x8a7762,3)
+            dress_face(mut r,4,12,0x784a31,1)
+            dress_face(mut r,5,37,0xaa7855,1)
+        }
+        7 => {
+            dress_face(mut r,0,0,0xf5e9d7,0)
+            dress_face(mut r,1,0,0xf5e9d7,0)
+            dress_face(mut r,2,0,0xf5e9d7,0)
+            dress_face(mut r,3,0,0xf5e9d7,0)
+            dress_face(mut r,4,7,0xd2bca2,1)
+            dress_face(mut r,5,37,0xf1e5d1,1)
+        }
+        8 => {
+            dress_face(mut r,0,34,0xc4b197,3)
+            dress_face(mut r,1,0,0xe2d5c1,3)
+            dress_face(mut r,4,34,0xbda781,1)
+            dress_face(mut r,5,4,0xc39f74,1)
+        }
+        9 => {
+            dress_face(mut r,0,0,0xbf7e60,1)
+            dress_face(mut r,3,0,0xe7c7a4,1)
+            dress_face(mut r,4,36,0x2d5156,1)
+            dress_face(mut r,5,0,0xf2e3c7,1)
+        }
+        10 => {
+            dress_face(mut r,0,18,0x4c7775,2)
+            dress_face(mut r,4,6,0xe5d9c2,1)
+            dress_face(mut r,5,34,0xe0ccb3,1)
+        }
+        11 => {
+            dress_face(mut r,0,32,0x914e37,1)
+            dress_face(mut r,1,0,0x4b4d49,3)
+            dress_face(mut r,4,19,0xa29c8e,1)
+            dress_face(mut r,5,19,0xbfb6a9,1)
+        }
+        12 => {
+            dress_face(mut r,0,7,0xcdae94,0)
+            dress_face(mut r,4,26,0xe1d4bf,1)
+            dress_face(mut r,5,0,0xf0e4d5,1)
+        }
+        13 => {
+            dress_face(mut r,3,31,0xe8dcc8,1)
+            dress_face(mut r,4,12,0xbda078,1)
+            dress_face(mut r,5,37,0xe9d5b5,1)
+        }
+        14 => {
+            dress_face(mut r,0,32,0x89462b,1)
+            dress_face(mut r,4,19,0x978772,1)
+            dress_face(mut r,5,37,0x996744,1)
+        }
+        15 => {
+            dress_face(mut r,0,16,0x8d9c7f,2)
+            dress_face(mut r,1,0,0xf3e9d9,2)
+            dress_face(mut r,4,12,0x77533b,1)
+            dress_face(mut r,3,38,0x994a39,1)
+        }
+        16 => {
+            dress_face(mut r,0,18,0x62362c,0)
+            dress_face(mut r,4,26,0xa99380,1)
+            dress_face(mut r,3,28,0x3e5b46,1)
+            dress_face(mut r,5,28,0xcda779,1)
+        }
+        17 => {
+            dress_face(mut r,0,28,0x903443,1)
+            dress_face(mut r,4,14,0x236164,1)
+            dress_face(mut r,5,28,0xdcb083,1)
+        }
+        18 => {
+            dress_face(mut r,0,18,0x946d49,1)
+            dress_face(mut r,4,13,0x986946,1)
+            dress_face(mut r,5,0,0xe6ddc8,1)
+        }
+        _ => {}
     }
 }

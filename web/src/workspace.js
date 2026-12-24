@@ -34,7 +34,7 @@ export function length(m,prefs){
 }
 export const finishNames=['Natural','Light','Deep','Metal']
 export function propertiesFor(mode) {
-  return properties.filter(p=>mode===3?p.value>=1500000:mode===7?[9,10,11,12,16].includes(p.id):mode===2?![9,10,11,12,16].includes(p.id):true)
+  return properties.filter(p=>mode===3?p.value>=1500000:mode===7?p.commercial:mode===2?!p.commercial:true)
 }
 export function canStart(mode,p,f){
   if(mode===0){

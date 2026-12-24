@@ -25,7 +25,7 @@ test "every starting plan has valid placements and connected openings" (seed: u6
                 for i in 0..4u64 {
                     if p.neighbor(j,i.to_u32()) is .Some(other) {
                         assert p.rooms[j].sides[i].opening == p.rooms[other].sides[(i+2)%4].opening
-                        if p.rooms[j].sides[i].opening == 1 { doors += 1 }
+                        if p.rooms[j].sides[i].opening is 1 | 3 | 4 { doors += 1 }
                     }
                 }
                 assert doors > 0 || p.rooms.len() == 1

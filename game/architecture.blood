@@ -23,13 +23,14 @@ fn Drawing.wall(mut d: Drawing,mut w: bxr.World,s: Surface,width: f32,h: f32) {
         let top = h-0.211
         let border = if profile==2 {0.19f32} else {width*0.173}
         let clear = width-2.0*border
-        let frame = if s.trim==3 {0x875e3bu32} else {0x4b3d32u32}
+        let frame = if s.trim==3 {0x724a2du32} else if profile==5 && s.trim==2 {0xe3d7bdu32} else {0x4b3d32u32}
         for j in 0..2u64 {
             d.box(mut w,mat,col,sign_at(j)*(width-border)*0.5,h*0.5,0.0,border,h,0.06)
         }
         d.box(mut w,mat,col,0.0,low*0.5,0.0,clear,low,0.06)
         d.box(mut w,mat,col,0.0,(h+top)*0.5,0.0,clear,h-top,0.06)
-        let count = std.num.max(2u64,(clear/1.35+0.5).to_u64())
+        let divided=profile==5 || s.trim==3
+        let count = std.num.max(2u64,(clear/if divided {0.846f32} else {1.35f32}+0.5).to_u64())
         for k in 0..=count {
             let x = clear*(k.to_f32()/count.to_f32()-0.5)
             d.box(mut w,23,frame,x,(low+top)*0.5,0.0,0.041,top-low+0.046,0.087,0.004)
@@ -38,9 +39,20 @@ fn Drawing.wall(mut d: Drawing,mut w: bxr.World,s: Surface,width: f32,h: f32) {
         for k in 0..2u64 {
             d.box(mut w,23,frame,0.0,if k==0 {low} else {top},0.0,clear,0.053,0.09,0.004)
         }
+        if divided {
+            for t in 1..3u64 {
+                let y=low+(top-low)*t.to_f32()/3.0
+                d.box(mut w,23,frame,0.0,y,0.0,clear,0.028,0.069,0.003)
+            }
+        } else if s.trim==2 {
+            d.box(mut w,8,frame,0.0,top-0.533,0.0,clear,0.037,0.091,0.004)
+        }
         if profile==5 {
             d.box(mut w,7,trim,0.0,low-0.026,0.048,clear+0.1,0.058,0.168,0.008)
-            d.box(mut w,23,frame,0.0,top-0.54,0.0,clear,0.033,0.073,0.003)
+            for j in 0..2u64 {
+                d.box(mut w,28,trim,(clear*0.5+0.046)*sign_at(j),(top+low)*0.5,0.059,0.091,top-low+0.14,0.063,0.006)
+            }
+            d.box(mut w,28,trim,0.0,top+0.044,0.063,clear+0.188,0.09,0.067,0.006)
         }
         d.box(mut w,10,0xb2c7ca,0.0,(low+top)*0.5,-0.005,clear,top-low,0.009)
     } else {
@@ -85,6 +97,19 @@ fn Drawing.shell(mut d: Drawing,mut w: bxr.World,r: Room,index: u32,view: u32,gr
     if !cutaway && r.use_id != 6 {
         d.owner = owner+5
         d.box(mut w,ceiling.finish,ceiling.color,0.0,r.h+0.032,0.0,r.w+0.119,0.064,r.d+0.119)
+        if ceiling.finish==37 {
+            let count=std.num.max(2u64,(r.w*0.773).to_u64())
+            let tone=lerp_color(ceiling.color,0x4e291b,0.62)
+            for j in 0..count {
+                let x=r.w*((j.to_f32()+0.5)/count.to_f32()-0.5)
+                d.box(mut w,5,tone,x,r.h-0.091,0.0,0.178,0.182,r.d+0.04,0.008)
+                if !d.simple {
+                    for end in 0..2u64 {
+                        d.box(mut w,5,dark(tone),x,r.h-0.207,sign_at(end)*(r.d*0.5-0.113),0.174,0.087,0.229,0.008)
+                    }
+                }
+            }
+        }
     }
     for i in 0..4u64 {
         let face = i.to_u32()

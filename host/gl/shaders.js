@@ -132,6 +132,14 @@ void main() {
 #else
   vec3 local = a_pos;
   vec3 facing = a_normal.xyz;
+#if SHADE == LIT
+  if(m_params.x==99.0) {
+    float f=local.y+0.5;
+    float t=e_lamp_color.w*7.1+i_pos.x*17.1+i_pos.z*8.17;
+    local.x+=f*f*0.51*sin(t-f*2.9);
+    local.y+=f*(sin(t*1.271)*0.12+cos(t*2.1)*0.064);
+  }
+#endif
 #endif
 #ifdef TUBE
   // Along the arc by a_pos.z. The chord to there turns by half as much as the tube does.
