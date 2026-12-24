@@ -79,6 +79,10 @@ async function syntheticFloor(page){
   })
 }
 
+// IWER sizes its stereo canvas from CSS pixels, ignoring deviceScaleFactor.
+// Keep both eyes, all shaders and the full interaction script on software CI.
+const stereoSize={width:456,height:244}
+const desktopSize={width:1400,height:738}
 export async function emulation(run,url,fast){
   for(const [device,spec,mode,hands] of [['Quest 3',quest,'vr',false],['Quest 3S-like',questS,'ar',false],['Android XR-like',android,'vr',true]]){
     await run(device+' in IWER, '+mode+', '+(hands?'tracked hands':'controllers'),async({page,pick,ready,action,shot,sheet})=>{
@@ -89,6 +93,7 @@ export async function emulation(run,url,fast){
       await ready()
       const before=await sheet()
       await action('xr')
+      if(!fast)await page.setViewportSize(stereoSize)
       await pick('button[data-'+mode+']').click()
       await pick('#game[data-immersive="'+mode+'"]').waitFor({state:'attached'})
       await frames(page,6)
@@ -109,6 +114,7 @@ export async function emulation(run,url,fast){
       assert.match(await input(362,240),/Model tools/)
       await page.evaluate(()=>session.end())
       await pick('#game:not([data-immersive])').waitFor()
+      if(!fast)await page.setViewportSize(desktopSize)
       const plan=(await sheet()).value
       if(mode==='ar'){
         assert.equal(plan.pieces.length,1)
@@ -124,6 +130,7 @@ export async function emulation(run,url,fast){
     await page.goto(url+'#play')
     await ready()
     await action('xr')
+    if(!fast)await page.setViewportSize(stereoSize)
     await pick('button[data-vr]').click()
     await pick('#game[data-immersive="vr"]').waitFor({state:'attached'})
     await frames(page,5)
@@ -146,6 +153,7 @@ export async function emulation(run,url,fast){
     assert.match(await input(490,553),/Saved projects/)
     await page.evaluate(()=>session.end())
     await pick('#game:not([data-immersive])').waitFor()
+    if(!fast)await page.setViewportSize(desktopSize)
     await page.reload()
     await ready()
     const record=(await sheet()).value
