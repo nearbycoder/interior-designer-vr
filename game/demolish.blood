@@ -1,7 +1,7 @@
 /// A hammer that does what hammers do. Pieces break in one to three hits. Four hits on a plain wall open it.
 namespace maison
 
-const CHIPS: u64 = 40
+const CHIPS: u64 = 120
 
 @derive(Copy)
 struct Chip {
@@ -11,6 +11,8 @@ struct Chip {
     color: u32 = 0
     life: f32 = 0.0
     turn: f32 = 0.0
+    // 0 falls and bounces, 1 flutters, 2 hangs in the air and glows
+    kind: u32 = 0
     scale: f32 = 1.0
 }
 
@@ -22,7 +24,7 @@ struct Wreck {
     rest: f32 = 0.0
     nod: f32 = 0.0
     seed: u32 = 1
-    chips: [Chip;40] = [Chip {};40]
+    chips: [Chip;120] = [Chip {};120]
     next: u64 = 0
     pieces: Vec<bxr.Entity> = []
 }
@@ -47,13 +49,47 @@ fn Headset.debris(mut h: Headset,at: math.Vec3,color: u32,count: u64,size: f32,s
     }
 }
 
+/// Bright motes that hang where something good happened.
+fn Headset.sparkle(mut h: Headset,at: math.Vec3,count: u64) {
+    for _ in 0..count {
+        h.wreck.seed+=1
+        let a=unit(h.wreck.seed)*2.0*PI
+        let b=unit(h.wreck.seed+7001)
+        h.wreck.chips[h.wreck.next]=Chip {pos:at,vel:xyz(std.f32.cos(a)*0.5,0.35+0.7*b,std.f32.sin(a)*0.5),size:0.008+0.01*b,color:if b>0.5 {0xffe0a0} else {0xffc062},life:0.7+0.7*b,turn:a*3.0,kind:2}
+        h.wreck.next=(h.wreck.next+1)%CHIPS
+    }
+}
+
+fn Headset.confetti(mut h: Headset,at: math.Vec3,count: u64) {
+    let inks=[0x8a2443u32,0xe6b765,0xf5ead6,0x3f6a5c,0xd8775c]
+    for i in 0..count {
+        h.wreck.seed+=1
+        let a=unit(h.wreck.seed)*2.0*PI
+        let b=unit(h.wreck.seed+7001)
+        let c=unit(h.wreck.seed+13007)
+        h.wreck.chips[h.wreck.next]=Chip {
+            pos:at.add(xyz(std.f32.cos(a)*b*0.9,0.3*c,std.f32.sin(a)*b*0.9)),vel:xyz(std.f32.cos(a)*(0.5+1.6*b),1.0+1.8*c,std.f32.sin(a)*(0.5+1.6*b)),
+            size:0.02+0.012*c,color:inks[i%5],life:4.2+2.2*b,turn:a,kind:1
+        }
+        h.wreck.next=(h.wreck.next+1)%CHIPS
+    }
+}
+
 fn Headset.chips(mut h: Headset,mut w: bxr.World,dt: f32,floor: f32) {
     if h.wreck.pieces.len()<CHIPS {return}
     for i in 0..CHIPS {
         let c=h.wreck.chips[i]
         if c.life<=0.0 {continue}
         c.life-=dt
-        c.vel.y-=8.6*dt*c.scale
+        if c.kind==0 {c.vel.y-=8.6*dt*c.scale}
+        else {
+            let keep=std.f32.exp(-dt*if c.kind==1 {2.3f32} else {3.4})
+            c.vel=c.vel.scale(keep)
+            if c.kind==1 {
+                c.vel.y-=1.9*dt
+                c.pos=c.pos.add(xyz(std.f32.sin(c.turn*0.7),0.0,std.f32.cos(c.turn*0.53)).scale(dt*0.24))
+            }
+        }
         c.pos=c.pos.add(c.vel.scale(dt))
         if c.pos.y<floor+c.size*0.4 {
             c.pos.y=floor+c.size*0.4
@@ -67,7 +103,9 @@ fn Headset.chips(mut h: Headset,mut w: bxr.World,dt: f32,floor: f32) {
         if c.life<=0.0 {continue}
         w.set_pos(e,c.pos)
         w.set_rot(e,orientation(c.turn*57.0,c.turn*31.0,0.0))
-        w.set_scale(e,xyz(s,s*0.45,s*0.72))
+        w.set_scale(e,if c.kind==0 {xyz(s,s*0.45,s*0.72)} else if c.kind==1 {xyz(s,s*0.06,s*0.62)} else {math.Vec3.splat(s*(0.7+0.3*std.f32.sin(c.turn*3.0)))})
+        w.set_material(e,bxr.MaterialId {raw:if c.kind==2 {MARK} else {PROP}})
+        w.set_mesh(e,bxr.MeshId {raw:if c.kind==2 {BALL} else {BLOCK}})
         w.set_color(e,tint(c.color))
     }
 }
@@ -136,43 +174,104 @@ fn Game.strike(mut g: Game,mut w: bxr.World,k: u64,id: u32,at: math.Vec3) {
         let r=g.plan.rooms[((id-SURFACE_ID)/8).to_u64()]
         color=r.sides[side.to_u64()].color
         if hall || r.sides[side.to_u64()].opening!=0 {code=UNCHANGED}
+        else if g.xr.wreck.id!=id {
+            // Better to hear it from the first blow than from the last.
+            let (no,_)=g.opening_at(id,g.model_point(at))
+            code=no
+        }
     }
     w.haptic(k.to_u32(),0.95,46.0)
-    g.xr.sound(mut w,bxr.abi.SND_IMPACT,at,0.95,if wall {0.7} else {1.0})
+    let heard=if g.xr.wreck.id==id {g.xr.wreck.hits.to_f32()} else {0.0}
+    g.xr.sound(mut w,bxr.abi.SND_IMPACT,at,0.95,(if wall {0.7} else {0.94})+0.09*heard)
     if code!=0 {
         g.xr.debris(at,color,3,0.014,scale)
         if !hall {g.xr.message(19,k,code)}
         return
     }
-    if g.xr.wreck.id!=id {g.xr.wreck.id=id;g.xr.wreck.hits=0}
+    if g.xr.wreck.id!=id {g.xr.wreck.id=id;g.xr.wreck.hits=0;g.xr.wreckage.mend()}
     g.xr.wreck.hits+=1
     g.xr.debris(at,color,if g.xr.wreck.hits>=need {26} else {9},if g.xr.wreck.hits>=need {0.075} else {0.034},scale)
-    if g.xr.wreck.hits<need {return}
+    let from=at.sub(g.xr.head.pos)
+    if g.xr.wreck.hits<need {
+        g.xr.wreckage.smoke(at,2,0.2*scale,lerp_color(color,0xe8dfd0,0.7),g.xr.wreck.seed)
+        if wall {
+            let n=(g.xr.wreck.hits-1).to_u64()%CRACKS
+            let r=g.plan.rooms[((id-SURFACE_ID)/8).to_u64()]
+            let pose=surface_pose(r,side)
+            if g.view==0 {
+                let p=pose.rot.conjugate().mul_vec3(at.sub(pose.pos))
+                p.z=0.0325+0.0006*n.to_f32()
+                g.xr.wreckage.cracks[n]=bxr.input.Pose {pos:pose.point(p),rot:pose.rot.mul(math.Quat.from_rotation_z(unit(g.xr.wreck.seed)*6.0))}
+                g.xr.wreckage.wall=color
+                g.xr.wreckage.split[n]=0.7+0.4*g.xr.wreck.hits.to_f32()
+            }
+        } else if g.plan.find_piece(id) is .Some(v) {
+            let pose=g.piece_pose(v)
+            g.xr.wreckage.hits=g.xr.wreck.hits
+            g.xr.wreckage.time=0.0
+            g.xr.wreckage.foot=if v.mount()==3 {pose.point(xyz(0.0,v.h,0.0))} else {pose.pos}
+            g.xr.wreckage.axis=math.Vec3.Y.cross(xyz(from.x,0.0,from.z)).normalize_or_zero()
+        }
+        return
+    }
     g.xr.wreck.id=0
     g.xr.wreck.hits=0
-    if wall {code=g.break_wall(id,g.model_point(at))}
+    g.xr.wreckage.mend()
+    if wall {
+        let facing=surface_pose(g.plan.rooms[((id-SURFACE_ID)/8).to_u64()],side).rot
+        code=g.break_wall(id,g.model_point(at))
+        if g.view==0 && code==0 {g.crumble(at,facing,color)}
+    }
     else {
+        g.burst(mut w,id,at,scale)
         let _=g.select_id(id)
         code=g.edit(12,[0.0f32;16])
     }
-    g.xr.sound(mut w,if code==0 {SND_CRUMBLE} else {bxr.abi.SND_FAIL},at,0.9)
+    g.xr.wreckage.smoke(at,8,(if wall {0.85} else {0.6})*scale,lerp_color(color,0xe8dfd0,0.7),g.xr.wreck.seed)
+    w.haptic(k.to_u32(),1.0,120.0)
+    w.haptic(1-k.to_u32(),0.35,80.0)
+    g.xr.sound(mut w,if code==0 {SND_CRUMBLE} else {bxr.abi.SND_FAIL},at,0.95)
+    if code==0 {g.xr.sound(mut w,SND_THUD,at,0.8,if wall {0.7} else {0.95})}
     g.xr.message(19,k,code)
 }
 
-/// A shared wall gets a doorway where it was struck, an outside wall gets a window.
-fn Game.break_wall(mut g: Game,id: u32,p: math.Vec3) -> u32 {
-    let room=(id-SURFACE_ID)/8
+/// The opening a struck wall would get: a doorway in a shared wall, a window in an outside one, as near to
+/// the blow as whatever hangs and stands there allows. The first number says why not, or 0.
+fn Game.opening_at(g: Game,id: u32,p: math.Vec3) -> (u32,[f32;6]) {
+    let room=((id-SURFACE_ID)/8).to_u64()
     let side=(id-SURFACE_ID)%8
-    g.enter_room(room+1)
-    let r=g.plan.rooms[room.to_u64()]
-    let shared=g.plan.neighbor(room.to_u64(),side) is .Some(_)
-    let q=r.standard(side.to_u64(),if shared {1} else {5})
-    if !shared {q.span=std.f32.min(q.span,1.9)}
+    let r=g.plan.rooms[room]
+    let shared=g.plan.neighbor(room,side) is .Some(_)
+    let kind=if shared {1u32} else {5}
+    let q=r.standard(side.to_u64(),kind)
     let width=r.wall_width(side.to_u64())
     let local=surface_pose(r,side)
     let x=local.rot.conjugate().mul_vec3(p.sub(local.pos)).x
-    let room_left=std.f32.max(0.0,(width-0.25-q.span)*0.5)
-    q.offset=round_to(clamp(x,-room_left,room_left),0.05)
-    if q.offset.abs()>room_left {q.offset=0.0}
-    g.edit(21,[side.to_f32(),if shared {1.0} else {5.0},q.span,q.offset,q.sill,q.head])
+    let first=0u32
+    let a=[0.0f32;6]
+    for share in [1.0f32,0.76,0.56] {
+        let span=std.f32.max(round_to((if shared {q.span} else {std.f32.min(q.span,1.9)})*share,0.05),0.8)
+        let spare=std.f32.max(0.0,(width-0.25-span)*0.5)
+        for j in 0..13u32 {
+            // First where it was struck, then farther and farther to both sides.
+            let step=((j+1)/2).to_f32()*0.25*if j%2==0 {1.0} else {-1.0}
+            let at=round_to(clamp(x+step,-spare,spare),0.05)
+            if at.abs()>spare {at=0.0}
+            a=[side.to_f32(),kind.to_f32(),span,at,q.sill,q.head]
+            let plan=g.plan.clone()
+            let code=plan.change_opening(room,a)
+            if code==0 && g.plan.budget>0 && plan.cost(g.firm)>g.plan.budget {code=OVER_BUDGET}
+            if code==0 {return (0,a)}
+            if first==0 {first=code}
+        }
+        if span<=0.8 {break}
+    }
+    (first,a)
+}
+
+fn Game.break_wall(mut g: Game,id: u32,p: math.Vec3) -> u32 {
+    let (code,a)=g.opening_at(id,p)
+    if code!=0 {return code}
+    g.enter_room((id-SURFACE_ID)/8+1)
+    g.edit(21,a)
 }

@@ -33,9 +33,8 @@ fn Game.piece_pose(g: Game,v: Piece) -> bxr.input.Pose {
     bxr.input.Pose {pos:g.world_point(xyz(r.x+v.x,v.y,r.z+v.z)),rot:root.mul(math.Quat.from_rotation_y(radians(v.angle)))}
 }
 
-/// Builds the solid copy: the piece, whatever stands on it, its contact shadow and a gilt frame that
-/// shows where it will land.
-fn Game.model_lift(mut g: Game,mut w: bxr.World,original: Piece,ghost: Piece) {
+/// The parts of a piece and of whatever stands on it, around its own origin.
+fn Game.assembly(g: Game,original: Piece,ghost: Piece) -> Drawing {
     let d=Drawing {survey:true}
     let scratch=bxr.World.new()
     d.at(math.Vec3.ZERO,0.0,GHOST)
@@ -57,7 +56,14 @@ fn Game.model_lift(mut g: Game,mut w: bxr.World,original: Piece,ghost: Piece) {
             d.parts[i]=part
         }
     }
-    g.xr.kit.replace(mut w,GHOST,move d)
+    d
+}
+
+/// Builds the solid copy: the piece, whatever stands on it, its contact shadow and a gilt frame that
+/// shows where it will land.
+fn Game.model_lift(mut g: Game,mut w: bxr.World,original: Piece,ghost: Piece) {
+    g.xr.kit.replace(mut w,GHOST,g.assembly(original,ghost))
+    let scratch=bxr.World.new()
     let f=Drawing {survey:true,owner:FOOTPRINT}
     if !(ghost.mount() is 2 | 3) && ghost.y<0.05 {
         f.form(mut scratch,QUAD,CONTACT,0x1d0f09,0.0,0.024,0.0,ghost.w*1.37+0.24,ghost.d*1.37+0.24,1.0,0.0,-90.0)
@@ -232,7 +238,12 @@ struct Veil {
     dark: f32 = 1.0
     rate: f32 = 0.85
     hold: f32 = 0.35
+    // Someone keeps it dark for this frame, to work behind it.
+    kept: bool = false
 }
+
+fn Veil.stay(mut v: Veil) {v.kept=true}
+fn Veil.closed(v: Veil) -> bool {v.dark>=1.0}
 
 fn Veil.close(mut v: Veil,rate: f32,hold: f32 = 0.03) {
     v.dark=1.0
@@ -241,6 +252,13 @@ fn Veil.close(mut v: Veil,rate: f32,hold: f32 = 0.03) {
 }
 
 fn Veil.step(mut v: Veil,dt: f32) {
+    if v.kept {
+        v.kept=false
+        v.dark=std.f32.min(1.0,v.dark+dt*4.4)
+        v.rate=1.5
+        v.hold=0.12
+        return
+    }
     if v.hold>0.0 {v.hold-=dt}
     else {v.dark=std.f32.max(0.0,v.dark-dt*v.rate)}
 }

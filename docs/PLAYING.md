@@ -124,6 +124,10 @@ Open **Studio** to check cash, awards and hiring. The starting balance is $18,00
 
 Career opens mid-tier properties at 45 reputation. Prestige contracts require 175 reputation and an expanded studio. Arc and Line furniture unlock as the firm grows, followed by Grand. Creative is open from the start.
 
+Most clients love one thing that was already in the room. The brief calls it out under **Close to their heart**. Keep it for a tip, refinish it for a bigger one. It is only ever a bonus: sell it and they shrug.
+
+When a job is done, the client says what they think of the room you made, about the sofa you chose or the wall you painted, and what they still miss. **Next client** then puts three new jobs on your desk.
+
 A flip takes one eighth of the acquisition price as a deposit. At sale, the studio receives the valuation minus unpaid acquisition cost and work. Cancelling from the brief returns 95% of the deposit. All costs and valuations are fictional game values.
 
 ## Working in XR
@@ -136,16 +140,21 @@ A tray follows you at your lap. Reach for a thing and pull the trigger or pinch,
 
 - **Little house** switches between life size and a dollhouse in front of you. In the dollhouse, pick up the brass figure and drop it in a room to stand there.
 - **Catalogue** opens two shelves of furniture samples. Take one, point at the floor and let go. The arrows change category, page and style. Let go away from the room to put the sample back.
-- **Hammer** removes furniture. Four blows on a wall open a doorway to the next room, or a window on an outside wall.
-- **Roller** brings up a palette over your other hand. Dip it in a well, then sweep over a wall, floor or ceiling, either touching or from a distance. Cover about half and the rest fills in. A click of the free hand turns to the next collection of colors.
+- **Hammer** removes furniture. It rocks, cracks and comes apart into its own cushions, boards and legs. Four blows on a wall open a doorway to the next room, or a window on an outside wall.
+- **Roller** brings up a palette over your other hand. Dip it in a well, then sweep over a wall, floor or ceiling, either touching or from a distance. The paint goes on wet and dries. Cover about half and the rest rolls out by itself. A click of the free hand turns to the next collection of colors.
 - **Tape** measures between two points.
 - **Tablet** opens the full studio: briefs, exact dimensions, projects, photos and Comfort. Tap it with a finger or point. Grip it to move it.
 - **Sun** slides along its arc to change the time of day.
 
-Tap a lamp or a fireplace to switch it on or off. Squeeze to put a tool back.
+Tap a lamp or a fireplace to switch it on or off. Squeeze to put a tool back, or press over its empty place on the tray.
 
 Whatever you can pick up or press gets a warm edge as you reach for it, and your fingertip glows when it is close enough to touch. A carried piece trails and leans a little behind your hand. The frame on the floor shows where it will stand: let go and it drops into place, or glides back to where it was if it doesn't fit. You can catch it again on the way down.
 
+### Meet the client
+
+A new job starts with the client in the room. They say hello, tell you what they want and point at the one thing they hope you keep. Pull the trigger to hear the next line, or pick up a tool to get going. A small list of their wishes stands beside the tray, and each one sparkles as it comes true.
+
+Ring the bell on the tray when you are ready, and once more to confirm. The room goes back to how it was for a moment. Then it is dark, everything new is under a sheet and the client covers their eyes. Take hold of a sheet, near or far, and pull. When the last one is off they look around and tell you about the things you actually did. Stars, the fee, a tip and your reputation follow, then three folders with the next jobs. Take one, or choose **Stay here**.
 
 ### Getting around
 

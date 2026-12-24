@@ -1,7 +1,10 @@
 import { categories, families, finishes, styles, unpack } from '../../content/catalog.mjs'
 import { money } from './ui.js'
-import { clock, length } from './workspace.js'
+import { clock, length, awards } from './workspace.js'
 import { lessonText, steps, hints } from './lesson-text.js'
+import { portraitTile } from './advice.js'
+import { SCENE, describeOffer } from './visit.js'
+import { facts } from './workspace.js'
 
 const wine='#73243a',deep='#4f1727',ink='#322920',paper='#fffaf1',gold='#e6bd7c',grey='#6b5d52'
 const serif='Instrument, serif',sans='Manrope, sans-serif'
@@ -91,6 +94,107 @@ export class Signs {
       }
     })
   }
+  /** A client's portrait in a circle. It appears as soon as its sheet has loaded. */
+  portrait(id,x,y,r){
+    const c=this.ctx,{src,row,col}=portraitTile(id)
+    this.faces??={}
+    let image=this.faces[src]
+    if(!image){
+      image=this.faces[src]=new Image()
+      image.onload=()=>{this.parts.delete('card');this.menu.urgent=true}
+      image.src=src
+    }
+    c.save()
+    c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#d9c3a2';c.fill();c.clip()
+    if(image.naturalWidth){
+      const w=image.naturalWidth/4,h=image.naturalHeight/3
+      c.drawImage(image,col*w,row*h,w,h,x-r,y-r,2*r,2*r)
+    }
+    c.restore()
+    c.beginPath();c.arc(x,y,r+1,0,7);c.lineWidth=5;c.strokeStyle=gold;c.stroke()
+  }
+  /** Everything a visit prints: what is said, the client's list, the verdict and the next jobs. */
+  visit(state){
+    const {visits,a}=this.menu,{scene,line,client,lines}=visits,id=client.id,name=client.name
+    const loaded=!!this.faces?.[portraitTile(id).src]?.naturalWidth
+    const said=(scene===SCENE.hello||scene===SCENE.react)&&lines[line]
+    if(said)return this.part('card',['said',id,said.text,loaded].join(),0,0,1024,420,c=>{
+      this.plate(6,6,1012,408,34,paper,'#d8bd92')
+      this.portrait(id,158,196,122)
+      this.text(name,320,66,30,wine,560,{weight:750})
+      const n=said.text.length,size=n>150?37:n>80?44:52,rows=this.lines(said.text,size,646,sans,600),step=size*1.24
+      const top=210-(Math.min(rows.length,6)-1)*step/2
+      rows.slice(0,6).forEach((s,i)=>this.text(s,320,top+i*step,size,ink,664,{weight:600}))
+      for(let i=0;i<lines.length;i++){c.beginPath();c.arc(326+i*30,372,i===line?9:6,0,7);c.fillStyle=i<=line?wine:'#dccbb2';c.fill()}
+      this.text(state.hands?'Pinch to go on':'Trigger to go on',984,372,25,grey,300,{align:'right',weight:650})
+    })
+    if(scene===SCENE.before||scene===SCENE.cover)return this.part('card',['stage',scene,id,state.hands,loaded].join(),0,0,1024,420,()=>{
+      this.plate(6,6,1012,408,34,scene===SCENE.before?paper:deep,'#d8bd92')
+      const dark=scene===SCENE.cover,pair=name.includes('&')
+      this.text(dark?name.split(' ')[0]+(pair?' and '+name.split(' ')[2]+' aren’t':' isn’t')+' peeking':'Before',512,96,31,dark?gold:wine,900,{align:'center',weight:750})
+      this.text(dark?'Pull the sheets off!':'This is where you started',512,196,86,dark?paper:ink,930,{align:'center',font:serif,weight:400})
+      this.text(dark?(state.hands?'Pinch a sheet, near or far, and pull.':'Hold the trigger on a sheet, near or far, and pull.'):'Take a last look around.',512,312,36,dark?'#f0dfc6':grey,900,{align:'center',weight:600})
+    })
+    if(scene===SCENE.verdict&&visits.result){
+      const r=visits.result,next=r.before<45?45:175,goal=Math.max(next,1)
+      return this.part('card',['verdict',r.score,r.fee,r.after,id,loaded].join(),0,0,1024,420,c=>{
+        this.plate(6,6,1012,408,34,paper,'#d8bd92')
+        this.portrait(id,146,150,96)
+        this.text(name,146,282,28,wine,250,{align:'center',weight:750})
+        this.text(r.score,290,128,130,ink,240,{font:serif,weight:400})
+        this.text('out of 100',292,218,27,grey,200)
+        const rows=[r.fee?['Fee',money(r.fee)]:null,r.tip?['Tip for the '+visits.dear.name,'+'+money(r.tip)]:null,r.rep?['Reputation','+'+r.rep]:null,r.award?[awards[r.award],'Award']:null].filter(Boolean)
+        if(!rows.length)rows.push(['Saved to your portfolio',''])
+        rows.forEach(([k,v],i)=>{
+          this.text(k,512,84+i*50,32,grey,330)
+          this.text(v,976,84+i*50,34,ink,200,{align:'right',weight:750})
+        })
+        if(r.rep||r.after<175){
+          const top=r.after>=175&&a.firm.studio?'Every collection is open to you':r.after>=goal?'New furniture unlocked!':goal-r.after+' reputation to the next level'
+          this.text(top,44,342,27,r.after>=goal?'#476249':grey,700,{weight:700})
+          this.plate(44,366,936,17,8,'#e8dcc8')
+          this.plate(44,366,Math.max(17,936*Math.min(1,r.after/goal)),17,8,gold)
+          this.plate(44,366,Math.max(17,936*Math.min(1,r.before/goal)),17,8,wine)
+        }
+      })
+    }
+    if(scene===SCENE.offers)return this.part('card',['offers',visits.offers.map(o=>o.options.seed),visits.offers.map(o=>!!this.faces?.[portraitTile(o.client.id).src]?.naturalWidth)].join(),0,0,1024,420,c=>{
+      visits.offers.forEach((o,i)=>{
+        const x=i*342,d=describeOffer(o)
+        c.fillStyle=paper;c.fillRect(x,0,341,420)
+        c.fillStyle=wine;c.fillRect(x,0,341,58)
+        this.text(o.tag,x+170,31,27,'#fff4e2',310,{align:'center',weight:750})
+        this.portrait(o.client.id,x+170,134,62)
+        this.text(d.name,x+170,226,28,wine,310,{align:'center',weight:750})
+        this.text(d.title,x+170,270,43,ink,316,{align:'center',font:serif,weight:400})
+        this.text(d.place,x+170,312,24,grey,310,{align:'center'})
+        c.fillStyle='#e2d2b8';c.fillRect(x+28,336,285,2)
+        this.text(o.fee?'Up to '+money(o.fee):d.mode,x+170,362,29,ink,300,{align:'center',weight:750})
+        this.text(money(o.deal.budget)+' budget  ·  '+o.deal.days+' days',x+170,395,22,grey,310,{align:'center'})
+      })
+    })
+    if(scene!==SCENE.work||!visits.job)return
+    const {plan,report}=a,dear=visits.dear,wishes=facts(plan)
+    this.part('card',['job',id,loaded,wishes.map(q=>q.have+'/'+q.count),report.cost,report.personal===100,dear?.state].join(),0,0,1024,420,c=>{
+      c.fillStyle=paper;c.fillRect(0,0,1024,420)
+      this.portrait(id,86,82,58)
+      this.text(client.title,168,58,54,ink,540,{font:serif,weight:400})
+      this.text(name,170,112,28,wine,500,{weight:750})
+      const over=report.cost>plan.budget
+      this.text(money(plan.budget-report.cost)+(over?' over':' left'),984,56,34,over?'#a02438':ink,300,{align:'right',weight:750})
+      this.plate(720,92,264,14,7,'#e8dcc8')
+      this.plate(720,92,Math.max(14,264*Math.min(1,report.cost/plan.budget)),14,7,over?'#a02438':wine)
+      const row=(x,y,done,text,max)=>{
+        c.beginPath();c.arc(x+17,y,17,0,7);c.fillStyle=done?'#476249':'#e8dcc8';c.fill()
+        if(done){c.beginPath();c.moveTo(x+9,y+1);c.lineTo(x+15,y+8);c.lineTo(x+26,y-7);c.lineWidth=5;c.lineCap=c.lineJoin='round';c.strokeStyle='white';c.stroke()}
+        this.text(text,x+50,y+1,30,done?'#6d6a5c':ink,max,{weight:done?600:700})
+      }
+      wishes.forEach((q,i)=>row(40+(i%2)*486,188+Math.floor(i/2)*56,q.have>=q.count,categories[q.tag]+(q.count>1?'  '+Math.min(q.have,q.count)+' of '+q.count:''),400))
+      const y=188+Math.ceil(wishes.length/2)*56+8
+      row(40,y,report.personal===100,client.detail,890)
+      if(dear)row(40,y+54,dear.state<3,dear.state===3?'The '+dear.name+' is gone':'Keep the '+dear.name+(dear.state===2?' (restored)':' for a bigger tip'),890)
+    })
+  }
   /** The gesture of a step, drawn rather than described. */
   art(kind,hands,x,y){
     const c=this.ctx
@@ -141,6 +245,7 @@ export class Signs {
       a.g.command('xr',21)
       this.card(state,a.g.args[3])
     }
+    else this.visit(state)
     const tip=menu.tip&&!menu.visible?menu.tip:''
     this.part('toast',tip&&tip+menu.error,0,420,1024,92,()=>{
       this.plate(12,428,1000,76,38,menu.error?'#8d2540':'#41563f','#f3dcb2')
@@ -160,14 +265,17 @@ export class Signs {
       this.label(26,'Arm reach',Math.round(arm*100)+'%')
       this.label(27,'It fits')
     }
+    const v=menu.visits,free=!state.on&&!menu.ar
+    this.label(28,!free?'':v.job?'Show '+v.client.name.split(' ')[0]:'Find a job')
+    this.label(29,v.scene===SCENE.offers?'Stay here':'')
     if(state.shelf){
       a.g.command('xr',20)
-      const v=[...a.g.args]
-      this.label(11,categories[v[1]])
-      this.label(12,v[3]>1?(v[2]+1)+' of '+v[3]:'One page')
-      this.label(13,styles[v[4]].name)
+      const [,category,page,pages,style,,,,...skus]=a.g.args
+      this.label(11,categories[category])
+      this.label(12,pages>1?(page+1)+' of '+pages:'One page')
+      this.label(13,styles[style].name)
       for(let i=0;i<8;i++){
-        const id=v[8+i]
+        const id=skus[i]
         if(id<0){this.label(14+i);continue}
         const info=a.g.info(id),locked=a.plan.mode===0&&a.status.tier<info.tier
         this.label(14+i,families[unpack(id).family].name,locked?'Level '+(info.tier+1):a.priced?money(info.price):length(info.w,a.prefs),true)

@@ -82,7 +82,7 @@ test "studio upgrades, hire benefits and a single payout" {
     let cash = g.firm.cash
     assert g.settle() == 0 && g.firm.cash > cash
     assert g.settle() == SEALED && g.history(false) == SEALED
-    assert g.firm.projects == 1 && g.firm.cash == cash + report.fee
+    assert g.firm.projects == 1 && g.firm.cash == cash + report.fee + g.tip(report.fee)
 }
 
 test "flip equity is charged once and repaid with the sale" {

@@ -6,7 +6,8 @@ import { Camera } from './camera.js'
 import { awards } from './workspace.js'
 import { downloadPlan } from './plan.js'
 import { ratings } from './panels.js'
-import { portrait, response } from './advice.js'
+import { portrait } from './advice.js'
+import { describeOffer, heirloom, offers, reactLines } from './visit.js'
 
 const photoFormat='image/jpeg'
 const aspect=[16/9,3/2,1,4/5,9/16]
@@ -214,12 +215,16 @@ export async function reveal(a,finished=false){
     a.record.cover=capture(a,{mode,size:560,quality:0.83})
     a.save(false)
   }
-  const verdict=escape(response(plan,r))
+  // The same person who gave the brief, about the things this room really has.
+  const said=finished?reactLines(plan,r,plan.budget?heirloom(a.g):null,plan.pieces.find(p=>!p.original)?.room||0):[]
+  const verdict=escape(said[0]?.text||'')
+  const tip=a.record.settlement?.tip||0
   const result=finished?'<div class="verdict"><div>'+portrait(c.id)+'<div class="kicker">'+(r.award?awards[r.award]:'Project complete')+'</div><h2 id="dialog-heading">“'+verdict+'”</h2>'+
-    '<p>'+escape(c.name)+' · '+(flip?'Net '+moneyDelta(r.value-plan.acquisition-r.cost):r.fee?'Fee '+money(r.fee):modes[plan.mode].name)+(r.rep?' · +'+r.rep+' reputation':'')+'</p></div>'+
+    '<p>'+escape(c.name)+' · '+(flip?'Net '+moneyDelta(r.value-plan.acquisition-r.cost):r.fee?'Fee '+money(r.fee):modes[plan.mode].name)+(tip?' · Tip '+money(tip):'')+(r.rep?' · +'+r.rep+' reputation':'')+'</p>'+
+    '<ul class="said">'+said.slice(1).map((l,i)=>'<li style="--i:'+i+'">'+escape(l.text)+'</li>').join('')+'</ul></div>'+
     '<div class="summary-score"><strong>'+r.score+'<small>/100</small></strong><div>'+ratings(r)+'</div></div></div>':
     '<div><div class="kicker">Before &amp; after</div><h2 id="dialog-heading">'+escape(a.name)+'</h2></div>'
-  const el=modal(comparePlot(before,after)+'<div class="compare-copy">'+result+'<div class="actions"><button class="btn secondary" data-download>'+icon('download')+'Comparison</button><button class="btn secondary" data-tour>'+icon('circle-play')+'Tour</button><button class="btn wine" data-share>'+icon('share-2')+'Share design</button></div></div>','compare-modal')
+  const el=modal(comparePlot(before,after)+'<div class="compare-copy">'+result+'<div class="actions"><button class="btn secondary" data-download>'+icon('download')+'Comparison</button><button class="btn secondary" data-tour>'+icon('circle-play')+'Tour</button><button class="btn wine" data-share>'+icon('share-2')+'Share design</button>'+(finished?'<button class="btn secondary" data-next>'+icon('arrow-right')+'Next client</button>':'')+'</div></div>','compare-modal')
   const input=$('input',el)
   const plot=$('.compare-plot',el)
   const show=n=>{input.value=n;plot.style.setProperty('--blend',n/10+'%')}
@@ -244,6 +249,24 @@ export async function reveal(a,finished=false){
   $('[data-download]',el).onclick=()=>saveComparison(a,before,after)
   $('[data-tour]',el).onclick=()=>a.action('tour')
   $('[data-share]',el).onclick=()=>a.action('share')
+  const next=$('[data-next]',el)
+  if(next)next.onclick=()=>nextClients(a)
+}
+
+/** Three jobs to choose from, the same ones that float in front of a player in the headset. */
+export function nextClients(a){
+  const list=offers(a.g,a.firm,a.plan.client)
+  const card=(o,i)=>{
+    const d=describeOffer(o)
+    return '<button class="folder" data-offer="'+i+'" style="--i:'+i+'"><b>'+escape(o.tag)+'</b>'+portrait(o.client.id)+'<strong>'+escape(d.name)+'</strong><em>'+escape(d.title)+'</em><small>'+escape(d.place)+'</small>'+
+      '<span>“'+escape(o.client.brief)+'”</span><i>'+(o.fee?'Up to '+money(o.fee):escape(d.mode))+'</i><small>'+money(o.deal.budget)+' budget · '+o.deal.days+' days</small></button>'
+  }
+  const el=modal('<div class="kicker">On your desk</div><h2 id="dialog-heading">Who is next?</h2><div class="folders">'+list.map(card).join('')+'</div>','folders-modal')
+  for(const b of $$('[data-offer]',el))b.onclick=()=>{
+    const o=list[b.dataset.offer]
+    closeModal()
+    a.start({...o.options,name:o.site.name})
+  }
 }
 function clamp01(v){return Math.max(0,Math.min(1,v))}
 function smooth(v){return v*v*(3-2*v)}

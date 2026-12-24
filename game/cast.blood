@@ -1,0 +1,248 @@
+/// Who the clients are: a look for each person in the portraits, and the clay for their body and head.
+/// A figure stands at the origin, faces +Z and is about 1.7 m tall. Its own right is -X.
+namespace maison
+
+const PEOPLE: u64 = 27
+
+@derive(Copy)
+struct Look {
+    skin: u32 = 0xc68f6c
+    hair: u32 = 0x2a1d16
+    // 0 bald, 1 cropped, 2 short, 3 bob, 4 long, 5 afro, 6 bun, 7 wavy
+    style: u32 = 2
+    // 0 none, 1 stubble, 2 full
+    beard: u32 = 0
+    glasses: u32 = 0
+    rings: bool = false
+    top: u32 = 0x51604d
+    // A finish: 1 linen, 3 leather, 11 wool
+    cloth: u32 = 1
+    legs: u32 = 0x3a3f4c
+    tall: f32 = 1.0
+    broad: f32 = 1.0
+    // Rounder jaw and narrower shoulders from 0 to 1
+    soft: f32 = 0.5
+    voice: f32 = 1.0
+}
+
+/// The person `who` of a commission. Three of them are couples.
+fn partner(client: u32) -> u32 {match client {0=>24,1=>25,13=>26,_=>99}}
+
+fn look_of(who: u32) -> Look {
+    match who {
+        0 => Look {skin:0x9a6043,hair:0x1c1310,style:5,top:0xeadfca,cloth:11,legs:0x6d7f93,tall:0.97,broad:0.93,soft:1.0,voice:1.32,rings:true}
+        1 => Look {skin:0xe6b698,hair:0x6a4129,style:2,beard:2,glasses:0x3b2c22,top:0x2b303a,cloth:11,legs:0x8b7558,tall:1.05,soft:0.2,voice:0.84}
+        2 => Look {skin:0xdba784,hair:0x8d8f91,style:2,top:0xcdb89a,legs:0x51534e,tall:0.93,broad:0.92,soft:0.9,voice:1.16}
+        3 => Look {skin:0xd9a07c,hair:0x231712,style:4,rings:true,top:0x1d4a46,legs:0x24252b,tall:1.0,soft:0.9,voice:1.12}
+        4 => Look {skin:0xe0ad86,hair:0x161311,style:7,glasses:0xb08d57,top:0x2a3140,cloth:11,legs:0x3c3f46,tall:1.01,broad:0.95,soft:0.5,voice:0.96}
+        5 => Look {skin:0xcf946d,hair:0x35211a,style:6,rings:true,top:0xf2ede2,legs:0x9b7652,tall:0.99,soft:0.95,voice:1.22}
+        6 => Look {skin:0x7d4d36,hair:0xdedad2,style:5,glasses:0x1f1a18,rings:true,top:0x9c2f33,cloth:11,legs:0x2e2c33,tall:0.95,broad:1.0,soft:0.95,voice:1.04}
+        7 => Look {skin:0xefc3a6,hair:0xb6703a,style:7,top:0x545a35,cloth:11,legs:0x7a8a9c,tall:0.98,broad:0.92,soft:1.0,voice:1.3}
+        8 => Look {skin:0xcc9069,hair:0x4a2c1c,style:2,rings:true,top:0x5a1f30,legs:0x2a2527,tall:1.0,soft:0.8,voice:1.08}
+        9 => Look {skin:0x9f6c49,hair:0x8b8783,style:2,beard:2,glasses:0x1b1918,top:0xd3c3a3,legs:0x4a4238,tall:0.99,broad:1.1,soft:0.2,voice:0.78}
+        10 => Look {skin:0x6b4230,hair:0x17110f,style:6,top:0xf4f1ea,legs:0x25252a,tall:0.98,broad:1.1,soft:1.0,voice:1.2}
+        11 => Look {skin:0xe5b498,hair:0x9c9a96,style:3,top:0x59614a,legs:0x5b6470,tall:0.99,broad:0.98,soft:0.8,voice:1.06}
+        12 => Look {skin:0xdfae8c,hair:0x14110f,style:3,glasses:0xa62a36,top:0x232226,cloth:11,legs:0x77706a,tall:0.98,broad:0.92,soft:0.95,voice:1.2}
+        13 => Look {skin:0xb87f58,hair:0x231a15,style:1,beard:1,top:0x3c3936,legs:0x56667a,tall:1.05,broad:1.08,soft:0.1,voice:0.8}
+        14 => Look {skin:0xebc0a4,hair:0xdfdcd6,style:2,rings:true,top:0x44588f,legs:0xd9d0bf,tall:0.96,broad:0.95,soft:0.8,voice:1.1}
+        15 => Look {skin:0xefc6ab,hair:0xb5673a,style:6,glasses:0xb68e4c,top:0xa99cc4,legs:0x565264,tall:0.99,soft:0.85,voice:1.14}
+        16 => Look {skin:0xe5ab8e,hair:0x9a5326,style:0,beard:2,top:0x56708c,legs:0x2e3138,tall:1.06,broad:1.24,soft:0.1,voice:0.7}
+        17 => Look {skin:0xb37a54,hair:0x1d1512,style:6,rings:true,top:0xf0ebe0,legs:0x39424c,tall:0.98,broad:0.98,soft:0.95,voice:1.16}
+        18 => Look {skin:0x5a392a,hair:0x2f2b2a,style:1,beard:2,top:0xa9783f,cloth:11,legs:0x3c3630,tall:1.04,broad:1.05,soft:0.1,voice:0.72}
+        19 => Look {skin:0xeec5a3,hair:0x15110f,style:3,top:0xf2f0ea,legs:0xb98a78,tall:0.95,broad:0.89,soft:1.0,voice:1.34}
+        20 => Look {skin:0xbd845d,hair:0xe2ddd2,style:1,rings:true,top:0x26262a,legs:0x26262a,tall:1.01,broad:0.96,soft:0.6,voice:1.02}
+        21 => Look {skin:0xdba381,hair:0xb9b5ad,style:7,top:0x2c3a5a,legs:0x8b8272,tall:1.02,broad:1.09,soft:0.2,voice:0.76}
+        22 => Look {skin:0x9b613f,hair:0x181210,style:5,rings:true,top:0xd79a24,cloth:11,legs:0x4b5a72,tall:0.98,broad:0.93,soft:1.0,voice:1.3}
+        23 => Look {skin:0xc78c66,hair:0x5b524d,style:4,rings:true,top:0x9a5636,cloth:3,legs:0x55606d,tall:0.97,broad:1.06,soft:0.9,voice:1.08}
+        24 => Look {skin:0xcb946c,hair:0x231914,style:2,beard:1,top:0x414c3c,legs:0x8c7b62,tall:1.06,soft:0.15,voice:0.86}
+        25 => Look {skin:0xcf986f,hair:0x1d1612,style:2,beard:1,top:0x6b4e33,legs:0x33363d,tall:1.03,broad:1.04,soft:0.15,voice:0.9}
+        _ => Look {skin:0xc48a63,hair:0x2b1d17,style:4,rings:true,top:0xe5dac5,cloth:11,legs:0x6f3b3e,tall:0.95,broad:0.98,soft:0.95,voice:1.2}
+    }
+}
+
+fn mirror_x(p: math.Vec3) -> math.Vec3 {xyz(p.x.abs(),p.y,p.z)}
+/// A smooth intersection.
+fn blend_max(a: f32,b: f32,k: f32) -> f32 {-blend_min(-a,-b,k)}
+
+const SHOULDER: math.Vec3 = math.Vec3 {x:0.163,y:1.335,z:-0.006}
+const ELBOW_AT: math.Vec3 = math.Vec3 {x:0.283,y:1.112,z:0.0}
+const WRIST_AT: math.Vec3 = math.Vec3 {x:0.383,y:0.887,z:0.03}
+const HIP: math.Vec3 = math.Vec3 {x:0.088,y:0.86,z:0.0}
+const KNEE: math.Vec3 = math.Vec3 {x:0.1,y:0.48,z:0.012}
+const ANKLE: math.Vec3 = math.Vec3 {x:0.102,y:0.1,z:-0.012}
+/// Where the head turns.
+const NECK: math.Vec3 = math.Vec3 {x:0.0,y:1.415,z:-0.018}
+/// From there to the middle of the head.
+const HEAD_UP: math.Vec3 = math.Vec3 {x:0.0,y:0.146,z:0.022}
+
+/// A shirt or sweater.
+fn Look.top_field(k: Look,p: math.Vec3) -> f32 {
+    let q=xyz(p.x,p.y,p.z*1.34)
+    let m=mirror_x(p)
+    let wide=0.6+0.4*k.broad
+    let d=bone(q,xyz(0.0,0.955,0.0),xyz(0.0,1.235,0.0),0.137*k.broad-0.011*k.soft,0.139*wide-0.008*k.soft)
+    d=blend_min(d,bone(p,xyz(0.0,1.327,-0.01),xyz(0.137-0.02*k.soft,1.327,-0.01),0.066,0.06*wide),0.1)
+    d=blend_min(d,bone(m,xyz(0.0,1.215,0.052),xyz(0.056,1.21,0.055),0.05*wide,0.053*wide),0.09)
+    let arm=bone(m,SHOULDER,ELBOW_AT,0.059*wide,0.049*wide)
+    arm=blend_min(arm,bone(m,ELBOW_AT,WRIST_AT,0.049*wide,0.0415),0.03)
+    // A little cloth gathers at the elbow and the cuff.
+    arm-=0.0032*std.f32.sin(p.y*88.0+p.z*31.0)*std.f32.smoothstep(0.19,0.27,m.x)
+    d=blend_min(d,arm,0.045)
+    d=blend_min(d,bone(p,xyz(0.0,1.345,-0.016),xyz(0.0,1.405,-0.02),0.067,if k.cloth==11 {0.063} else {0.055}),0.036)
+    d+=0.0026*std.f32.sin(p.x*57.0+p.y*19.0)*std.f32.sin(p.y*31.0+1.3)*(1.0-std.f32.smoothstep(1.05,1.2,p.y))
+    blend_max(blend_max(d,0.895-p.y,0.02),p.y-1.442,0.014)
+}
+
+/// Trousers.
+fn Look.legs_field(k: Look,p: math.Vec3) -> f32 {
+    let m=mirror_x(p)
+    let d=bone(xyz(p.x,p.y,p.z*1.16),xyz(-0.052,0.9,0.0),xyz(0.052,0.9,0.0),0.118*k.broad,0.118*k.broad)
+    d=blend_min(d,bone(m,HIP,KNEE,0.0845*(0.5+0.5*k.broad),0.0635),0.05)
+    d=blend_min(d,bone(m,KNEE,ANKLE,0.0635,0.0575),0.03)
+    d+=0.0022*std.f32.sin(p.y*96.0)*(1.0-std.f32.smoothstep(0.14,0.27,p.y))
+    blend_max(blend_max(d,0.066-p.y,0.016),p.y-0.985,0.03)
+}
+
+fn Look.skull(k: Look,p: math.Vec3,more: f32) -> f32 {orb(xyz(p.x*1.09,p.y*0.95,p.z*0.985),xyz(0.0,0.034,-0.014),0.0985+more)}
+fn Look.jaw(k: Look,p: math.Vec3) -> f32 {
+    let m=mirror_x(p)
+    let square=0.026-0.012*k.soft
+    let d=bone(p,xyz(-square,-0.044,0.026),xyz(square,-0.044,0.026),0.048,0.048)
+    d=blend_min(d,orb(p,xyz(0.0,-0.079,0.05),0.026-0.004*k.soft),0.045)
+    blend_min(d,orb(m,xyz(0.035,-0.019,0.049),0.037),0.03)
+}
+
+fn Look.head_field(k: Look,p: math.Vec3) -> f32 {
+    let m=mirror_x(p)
+    let d=blend_min(k.skull(p,0.0),k.jaw(p),0.055)
+    d=blend_min(d,bone(p,xyz(0.0,-0.06,-0.022),xyz(0.0,-0.19,-0.03),0.047-0.005*k.soft,0.054),0.03)
+    d=blend_min(d,bone(m,xyz(0.013,0.043,0.077),xyz(0.047,0.039,0.06),0.0115-0.002*k.soft,0.01),0.022)
+    d=blend_cut(d,orb(m,xyz(0.0365,0.017,0.1075),0.0225),0.02)
+    d=blend_min(d,bone(p,xyz(0.0,0.02,0.078),xyz(0.0,-0.018,0.0985),0.0088,0.0138-0.0015*k.soft),0.015)
+    d=blend_min(d,orb(m,xyz(0.0115,-0.0215,0.09),0.0088),0.009)
+    d=blend_min(d,bone(m,xyz(0.0,-0.0505,0.0795),xyz(0.018,-0.0485,0.0715),0.0088,0.006),0.012)
+    let ear=bone(xyz(m.x,m.y,m.z*0.8),xyz(0.097,0.022,-0.007),xyz(0.0925,-0.012,0.0),0.0128,0.0088)
+    blend_min(d,ear,0.011)
+}
+
+/// How far a mop of curls sticks out here.
+fn curls(p: math.Vec3,size: f32) -> f32 {std.f32.sin(p.x*size+p.y*size*0.31)*std.f32.sin(p.y*size*0.93+1.1)*std.f32.sin(p.z*size+0.4+p.x*size*0.27)}
+
+fn Look.hair_field(k: Look,p: math.Vec3) -> f32 {
+    let m=mirror_x(p)
+    let d=9.0f32
+    if k.style>0 {
+        // It grows from a line over the forehead, past the temples to the nape.
+        let line= -0.082+0.158*std.f32.smoothstep(-0.05,0.082,p.z)+0.01*std.f32.cos(p.x*34.0)
+        let thick=match k.style {1=>0.0068f32,2=>0.0155,3=>0.0145,5=>0.03,6=>0.0115,7=>0.0165,_=>0.0135}
+        let cap=k.skull(p,thick)
+        if k.style==2 {cap=blend_min(cap,bone(p,xyz(-0.018,0.118,0.045),xyz(0.022,0.123,-0.045),0.034,0.036),0.04)}
+        if k.style==5 {
+            cap=blend_min(cap,orb(p,xyz(0.0,0.066,-0.03),0.148),0.03)-0.0062*curls(p,132.0)
+            line-=0.02*std.f32.smoothstep(0.085,0.13,m.x)
+        }
+        if k.style==2 || k.style==7 {cap-=0.0022*curls(p,118.0)}
+        d=blend_max(cap,line-p.y,if k.style==1 {0.004} else {0.011})
+        if k.style==5 {
+            let side=blend_max(orb(m,xyz(0.088,0.0,-0.052),0.071),p.z-0.028,0.02)-0.0062*curls(p,132.0)
+            d=blend_min(d,side,0.02)
+        }
+        if k.style is 3 | 4 | 7 {
+            let low=match k.style {3=>-0.118f32,7=>-0.128,_=>-0.262}
+            let flare=match k.style {3=>0.093f32,7=>0.112,_=>0.104}
+            let out=bone(xyz(m.x,m.y,m.z*0.62),xyz(0.081,0.052,-0.012),xyz(flare,low,if k.style==4 {-0.004f32} else {-0.012}),0.027,if k.style==4 {0.036} else {0.031})
+            let back=bone(xyz(p.x*0.72,p.y,p.z),xyz(0.0,0.03,-0.062),xyz(0.0,low+0.008,-0.078),0.06,if k.style==4 {0.05} else {0.046})
+            let fall=blend_min(out,back,0.035)
+            if k.style!=3 {fall-=0.0042*std.f32.sin(p.y*74.0+m.x*41.0)*std.f32.smoothstep(0.03,-0.05,p.y)}
+            // Clear of the face and of the shoulders.
+            fall=blend_max(fall,p.z-0.047,0.012)
+            fall=blend_cut(fall,bone(p,xyz(0.0,-0.08,-0.016),xyz(0.0,-0.3,-0.03),0.05,0.058),0.01)
+            d=blend_min(d,fall,0.022)
+        }
+        if k.style==3 {d=blend_min(d,bone(xyz(p.x,p.y,p.z),xyz(-0.046,0.073,0.072),xyz(0.046,0.073,0.072),0.0165,0.0165),0.02)}
+        if k.style==6 {
+            d=blend_min(d,orb(p,xyz(0.0,0.152,-0.055),0.046)-0.0035*curls(p,150.0),0.018)
+        }
+    }
+    if k.beard>0 {
+        let full=k.beard==2
+        let b=k.jaw(p)-if full {0.0135} else {0.0042}
+        if full {b=blend_min(b,bone(p,xyz(0.0,-0.088,0.05),xyz(0.0,-0.116,0.05),0.03,0.021),0.03)-0.0014*curls(p,160.0)}
+        // Up the cheek to the ear, around the lips and not into the neck.
+        let edge=p.y+0.034-0.6*(m.x-0.045)*std.f32.smoothstep(0.045,0.075,m.x)
+        b=blend_max(b,edge,0.006)
+        b=blend_max(b,-0.014-p.z,0.01)
+        b=blend_cut(b,bone(m,xyz(0.0,-0.0505,0.1),xyz(0.017,-0.0485,0.09),0.0155,0.013),0.006)
+        let lip=bone(m,xyz(0.0,-0.034,0.0905),xyz(0.026,-0.043,0.077),if full {0.0088} else {0.0058},0.0045)
+        d=std.f32.min(d,blend_min(b,lip,0.008))
+    }
+    d
+}
+
+fn clay_of(kind: u32,look: Look) -> Clay {
+    match kind {
+        TOP_CLAY => Clay {kind,look,low:xyz(-0.475,0.86,-0.21),cell:0.0215,nx:46,ny:30,nz:20}
+        LEGS_CLAY => Clay {kind,look,low:xyz(-0.23,0.03,-0.185),cell:0.0215,nx:23,ny:48,nz:18}
+        HEAD_CLAY => Clay {kind,look,low:xyz(-0.126,-0.2,-0.128),cell:0.0066,nx:39,ny:53,nz:38}
+        _ => Clay {kind,look,low:xyz(-0.19,-0.32,-0.2),cell:0.0098,nx:40,ny:58,nz:36}
+    }
+}
+
+fn sided(v: math.Vec3,s: f32) -> math.Vec3 {xyz(v.x*s,v.y,v.z)}
+
+/// One stretch of the skeleton at rest, and how thick the body is there.
+@derive(Copy)
+struct Limb {
+    a: math.Vec3 = math.Vec3.ZERO
+    b: math.Vec3 = math.Vec3.ZERO
+    r: f32 = 0.05
+}
+const LIMBS: u64 = 10
+/// 0 hips, 1 chest, 2 and 3 upper arms, 4 and 5 forearms, 6 and 7 thighs, 8 and 9 shins. Right before left.
+fn limb(j: u64) -> Limb {
+    let s=if j%2==0 {-1.0f32} else {1.0}
+    match j {
+        0 => Limb {a:xyz(0.0,0.86,0.0),b:xyz(0.0,1.0,0.0),r:0.11}
+        1 => Limb {a:xyz(0.0,1.12,0.0),b:xyz(0.0,1.38,-0.01),r:0.115}
+        2 | 3 => Limb {a:sided(SHOULDER,s),b:sided(ELBOW_AT,s),r:0.052}
+        4 | 5 => Limb {a:sided(ELBOW_AT,s),b:sided(WRIST_AT,s),r:0.044}
+        6 | 7 => Limb {a:sided(HIP,s),b:sided(KNEE,s),r:0.072}
+        _ => Limb {a:sided(KNEE,s),b:sided(ANKLE,s),r:0.058}
+    }
+}
+
+/// Clothes hang on the nearest bones. A sleeve never follows the other arm.
+fn Skin.dress(mut s: Skin,top: bool) {
+    for i in 0..s.at.len() {
+        let p=s.at[i]
+        let weigh=[0.0f32;10]
+        let least=9.0f32
+        for pass in 0..2u64 {
+            for j in 0..LIMBS {
+                let mine=if j<2 {j==0 || top} else if j<6 {top} else {!top}
+                if !mine || (j>1 && (if j%2==0 {p.x>0.0} else {p.x<0.0})) {continue}
+                let l=limb(j)
+                let gap=bone(p,l.a,l.b,l.r,l.r)
+                if pass==0 {least=std.f32.min(least,gap)} else {weigh[j]=std.f32.exp((least-gap)/if j<2 {0.034} else {0.02})}
+            }
+        }
+        s.uv.push(math.Vec2.new(p.x+p.z*0.8,p.y))
+        s.pick(mut weigh)
+    }
+}
+
+/// Keeps the three strongest pulls on a vertex.
+fn Skin.pick(mut s: Skin,mut weigh: [f32]) {
+    let total=0.0f32
+    let parts=[0.0f32;3]
+    for i in 0..3u64 {
+        let best=0u64
+        for j in 1..weigh.len {if weigh[j]>weigh[best] {best=j}}
+        s.bones.push(best.to_u32())
+        // A trace of a bone costs as much to bend as a whole one.
+        parts[i]=if i>0 && weigh[best]<total*0.03 {0.0} else {weigh[best]}
+        total+=parts[i]
+        weigh[best]=0.0
+    }
+    for i in 0..3u64 {s.weights.push(parts[i]/total)}
+}

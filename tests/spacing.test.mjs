@@ -146,7 +146,9 @@ test('preview distances track a drag without changing the original or consuming 
   assert.deepEqual(a.plan,old)
   assert.equal(g.status().undo,steps)
   const f=rig(g)
-  f();const count=f()[OUT_INSTANCES]
+  // The tray settles in front of the player over the first few frames.
+  for(let i=0;i<30;i++)f()
+  const count=f()[OUT_INSTANCES]
   g.command('guidelines',1)
   assert.ok(f()[OUT_INSTANCES]>count)
   g.command('guidelines',0)

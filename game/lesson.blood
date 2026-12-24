@@ -38,7 +38,7 @@ fn on_step(g: Game,step: u32) -> bool {g.xr.lesson.on && g.xr.lesson.step==step}
 
 /// The one item a step uses.
 fn Game.lesson_allows(g: Game,item: u32) -> bool {
-    if !g.xr.lesson.on {return !(item is KEYRING | BELL | SKIP)}
+    if !g.xr.lesson.on {return !(item is KEYRING | SKIP)}
     let s=g.xr.lesson.step
     match item {
         SKIP => true, KEYRING => s==TAKE_KEY, HAMMER => s==DEMOLISH, ROLLER => s==DIP_ROLLER, BOOK => s==FURNISH
@@ -249,7 +249,7 @@ fn Game.lay_lesson(mut g: Game) {
     let tray=g.xr.ahead(xyz(0.0,-0.43,-0.5),0.0,16.0)
     let skip_label=LABEL_SIGN+10
     if hidden {
-        for item in [KEYRING,BELL,SKIP,BEACON,MARKER,CARD_SIGN,skip_label,LABEL_SIGN+24,LABEL_SIGN+25,LABEL_SIGN+26,LABEL_SIGN+27] {g.xr.kit.hide(item)}
+        for item in [KEYRING,SKIP,MARKER,skip_label,LABEL_SIGN+24,LABEL_SIGN+25,LABEL_SIGN+26,LABEL_SIGN+27] {g.xr.kit.hide(item)}
         return
     }
     let pulse=std.f32.sin(g.xr.clock*4.2)

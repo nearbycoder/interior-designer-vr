@@ -122,6 +122,7 @@ struct Headset {
     tray: Tray = Tray {}
     shelf: Shelf = Shelf {}
     stroke: Stroke = Stroke {}
+    wreckage: Wreckage = Wreckage {}
     wreck: Wreck = Wreck {}
     lesson: Lesson = Lesson {}
     skin: Skin = Skin {}
@@ -131,6 +132,9 @@ struct Headset {
     veil: Veil = Veil {}
     arrival: f32 = 0.0
     air: Air = Air {}
+    cast: Vec<Figure> = []
+    visit: Visit = Visit {}
+    drapes: Vec<bxr.Entity> = []
 }
 
 fn Headset.message(mut h: Headset, event: u32, hand: u64, code: u32 = 0) {
@@ -263,6 +267,12 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         a[1]=g.xr.tray.dipped.to_f32()
         a[2]=if g.xr.stroke.total>0 {g.xr.stroke.done.to_f32()/g.xr.stroke.total.to_f32()} else {0.0}
         a[3]=g.xr.wreck.hits.to_f32()
+        // What the hand with the tool points at.
+        let k=std.num.min(g.xr.tray.wield,1u64)
+        a[4]=g.xr.tray.hot[k].item.to_f32()
+        a[5]=g.xr.cursor[k].id.to_f32()
+        a[6]=g.xr.tool.to_f32()
+        a[7]=if g.xr.stroke.refused {1.0} else {0.0}
     }
     if command==23 {g.xr.tray.toast=a[1]>0.0}
     if command==24 {
@@ -283,6 +293,8 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         a[3]=s.tracked
         a[4]=s.narrow
     }
+    if command>=27 && command<=29 {return g.direct(mut w,a)}
+    if command==30 {g.xr.visit.count=uint(a[1],16)}
     if command==25 {
         g.xr.tray.shown=a[1]>0.0
         if a[2]>0.0 {

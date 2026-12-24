@@ -2,7 +2,7 @@ import { Studio } from '../web/src/studio.js'
 import * as abi from '../host/abi.js'
 import { rig } from './rig.mjs'
 
-export const ITEM=Object.freeze({house:2,book:3,hammer:4,roller:5,tape:6,tablet:7,figure:8,undo:9,redo:10,arc:11,sun:12,skip:13,key:14,bell:15,rack:16,palette:17,arrows:18,minis:24,held:32,ghost:33,wells:34,beacon:42,marker:43,card:48,toast:49,labels:50})
+export const ITEM=Object.freeze({house:2,book:3,hammer:4,roller:5,tape:6,tablet:7,figure:8,undo:9,redo:10,arc:11,sun:12,skip:13,key:14,bell:15,rack:16,palette:17,arrows:18,minis:24,held:32,ghost:33,wells:34,beacon:42,marker:43,card:48,toast:49,labels:50,job:46,leave:47,folders:84})
 const rest=side=>({side,x:side?0.2:-0.2,y:1.0,z:-0.22,pitch:0.1})
 
 /** Plays with controllers in front of a seated head, the way a person does: reach, point, press. */

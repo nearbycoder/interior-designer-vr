@@ -2,6 +2,7 @@ import {families,categories,styles,forms,finishes,roles,sku,unpack} from '../../
 import {clients} from '../../content/world.mjs'
 import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitted.js'
 import {portrait,challenge,suggestion} from './advice.js'
+import {heirloom} from './visit.js'
 import {escape as esc,icon,ib,photo,piecePhoto,productName,pieceName,money,color,dots,options,moneyDelta} from './ui.js'
 import {adjustable,glazed,limits,prepareOpening,elevation} from './openings.js'
 import {tryScheme,groups,channels,sources,schemeSamples} from './scheme.js'
@@ -166,9 +167,11 @@ function brief(a) {
   const p=a.plan,r=a.report,c=clients[p.client]
   const needs=facts(p),condition=challenge(p,r)
   const net=r.value-p.acquisition-r.cost
+  const dear=p.budget&&p.mode!==2&&!p.complete?heirloom(a.g):null
   return `<div class="client"><div class="client-face">${portrait(c.id)}<div><small>${esc(c.role)}</small><h3>${esc(c.name)}</h3></div></div><p>“${esc(c.brief)}”</p></div>
     ${section('Client requests',needs.map(n=>`<button class="goal ${n.have>=n.count?'satisfied':''}" data-action="need" data-id="${n.tag}">${icon(n.have>=n.count?'circle-check':'circle-small')}${categories[n.tag]}<small>${n.have} / ${n.count}</small>${icon('chevron-right')}</button>`).join('')+info('New purchases and refinished items count. Switch on lights to count them.'))}
     ${section('Personal touch',checkDetail(r.personal===100,c.detail)+info(roles[p.rooms[0].use_id]+' · Measure center to center. Use at least one new or refinished piece.'))}
+    ${dear?section('Close to their heart',checkDetail(dear.state<3,dear.state===3?'The '+dear.name+' is gone. Undo brings it back.':dear.state===2?'You restored the '+dear.name+'. They will notice.':'Keep the '+dear.name+' they love for a bigger tip.')+(dear.tip?cost('Tip',money(dear.tip)):'')):''}
     ${condition?section(esc(condition.title),checkDetail(condition.done,condition.detail)+cost('Challenge · 15% of score',esc(condition.progress))):''}
     ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}${button('mood','Open mood board','layout-template','row-btn wide')}`)}
     ${section('Project ledger',cost('Budget remaining',money(p.budget-r.cost))+cost('Spent',money(r.cost))+cost('Work time',r.hours+' / '+(p.days*8)+' h')+

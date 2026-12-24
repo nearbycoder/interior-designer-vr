@@ -21,7 +21,7 @@ struct Tray {
     sun: u64 = 2
     figure: u64 = 2
     clock: f32 = 0.0
-    fly: [f32;84] = [0.0f32;84]
+    fly: [f32;92] = [0.0f32;92]
     toast: bool = false
     collection: u32 = 0
     mixed: bool = false
@@ -64,20 +64,24 @@ fn handle(item: u32) -> math.Vec3 {
 fn grasp(item: u32) -> f32 {
     match item {
         HOUSE | BOOK | HAMMER => 0.062, ROLLER | TABLET => 0.066, TAPE => 0.052, FIGURE => 0.034, UNDO | REDO => 0.024
-        SUN => 0.043, SKIP => 0.045, KEYRING => 0.075, BELL => 0.062
+        84 | 85 | 86 => 0.12, LEAVE => 0.05, SUN => 0.043, SKIP => 0.045, KEYRING => 0.075, BELL => 0.062
         _ => if item>=MINIS && item<HELD {0.082} else if item>=WELLS {0.029} else {0.03}
     }
 }
 /// Items that answer to the touch of a fingertip.
-fn key(item: u32) -> bool {item is UNDO | REDO | SKIP | BELL || (item>=ARROWS && item<MINIS)}
+fn key(item: u32) -> bool {item is UNDO | REDO | SKIP | BELL | LEAVE || (item>=ARROWS && item<MINIS)}
 
 fn sun_place(hour: f32) -> math.Vec3 {
     let a=PI*(1.0-(clamp(hour,6.0,22.0)-6.0)/16.0)
     xyz(0.17*std.f32.cos(a),0.095*std.f32.sin(a),0.004)
 }
 
+/// Where to reach for an item. A tool in use leaves its empty place on the tray.
+fn Headset.spot(h: Headset,item: u32) -> bxr.input.Pose {
+    if item==tool_item(h.tool) && h.kit.shown(TRAY) {h.kit.at(TRAY).compose(cradle(item))} else {h.kit.at(item)}
+}
 fn Headset.near_item(h: Headset,a: bxr.interact.Actor,item: u32) -> Touch {
-    let pose=h.kit.at(item)
+    let pose=h.spot(item)
     let c=pose.point(handle(item))
     let r=grasp(item)
     let gap=std.f32.min(a.pinch.sub(c).length(),a.tip.sub(c).length())
@@ -96,11 +100,16 @@ fn Game.feel(g: Game,k: u64) -> Touch {
     let a=g.xr.actors[k]
     let best=Touch {distance:9.0}
     if !a.active {return best}
-    for item in HOUSE..WELLS+8 {
+    for item in HOUSE..FOLIOS+3 {
         if item is SUNARC | RACK | PALETTE | HELD | GHOST {continue}
+        // Signs, labels and things on show are not for picking up.
+        if item>=WELLS+8 && !(item is LEAVE | 84 | 85 | 86) {continue}
         if !g.xr.kit.shown(item) || !g.lesson_allows(item) {continue}
-        if item==tool_item(g.xr.tool) {continue}
+        // The hand with the tool can put it back where it came from.
+        if item==tool_item(g.xr.tool) && (k!=g.xr.tray.wield || !g.xr.kit.shown(TRAY) || g.lesson_on()) {continue}
         let t=g.xr.near_item(a,item)
+        // A roller or a hammer aimed across the tray means the room behind it. Up close it can still reach these.
+        if !t.near && g.xr.tool!=0 && k==g.xr.tray.wield && (item is SUN | FIGURE || (item==BELL && g.xr.tool!=HAMMERING)) {continue}
         if t.item!=0 && t.distance<best.distance {best=t}
     }
     best
@@ -149,6 +158,7 @@ fn Game.use_item(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,item: u3
         HAMMER | ROLLER | TAPE => {
             g.xr.shelf.open=false
             if g.xr.panel.visible {g.xr.menu(false)}
+            if item==tool_item(g.xr.tool) {g.wield(mut w,0,k);return}
             g.wield(mut w,match item {HAMMER=>HAMMERING,ROLLER=>if g.view==4 {5} else {1},_=>2},k)
         }
         TABLET => {
@@ -165,7 +175,8 @@ fn Game.use_item(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,item: u3
         }
         SUN => {g.xr.tray.sun=k;g.xr.sound(mut w,bxr.abi.SND_GRAB,at,0.4)}
         FIGURE => {g.xr.tray.figure=k;g.xr.sound(mut w,bxr.abi.SND_GRAB,at,0.4)}
-        KEYRING | BELL | SKIP => g.lesson_item(mut w,f,k,item)
+        KEYRING | BELL | SKIP => if g.xr.lesson.on {g.lesson_item(mut w,f,k,item)} else {g.ring_bell(mut w,k)}
+        84 | 85 | 86 | LEAVE => g.choose_offer(mut w,k,item)
         _ => {
             if item>=ARROWS && item<MINIS && on_step(g,FITTING) {
                 g.adjust(item-ARROWS)
@@ -205,7 +216,7 @@ fn Game.tray_input(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
         g.xr.tray.hot[k]=t
         if t.item!=0 {
             if !t.near {
-                let c=g.xr.kit.at(t.item).point(handle(t.item))
+                let c=g.xr.spot(t.item).point(handle(t.item))
                 g.xr.cursor[k]=Cursor {id:0,target:c,length:c.sub(a.aim.pos).length()}
             } else {g.xr.cursor[k]=Cursor {}}
         }
@@ -216,7 +227,7 @@ fn Game.tray_input(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
                 if g.xr.kit.shown(WELLS+i) && nap.sub(g.xr.kit.at(WELLS+i).pos).length()<0.05 {g.dip(mut w,k,i)}
             }
         }
-        let c=g.xr.kit.at(t.item).point(handle(t.item))
+        let c=g.xr.spot(t.item).point(handle(t.item))
         let touching=t.near && key(t.item) && a.tip.sub(c).length()<grasp(t.item)
         let fresh=touching && g.xr.tray.poked[k]!=t.item
         if !touching {if t.item!=g.xr.tray.poked[k] || !t.near {g.xr.tray.poked[k]=0}} else {g.xr.tray.poked[k]=t.item}
@@ -301,7 +312,7 @@ fn Game.lay_tray(mut g: Game,mut w: bxr.World,dt: f32) {
     let on=g.lesson_on()
     let tray=g.xr.ahead(xyz(0.0,-0.43,-0.5),0.0,16.0)
     let hidden=g.xr.hidden
-    let visible=g.xr.tray.shown && !hidden && (!on || g.xr.lesson.step>=DEMOLISH)
+    let visible=g.xr.tray.shown && !hidden && !(g.xr.visit.scene>=BEFORE) && (!on || g.xr.lesson.step>=DEMOLISH)
     if visible {g.xr.kit.put(TRAY,tray)} else {g.xr.kit.hide(TRAY)}
     let held=tool_item(g.xr.tool)
     for item in HOUSE..KEYRING {
@@ -351,7 +362,7 @@ fn Game.lay_tray(mut g: Game,mut w: bxr.World,dt: f32) {
         } else {g.xr.kit.hide(label)}
     }
     let clock=LABEL_SIGN+9
-    if g.xr.kit.shown(SUN) && !g.xr.kit.shown(BELL) {
+    if g.xr.kit.shown(SUN) && !(on && g.xr.kit.shown(BELL)) {
         g.xr.kit.put(clock,tray.compose(cradle(SUNARC)).compose(bxr.input.Pose {pos:xyz(0.0,0.022,0.0),rot:math.Quat.IDENTITY}),0.95)
     } else {g.xr.kit.hide(clock)}
     g.lay_palette(mut w,tray,visible)

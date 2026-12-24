@@ -27,7 +27,7 @@ async function headsetPage(page,spec,hands){
         if(args[1]===31||args[1]===512&&args[2]===145)window.labels=[]
         window.labels?.push(args[0])
         window.interactionText?.push(args[0])
-      }
+      }else (window.cards??=[]).push(args[0])
       return old.apply(this,args)
     }
     window.frames=0
@@ -322,6 +322,80 @@ export async function emulation(run,url,fast){
       assert.equal(await pick('[data-lesson]').isChecked(),false,'the tutorial is offered once')
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
+  for(const hands of [false,true]){
+    await run('A client asks, comes back, reacts to the room and leaves three new jobs, with '+(hands?'bare hands':'controllers'),async({page,pick,ready,action,shot})=>{
+      await headsetPage(page,hands?android:quest,hands)
+      await page.goto(url+'#play')
+      await ready()
+      await action('xr')
+      if(!fast)await page.setViewportSize(stereoSize)
+      await enter(page,pick,'vr',hands,fast)
+      const tag=hands?'-hands':''
+      const visit=()=>page.evaluate(()=>{const s=document.querySelector('#game').session,v=s.visits;return {scene:v.scene,line:v.line,text:v.lines[v.line]?.text,card:(window.cards||[]).join('|')}})
+      const scene=n=>page.waitForFunction(n=>document.querySelector('#game').session.visits.scene===n,n,{timeout:fast?60000:15000})
+      const nudge=()=>page.evaluate(async()=>{await player.press(1);await player.press(0);await player.until(8)})
+      await page.evaluate(()=>{for(const side of ['left','right'])player.rest(side);window.pace=3.4;window.cards=[]})
+      const job=await page.evaluate(async()=>{
+        const a=document.querySelector('#game').session.a
+        await a.start({mode:0,property:0,style:0,variant:0,seed:7,name:'First'})
+        return {client:a.plan.client,cash:a.firm.cash}
+      })
+      await scene(1)
+      await page.waitForFunction(()=>window.cards.length>3)
+      await page.evaluate(()=>player.until(60))
+      await shot('xr-hello'+tag)
+      // Whoever would rather work than talk just starts.
+      const slot=await page.evaluate(async()=>{const at=player.where(player.ITEM.hammer).at;await player.take(player.ITEM.hammer);return at})
+      await scene(2)
+      await page.evaluate(at=>player.stow(at),slot)
+      assert.equal(await page.evaluate(()=>{const g=document.querySelector('#game').session.a.g;g.command('xr',22);return g.args[6]}),0,'the hammer goes back')
+      const bought=await page.evaluate(()=>{
+        const a=document.querySelector('#game').session.a,g=a.g
+        for(let i=0;i<200;i++)if(!g.command('buy',0,Math.sin(i*2.3)*2.4,Math.cos(i*1.7)*2,[0,90,180,270][i%4])){a.sync('buy');return a.plan.pieces.find(p=>!p.original).id}
+      })
+      assert.ok(bought)
+      // The first ring asks, the second one means it.
+      const bell=()=>page.evaluate(async()=>{await player.until(20);await player.take(player.ITEM.bell);await player.until(12)})
+      await bell();assert.equal((await visit()).scene,2)
+      await bell();await scene(3)
+      await scene(4)
+      const sheets=await page.evaluate(()=>document.querySelector('#game').session.a.g.status().room>=0)
+      assert.ok(sheets)
+      await page.evaluate(async id=>{
+        await player.until(50)
+        const p=player.plan(),r=p.rooms[0],v=p.pieces.find(v=>v.id===id)
+        await player.aim([r.x+v.x,v.h*.8,r.z+v.z]);await player.press(1)
+      },bought)
+      await shot('xr-sheets'+tag)
+      await page.evaluate(async()=>{const h=player.head();await player.aim([h[0]+.4,h[1]+1.2,h[2]-1]);await player.until(24);await player.press(0)})
+      await scene(5)
+      const heard=[]
+      for(let i=0;i<40;i++){
+        const v=await visit()
+        if(v.scene!==5)break
+        if(v.text&&heard.at(-1)!==v.text)heard.push(v.text)
+        await nudge()
+      }
+      assert.ok(heard.length>=3,heard.join('|'))
+      await scene(6)
+      await page.evaluate(()=>player.until(80))
+      await shot('xr-verdict'+tag)
+      assert.match((await visit()).card,/out of 100/)
+      const paid=await page.evaluate(()=>{const a=document.querySelector('#game').session.a;return {cash:a.firm.cash,tip:a.record.settlement.tip,done:a.plan.complete}})
+      assert.equal(paid.done,true)
+      assert.ok(paid.cash>job.cash)
+      for(let i=0;i<30&&(await visit()).scene===6;i++)await nudge()
+      await scene(7)
+      await page.evaluate(()=>player.until(30))
+      await shot('xr-offers'+tag)
+      const wanted=await page.evaluate(()=>document.querySelector('#game').session.visits.offers[1].client.id)
+      assert.notEqual(wanted,job.client)
+      await page.evaluate(()=>player.take(player.ITEM.folders+1))
+      await scene(1)
+      const next=await page.evaluate(()=>{const p=document.querySelector('#game').session.a.plan;return [p.client,p.complete,p.changes]})
+      assert.deepEqual(next,[wanted,false,0])
+    },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
+  }
   await run('A seated player reviews a career offer, paints, presents and reopens the portfolio',async({page,ready,action,pick,shot,sheet})=>{
     await headsetPage(page,quest,false)
     await page.goto(url+'#play')
@@ -334,7 +408,12 @@ export async function emulation(run,url,fast){
     assert.match(await input(243,217),/Review brief/)
     assert.match(await input(860,557),/Accept brief/)
     await shot('xr-offer')
-    assert.match(await input(790,558),/Personal touch/)
+    // Accepting puts the tablet away, because the client is at the door.
+    await input(790,558)
+    await page.waitForFunction(()=>{const v=document.querySelector('#game').session.visits;return v.scene===1&&v.lines.length>2&&window.cards?.includes(v.client.name)&&window.cards.some(t=>v.lines[0].text.startsWith(t))})
+    await shot('xr-client')
+    await openTablet(page,fast)
+    await page.waitForFunction(()=>window.labels.includes('Personal touch'))
     assert.match(await input(518,552),/Back to brief/)
     assert.match(await input(582,669),/Use roller/)
     await input(949,148)

@@ -1,0 +1,593 @@
+/// A client who stands in the room, looks at things, walks over to them and has an opinion. The clothes are
+/// two skins bent over ten bones. Head, hair, hands and shoes ride along as solid parts.
+namespace maison
+
+const RELAXED: u32 = 0
+const FLAT: u32 = 1
+const POINTING: u32 = 2
+
+const STAND_BY: u32 = 0
+const WAVE: u32 = 1
+const COVER_EYES: u32 = 2
+const GASP: u32 = 3
+const CLAP: u32 = 4
+const POINT_AT: u32 = 5
+const THINK: u32 = 6
+const HEART: u32 = 7
+const CHEER: u32 = 8
+const EXPLAIN: u32 = 9
+const SHRUG: u32 = 10
+
+const TOP_VERTS: u64 = 3400
+const LEGS_VERTS: u64 = 3000
+const FIGURE_WORDS: u64 = 20000
+const HANDFULS: u32 = 6
+
+@derive(Copy)
+struct Arm {
+    // Where the wrist is, which way the fingers go and where the back of the hand faces. In the figure's own axes.
+    at: math.Vec3 = math.Vec3.ZERO
+    dir: math.Vec3 = math.Vec3 {x:0.0,y:-1.0,z:0.0}
+    back: math.Vec3 = math.Vec3.X
+    hand: u32 = 0
+}
+
+@derive(Copy)
+struct Foot {
+    pos: math.Vec3 = math.Vec3.ZERO
+    yaw: f32 = 0.0
+    from: math.Vec3 = math.Vec3.ZERO
+    // Seconds left of a step, or 0 while it stands.
+    step: f32 = 0.0
+}
+
+@derive(Copy)
+struct Face {
+    smile: f32 = 0.55
+    brow: f32 = 0.0
+    // Brows drawn together, from doubt.
+    knit: f32 = 0.0
+    wide: f32 = 0.0
+    shut: f32 = 0.0
+    open: f32 = 0.0
+}
+
+struct Figure {
+    on: bool = false
+    who: u32 = 99
+    look: Look = Look {}
+    top: Skin = Skin {}
+    legs: Skin = Skin {}
+    // How much of the figure is sculpted: one part a frame, in the dark.
+    made: u32 = 0
+    pos: math.Vec3 = math.Vec3.ZERO
+    yaw: f32 = 0.0
+    goal: math.Vec3 = math.Vec3.ZERO
+    // Which way to face once there.
+    face_at: math.Vec3 = math.Vec3.ZERO
+    speed: f32 = 0.0
+    feet: [Foot;2] = [Foot {};2]
+    pose: u32 = 0
+    since: f32 = 0.0
+    aim: math.Vec3 = math.Vec3.ZERO
+    arms: [Arm;2] = [Arm {};2]
+    look_at: math.Vec3 = math.Vec3.ZERO
+    neck: math.Quat = math.Quat.IDENTITY
+    nod: f32 = 0.0
+    tilt: f32 = 0.0
+    lean: f32 = 0.0
+    hop: f32 = 0.0
+    sway: f32 = 0.0
+    clock: f32 = 0.0
+    blink: f32 = 1.0
+    face: Face = Face {}
+    mood: Face = Face {}
+    // Talking: seconds left, and until the next syllable.
+    talk: f32 = 0.0
+    syllable: f32 = 0.0
+    jaw: f32 = 0.0
+    seed: u32 = 1
+    shown: bool = false
+    bits: Vec<bxr.Entity> = []
+}
+
+/// A hand at rest, held flat, or pointing, in the axes of the open hand.
+fn hand_pose(shape: u32,left: bool) -> [math.Vec3;25] {
+    let p=[math.Vec3.ZERO;25]
+    for j in 1..25u64 {
+        let f=finger_of(j)
+        let bone=open_joint(j).sub(open_joint(parent_joint(j)))
+        let curl=match shape {FLAT=>0.05f32,POINTING=>if f==1 {0.0} else {1.25},_=>0.3+0.05*f.to_f32()}
+        if f==0 {curl=match shape {FLAT=>0.0f32,POINTING=>0.62,_=>0.24}}
+        let along=if f==0 {j-1} else {j-f*5}
+        let bend=if along==0 {0.0f32} else {-curl*along.to_f32()*if f==0 {0.5} else {0.92}}
+        let turn=if f==0 {math.Quat.from_axis_angle(xyz(0.35,0.3,0.9).normalize_or_zero(),bend)} else {math.Quat.from_rotation_x(bend)}
+        p[j]=p[parent_joint(j)].add(turn.mul_vec3(bone))
+    }
+    if left {for j in 0..25u64 {p[j].x= -p[j].x}}
+    p
+}
+
+fn Skin.hand_mesh(s: Skin,shape: u32,left: bool) -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for _ in 0..s.at.len()*bxr.abi.VERTEX_STRIDE {m.verts.push(0.0)}
+    for _ in 0..s.indices.len() {m.indices.push(0)}
+    s.bend(hand_pose(shape,left),left,mut m.verts)
+    s.join(left,mut m.indices)
+    m
+}
+
+/// A turn that takes +Y to `up` and +Z as near to `back` as it can.
+fn upright(up: math.Vec3,back: math.Vec3) -> math.Quat {
+    let y=up.normalize_or_zero()
+    let first=math.Quat.from_rotation_arc(math.Vec3.Y,y)
+    let from=first.mul_vec3(math.Vec3.Z)
+    let to=across(back,y)
+    if to.length()<0.001 {return first}
+    math.Quat.from_rotation_arc(from,to.normalize_or_zero()).mul(first)
+}
+
+/// The middle joint of a limb that bends towards `pole`, and where its end really gets to.
+fn reach_joint(a: math.Vec3,want: math.Vec3,one: f32,two: f32,pole: math.Vec3) -> (math.Vec3,math.Vec3) {
+    let to=want.sub(a)
+    let far=clamp(to.length(),(one-two).abs()+0.02,(one+two)*0.998)
+    let dir=to.normalize_or_zero()
+    let end=a.add(dir.scale(far))
+    let along=(one*one-two*two+far*far)/(2.0*far)
+    let out=std.f32.sqrt(std.f32.max(0.0,one*one-along*along))
+    let side=across(pole,dir).normalize_or_zero()
+    (a.add(dir.scale(along)).add(side.scale(out)),end)
+}
+
+fn moved(q: math.Quat,rest: math.Vec3,to: math.Vec3) -> Bend {
+    Bend {x:q.mul_vec3(math.Vec3.X),y:q.mul_vec3(math.Vec3.Y),z:q.mul_vec3(math.Vec3.Z),p:to.sub(q.mul_vec3(rest))}
+}
+
+/// Where a pose wants one hand. `s` is -1 for the right hand, and `t` counts from the start of the pose.
+fn Figure.arm_goal(f: Figure,k: u64,t: f32) -> Arm {
+    let s=if k==0 {-1.0f32} else {1.0}
+    let easy=0.012*std.f32.sin(f.clock*0.9+s)
+    let hang=Arm {at:xyz(s*0.236,0.858+easy*0.3,0.045+easy),dir:xyz(s*0.08,-1.0,0.16),back:xyz(s,0.0,0.12),hand:RELAXED}
+    match f.pose {
+        WAVE => if k==0 {
+            let swing=std.f32.sin(t*9.0)*0.34*(1.0-std.f32.smoothstep(1.7,2.3,t))
+            if t>2.2 {hang} else {Arm {at:xyz(-0.335-0.05*swing,1.42,0.17),dir:xyz(-0.16-swing,1.0,0.06),back:xyz(0.0,0.0,-1.0),hand:FLAT}}
+        } else {hang}
+        COVER_EYES => Arm {at:xyz(s*0.098,1.475,0.172),dir:xyz(-s*0.62,1.0,-0.16),back:xyz(0.0,0.1,1.0),hand:FLAT}
+        GASP => Arm {at:xyz(s*0.092,1.43,0.142),dir:xyz(s*0.07,1.0,-0.12),back:xyz(s*0.8,0.0,0.75),hand:FLAT}
+        CLAP => {
+            let beat=std.f32.max(0.0,std.f32.sin(t*17.0))
+            Arm {at:xyz(s*(0.032+0.075*beat),1.215+0.01*beat,0.235),dir:xyz(-s*0.05,0.86,0.5),back:xyz(s,0.0,0.0),hand:FLAT}
+        }
+        POINT_AT => {
+            let local=math.Quat.from_rotation_y(-f.yaw).mul_vec3(f.aim.sub(f.pos)).scale(1.0/f.look.tall)
+            let mine=if local.x<0.0 {0u64} else {1}
+            if k!=mine {return hang}
+            let from=sided(SHOULDER,s)
+            let dir=local.sub(from).normalize_or_zero()
+            Arm {at:from.add(dir.scale(0.462)),dir,back:xyz(s*0.4,1.0,0.0),hand:POINTING}
+        }
+        THINK => if k==0 {Arm {at:xyz(-0.052,1.345,0.178),dir:xyz(0.42,0.72,-0.2),back:xyz(-0.35,-0.2,1.0),hand:POINTING}}
+            else {Arm {at:xyz(-0.05,1.055,0.205),dir:xyz(-1.0,0.12,0.0),back:xyz(0.0,0.5,1.0),hand:RELAXED}}
+        HEART => if k==0 {Arm {at:xyz(-0.062,1.225,0.176),dir:xyz(0.92,0.4,0.0),back:xyz(0.0,0.0,1.0),hand:FLAT}}
+            else {Arm {at:xyz(0.062,1.2,0.192),dir:xyz(-0.92,0.42,0.0),back:xyz(0.0,0.0,1.0),hand:FLAT}}
+        CHEER => {
+            let shake=0.02*std.f32.sin(t*13.0+s)
+            Arm {at:xyz(s*0.3,1.74+shake,0.07),dir:xyz(s*0.3,1.0,0.05),back:xyz(0.0,0.0,-1.0),hand:FLAT}
+        }
+        EXPLAIN => {
+            let beat=0.035*std.f32.sin(t*2.6+0.8*s)
+            Arm {at:xyz(s*0.2,1.09+beat,0.235),dir:xyz(s*0.3,0.18,1.0),back:xyz(-s*0.2,-1.0,0.3),hand:RELAXED}
+        }
+        SHRUG => Arm {at:xyz(s*0.3,1.12,0.17),dir:xyz(s*0.75,0.12,0.6),back:xyz(0.0,-1.0,0.2),hand:FLAT}
+        _ => hang
+    }
+}
+
+fn mood_of(pose: u32) -> Face {
+    match pose {
+        COVER_EYES => Face {smile:0.85,shut:1.0,brow:0.2}
+        GASP => Face {smile:0.3,brow:1.0,wide:1.0,open:0.85}
+        CLAP | CHEER => Face {smile:1.0,brow:0.55,wide:0.25,open:0.28}
+        HEART => Face {smile:1.0,brow:0.5,knit:0.06,shut:0.3,open:0.12}
+        THINK => Face {smile:-0.08,brow:0.15,knit:0.75}
+        SHRUG => Face {smile:-0.18,brow:0.5,knit:-0.45}
+        WAVE => Face {smile:0.95,brow:0.6}
+        EXPLAIN => Face {smile:0.42,brow:0.25}
+        _ => Face {}
+    }
+}
+
+fn Figure.act(mut f: Figure,pose: u32) {
+    if f.pose!=pose {f.since=0.0}
+    f.pose=pose
+    f.mood=mood_of(pose)
+}
+
+fn Figure.place(mut f: Figure,at: math.Vec3,toward: math.Vec3) {
+    f.pos=at
+    f.goal=at
+    f.face_at=toward
+    f.look_at=toward.add(xyz(0.0,1.5,0.0))
+    f.yaw=std.f32.atan2(toward.x-at.x,toward.z-at.z)
+    f.speed=0.0
+    f.neck=math.Quat.IDENTITY
+    for k in 0..2u64 {f.feet[k]=Foot {pos:f.stance(k,math.Vec3.ZERO),yaw:f.yaw}}
+    for k in 0..2u64 {f.arms[k]=f.arm_goal(k,0.0)}
+}
+
+fn Figure.stance(f: Figure,k: u64,ahead: math.Vec3) -> math.Vec3 {
+    let s=if k==0 {-1.0f32} else {1.0}
+    f.pos.add(math.Quat.from_rotation_y(f.yaw).mul_vec3(xyz(s*0.098*f.look.tall,0.0,0.0))).add(ahead)
+}
+
+fn Figure.walking(f: Figure) -> bool {f.goal.sub(f.pos).length()>0.06}
+
+/// Walks, breathes, blinks and talks. Returns which foot came down, or 2.
+fn Figure.step(mut f: Figure,dt: f32) -> u64 {
+    f.clock+=dt
+    f.since+=dt
+    let to=f.goal.sub(f.pos)
+    to.y=0.0
+    let left=to.length()
+    let moving=left>0.05
+    let want=if moving {to} else {f.face_at.sub(f.pos)}
+    let turn=bxr.input.wrap_angle(std.f32.atan2(want.x,want.z)-f.yaw)
+    let quick=clamp(turn*4.2,-2.9,2.9)
+    // Small changes of direction are left to the neck.
+    if moving || turn.abs()>0.42 || f.speed.abs()>0.03 || f.sway>0.0 {
+        f.yaw=bxr.input.wrap_angle(f.yaw+quick*dt)
+        f.sway=if turn.abs()>0.05 {1.0} else {0.0}
+    }
+    let pace=if moving {clamp(left*2.6,0.18,1.02)*std.f32.max(0.0,1.0-turn.abs()*0.9)} else {0.0f32}
+    f.speed+=(pace-f.speed)*(1.0-std.f32.exp(-dt*7.0))
+    let ahead=math.Quat.from_rotation_y(f.yaw).mul_vec3(math.Vec3.Z).scale(f.speed)
+    if moving {f.pos=f.pos.add(ahead.scale(dt)).add(to.scale(std.f32.min(1.0,dt*0.5/std.f32.max(left,0.2))))}
+    // Feet stay where they were put until the body has moved on.
+    let landed=2u64
+    for k in 0..2u64 {
+        let s=f.feet[k]
+        let goal=f.stance(k,ahead.scale(0.24))
+        if s.step>0.0 {
+            s.step=std.f32.max(0.0,s.step-dt)
+            let t=1.0-s.step/0.3
+            let e=t*t*(3.0-2.0*t)
+            s.pos=s.from.lerp(goal,e)
+            s.pos.y=0.075*std.f32.sin(PI*t)
+            s.yaw=bxr.input.wrap_angle(s.yaw+bxr.input.wrap_angle(f.yaw-s.yaw)*e)
+            if s.step==0.0 {s.pos.y=0.0;landed=k}
+        } else if f.feet[1-k].step<=0.06 {
+            let off=xyz(goal.x-s.pos.x,0.0,goal.z-s.pos.z).length()
+            let twist=bxr.input.wrap_angle(f.yaw-s.yaw).abs()
+            let other=f.feet[1-k]
+            let more=f.stance(1-k,ahead.scale(0.24)).sub(other.pos).length()
+            if (off>if moving {0.17f32} else {0.045} || twist>0.3) && (off>=more-0.01 || other.step>0.0) {s.from=s.pos;s.step=0.3}
+        }
+        f.feet[k]=s
+    }
+    let ease=1.0-std.f32.exp(-dt*9.0)
+    for k in 0..2u64 {
+        let g=f.arm_goal(k,f.since)
+        let a=f.arms[k]
+        let fast=if f.pose is CLAP | WAVE && f.since>0.35 {1.0-std.f32.exp(-dt*34.0)} else {ease}
+        if moving && f.pose!=POINT_AT {
+            // Arms swing against the legs.
+            let s=if k==0 {-1.0f32} else {1.0}
+            let stride=math.Quat.from_rotation_y(-f.yaw).mul_vec3(f.feet[k].pos.sub(f.pos)).z
+            g=Arm {at:xyz(s*0.235,0.872,0.05-stride*0.55),dir:xyz(s*0.06,-1.0,0.2-stride),back:xyz(s,0.0,0.1),hand:RELAXED}
+        }
+        a.at=a.at.lerp(g.at,fast)
+        a.dir=a.dir.lerp(g.dir,fast)
+        a.back=a.back.lerp(g.back,fast)
+        a.hand=g.hand
+        f.arms[k]=a
+    }
+    // Eyes and mouth.
+    f.blink-=dt
+    if f.blink<= -0.14 {f.seed+=1;f.blink=1.4+4.2*unit(f.seed)}
+    f.talk=std.f32.max(0.0,f.talk-dt)
+    let m=f.mood
+    let g=f.face
+    let soft=1.0-std.f32.exp(-dt*11.0)
+    g.smile+=(m.smile-g.smile)*soft
+    g.brow+=(m.brow+0.3*f.jaw-g.brow)*soft
+    g.knit+=(m.knit-g.knit)*soft
+    g.wide+=(m.wide-g.wide)*soft
+    g.shut+=(m.shut-g.shut)*soft
+    g.open+=(m.open-g.open)*soft
+    f.face=g
+    f.jaw=std.f32.max(0.0,f.jaw-dt*6.5)
+    f.nod*=std.f32.exp(-dt*3.4)
+    f.hop=std.f32.max(0.0,f.hop-dt)
+    landed
+}
+
+/// True when the next syllable is due.
+fn Figure.speaks(mut f: Figure,dt: f32) -> bool {
+    if f.talk<=0.0 {return false}
+    f.syllable-=dt
+    if f.syllable>0.0 {return false}
+    f.seed+=1
+    let u=unit(f.seed)
+    // A phrase of a few syllables, then a breath.
+    f.syllable=if u<0.16 {0.42} else {0.125+0.1*u}
+    f.jaw=0.45+0.55*unit(f.seed+91)
+    if u>0.8 {f.nod=0.5}
+    true
+}
+
+/// Where a figure's bones and rigid parts are this frame.
+@derive(Copy)
+struct Stance {
+    bends: [Bend;10] = [Bend {};10]
+    head: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    hands: [bxr.input.Pose;2] = [bxr.input.Pose.IDENTITY;2]
+    feet: [bxr.input.Pose;2] = [bxr.input.Pose.IDENTITY;2]
+}
+
+/// Everything in the figure's own space, before its height is applied.
+fn Figure.bones(mut f: Figure,dt: f32) -> Stance {
+    let s=Stance {}
+    let home=math.Quat.from_rotation_y(-f.yaw)
+    let tall=f.look.tall
+    let feet=[math.Vec3.ZERO;2]
+    for k in 0..2u64 {
+        feet[k]=home.mul_vec3(f.feet[k].pos.sub(f.pos)).scale(1.0/tall)
+        let turn=bxr.input.wrap_angle(f.feet[k].yaw-f.yaw)
+        let up=feet[k].y
+        s.feet[k]=bxr.input.Pose {pos:feet[k],rot:math.Quat.from_rotation_y(turn).mul(math.Quat.from_rotation_x(up*3.6))}
+    }
+    let breath=std.f32.sin(f.clock*1.7)
+    let idle=std.f32.sin(f.clock*0.43)
+    let gap=feet[0].sub(feet[1]).length()
+    let jump=if f.hop>0.0 {std.f32.sin(PI*std.f32.rem_euclid(f.hop,0.46)/0.46)} else {0.0f32}
+    let hips=xyz(0.013*idle,-0.009-0.24*std.f32.max(0.0,gap-0.2)*std.f32.max(0.0,gap-0.2)-0.004*f.speed+0.085*jump,0.0)
+    for k in 0..2u64 {if jump>0.0 {s.feet[k].pos.y+=0.085*jump;feet[k].y+=0.085*jump}}
+    let bend=match f.pose {COVER_EYES=>0.07f32,GASP=>-0.07,THINK=>0.05,HEART=>0.04,CHEER=>-0.05,_=>0.0}+0.045*f.speed
+    f.lean+=(bend-f.lean)*(1.0-std.f32.exp(-dt*6.0))
+    let pelvis=math.Quat.from_rotation_z(-0.018*idle)
+    let base=xyz(0.0,0.95,0.0)
+    s.bends[0]=moved(pelvis,base,base.add(hips))
+    let twist=(feet[0].z-feet[1].z)*0.22
+    let spine=math.Quat.from_rotation_y(twist).mul(math.Quat.from_rotation_x(f.lean+0.012*breath)).mul(math.Quat.from_rotation_z(0.026*idle))
+    s.bends[1]=moved(spine,base,base.add(hips))
+    let chest=bxr.input.Pose {pos:base.add(hips),rot:spine}
+    let shrug=if f.pose==SHRUG {0.03f32} else {0.0}
+    // Head first, since hands may go to the face.
+    let neck=chest.point(NECK.sub(base))
+    let look=home.mul_vec3(f.look_at.sub(f.pos)).scale(1.0/tall).sub(neck.add(HEAD_UP))
+    let yaw=clamp(std.f32.atan2(look.x,look.z),-1.15,1.15)
+    let flat=std.f32.sqrt(look.x*look.x+look.z*look.z)
+    let pitch=clamp(-std.f32.atan2(look.y,flat),-0.5,0.62)
+    if f.pose==COVER_EYES {yaw=0.0;pitch=0.2}
+    let tilt=if f.pose==THINK {0.13f32} else if f.pose==HEART {-0.1} else {0.03*std.f32.sin(f.clock*0.61+1.0)}
+    f.tilt+=(tilt-f.tilt)*(1.0-std.f32.exp(-dt*5.0))
+    let goal=math.Quat.from_rotation_y(yaw).mul(math.Quat.from_rotation_x(pitch+0.17*f.nod*std.f32.sin(f.clock*11.0)-0.02*breath)).mul(math.Quat.from_rotation_z(f.tilt))
+    f.neck=f.neck.nlerp(goal,1.0-std.f32.exp(-dt*6.5))
+    s.head=bxr.input.Pose {pos:neck.add(f.neck.mul_vec3(HEAD_UP)),rot:f.neck}
+    for k in 0..2u64 {
+        let side=if k==0 {-1.0f32} else {1.0}
+        let a=f.arms[k]
+        let shoulder=chest.point(sided(SHOULDER,side).sub(base)).add(xyz(0.0,shrug,0.0))
+        let near=f.pose is COVER_EYES | GASP | THINK
+        // Hands at the face follow it.
+        let at=if near && a.at.y>1.3 {a.at.add(s.head.pos.sub(NECK.add(HEAD_UP)))} else {a.at.add(hips)}
+        let one=ELBOW_AT.sub(SHOULDER)
+        let two=WRIST_AT.sub(ELBOW_AT)
+        let pole=if a.at.y>1.3 {xyz(side*0.8,-0.75,-0.1)} else {xyz(side*0.5,-0.2,-1.0)}
+        let (elbow,wrist)=reach_joint(shoulder,at,one.length(),two.length(),pole)
+        let q1=math.Quat.from_rotation_arc(spine.mul_vec3(sided(one,side)),elbow.sub(shoulder)).mul(spine)
+        let q2=math.Quat.from_rotation_arc(q1.mul_vec3(sided(two,side)),wrist.sub(elbow)).mul(q1)
+        s.bends[2+k]=moved(q1,sided(SHOULDER,side),shoulder)
+        s.bends[4+k]=moved(q2,sided(ELBOW_AT,side),elbow)
+        // The palm starts a little inside the cuff.
+        let dir=a.dir.normalize_or_zero()
+        s.hands[k]=bxr.input.Pose {pos:wrist.sub(wrist.sub(elbow).normalize_or_zero().scale(0.012)),rot:upright(dir,a.back)}
+        let hip=pelvis.mul_vec3(sided(HIP,side).sub(base)).add(base).add(hips)
+        let ankle=feet[k].add(xyz(0.0,ANKLE.y,ANKLE.z))
+        let l1=KNEE.sub(HIP)
+        let l2=ANKLE.sub(KNEE)
+        let (knee,end)=reach_joint(hip,ankle,l1.length(),l2.length(),xyz(side*0.1,0.0,1.0))
+        let t1=math.Quat.from_rotation_arc(pelvis.mul_vec3(sided(l1,side)),knee.sub(hip)).mul(pelvis)
+        s.bends[6+k]=moved(t1,sided(HIP,side),hip)
+        s.bends[8+k]=moved(math.Quat.from_rotation_arc(t1.mul_vec3(sided(l2,side)),end.sub(knee)).mul(t1),sided(KNEE,side),knee)
+    }
+    s
+}
+
+const SHOE: u64 = 6
+const SOLE: u64 = 8
+const EYES: u64 = 10
+const IRIS: u64 = 12
+const GLINT: u64 = 14
+const BROWS: u64 = 16
+const MOUTH: u64 = 18
+const LENS: u64 = 21
+const EARRING: u64 = 26
+const UNDER: u64 = 28
+
+/// Sculpts one part a frame, so putting on a new face never stalls for long. True once it is all there.
+fn Figure.sculpt(mut f: Figure,mut w: bxr.World,slot: u32,glove: Skin) -> bool {
+    if f.made>=5 {return true}
+    let base=CAST+slot*4
+    match f.made {
+        0 | 1 => {
+            let top=f.made==0
+            let s=Skin {}
+            s.sculpt(clay_of(if top {TOP_CLAY} else {LEGS_CLAY},f.look))
+            s.dress(top)
+            w.write_stream(bxr.MeshId {raw:base+f.made}) { mut _verts,mut indices =>
+                s.join(false,mut indices)
+                (s.at.len(),s.indices.len())
+            }
+            w.update_material(bxr.MaterialId {raw:CLOTHES+slot*2+f.made},worn(if top {f.look.cloth} else {1}))
+            if top {f.top=move s} else {f.legs=move s}
+        }
+        2 | 3 => {
+            let s=Skin {}
+            s.sculpt(clay_of(if f.made==2 {HEAD_CLAY} else {HAIR_CLAY},f.look))
+            w.update_mesh(bxr.MeshId {raw:base+f.made},s.still())
+        }
+        _ => if slot==0 {for i in 0..HANDFULS {w.update_mesh(bxr.MeshId {raw:PALMS+i},glove.hand_mesh(i/2,i%2==1))}}
+    }
+    f.made+=1
+    f.made>=5
+}
+
+fn Figure.bit(mut f: Figure,mut w: bxr.World,mesh: u32,material: u32,color: u32) {
+    let e=w.spawn(bxr.MeshId {raw:mesh},bxr.MaterialId {raw:material},math.Vec3.ZERO)
+    w.set_pickable(e,false)
+    w.set_shown(e,false)
+    w.set_color(e,tint(color))
+    f.bits.push(e)
+}
+
+/// A redrawn room clears every entity, so the parts are put back in the same order.
+fn Figure.spawn(mut f: Figure,mut w: bxr.World,slot: u32) {
+    f.bits.clear()
+    f.shown=false
+    if f.who>=99 {return}
+    let k=f.look
+    let base=CAST+slot*4
+    let shoe=if k.soft>0.6 {0x4a2f24u32} else {0x2a2320u32}
+    f.bit(mut w,base,CLOTHES+slot*2,k.top)
+    f.bit(mut w,base+1,CLOTHES+slot*2+1,k.legs)
+    f.bit(mut w,base+2,SKIN_TONE,k.skin)
+    f.bit(mut w,base+3,HAIR_TONE,k.hair)
+    for i in 0..2u32 {f.bit(mut w,PALMS+i,SKIN_TONE,k.skin)}
+    for _ in 0..2u64 {f.bit(mut w,SHELL,PROP+3,shoe)}
+    for _ in 0..2u64 {f.bit(mut w,SHELL,PROP+28,0xd8cbb4)}
+    for _ in 0..2u64 {f.bit(mut w,BALL,EYE,0xf3ece2)}
+    for _ in 0..2u64 {f.bit(mut w,BALL,EYE,0x2a1a12)}
+    for _ in 0..2u64 {f.bit(mut w,BALL,MARK,0xffffff)}
+    for _ in 0..2u64 {f.bit(mut w,SEGMENT,HAIR_TONE,if k.style==0 {k.hair} else {dark(k.hair)})}
+    f.bit(mut w,SMILE,SKIN_TONE,lerp_color(k.skin,0x7c2a26,0.62))
+    f.bit(mut w,BALL,SKIN_TONE,0x3c1413)
+    f.bit(mut w,BALL,EYE,0xf5efe4)
+    for _ in 0..2u64 {f.bit(mut w,HOOP,PROP+8,k.glasses)}
+    f.bit(mut w,STEM,PROP+8,k.glasses)
+    for _ in 0..2u64 {f.bit(mut w,STEM,PROP+8,k.glasses)}
+    for _ in 0..2u64 {f.bit(mut w,HOOP,PROP+8,0xd9ab5f)}
+    f.bit(mut w,QUAD,CONTACT,0x1d0f09)
+}
+
+fn Figure.set(f: Figure,mut w: bxr.World,i: u64,root: bxr.input.Pose,at: math.Vec3,rot: math.Quat,size: math.Vec3) {
+    let e=f.bits[i]
+    let s=f.look.tall
+    w.set_pos(e,root.point(at.scale(s)))
+    w.set_rot(e,root.rot.mul(rot))
+    w.set_scale(e,size.scale(s))
+    w.set_shown(e,true)
+}
+
+fn Figure.hide(mut f: Figure,mut w: bxr.World) {
+    if !f.shown {return}
+    f.shown=false
+    for e in f.bits {w.set_shown(e,false)}
+}
+
+fn Figure.draw(mut f: Figure,mut w: bxr.World,slot: u32,dt: f32) {
+    if !f.on || f.made<5 || f.bits.len()==0 {f.hide(mut w); return}
+    f.shown=true
+    let s=f.bones(dt)
+    w.move_stream(bxr.MeshId {raw:CAST+slot*4}) { mut verts => f.top.warp(s.bends,false,mut verts) }
+    w.move_stream(bxr.MeshId {raw:CAST+slot*4+1}) { mut verts => f.legs.warp(s.bends,false,mut verts) }
+    let root=bxr.input.Pose {pos:f.pos,rot:math.Quat.from_rotation_y(f.yaw)}
+    let one=math.Vec3.ONE
+    let still=math.Quat.IDENTITY
+    for i in 0..2u64 {f.set(mut w,i,root,math.Vec3.ZERO,still,one)}
+    for i in 2..4u64 {if i==2 || f.look.style>0 || f.look.beard>0 {f.set(mut w,i,root,s.head.pos,s.head.rot,one)}}
+    for k in 0..2u64 {
+        let side=if k==0 {-1.0f32} else {1.0}
+        // The mirrored hand mesh belongs to the left.
+        w.set_mesh(f.bits[4+k],bxr.MeshId {raw:PALMS+f.arms[k].hand*2+k.to_u32()})
+        f.set(mut w,4+k,root,s.hands[k].pos,s.hands[k].rot,math.Vec3.splat(0.97))
+        let foot=s.feet[k]
+        let out=foot.rot.mul(math.Quat.from_rotation_y(side*0.14))
+        f.set(mut w,SHOE+k,root,foot.pos.add(out.mul_vec3(xyz(0.0,0.047,0.045))),out,xyz(0.092,0.08,0.255))
+        f.set(mut w,SOLE+k,root,foot.pos.add(out.mul_vec3(xyz(0.0,0.012,0.045))),out,xyz(0.096,0.024,0.262))
+        f.eye(mut w,k,side,root,s.head)
+        if f.look.rings {
+            let low=if f.look.style is 3 | 4 | 7 {-0.041f32} else {-0.033}
+            f.set(mut w,EARRING+k,root,s.head.point(xyz(side*0.0975,low,0.002)),s.head.rot.mul(math.Quat.from_rotation_y(side*0.5)).mul(math.Quat.from_rotation_x(PI*0.5)),xyz(0.026,0.12,0.026))
+        }
+    }
+    f.mouth(mut w,root,s.head)
+    f.set(mut w,UNDER,root,xyz(0.0,0.006/f.look.tall,0.015),math.Quat.from_rotation_x(-PI*0.5),xyz(0.72,0.6,1.0))
+}
+
+fn Figure.eye(f: Figure,mut w: bxr.World,k: u64,side: f32,root: bxr.input.Pose,head: bxr.input.Pose) {
+    let g=f.face
+    let blink=if f.blink<0.0 {1.0-(f.blink+0.07).abs()/0.07} else {0.0f32}
+    let lid=std.f32.max(0.0,1.0-std.f32.max(blink,g.shut))
+    // Smiling eyes narrow a little.
+    let tall=(0.0225+0.0045*g.wide-0.0035*std.f32.max(0.0,g.smile-0.5))*(0.09+0.91*lid)
+    let c=xyz(side*0.0362,0.0155-0.0035*(1.0-lid),0.0735)
+    f.set(mut w,EYES+k,root,head.point(c),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0325,tall,0.021))
+    // The eyes get there before the neck does.
+    let look=head.rot.conjugate().mul_vec3(math.Quat.from_rotation_y(-f.yaw).mul_vec3(f.look_at.sub(f.pos)).scale(1.0/f.look.tall).sub(head.pos)).normalize_or_zero()
+    let slide=xyz(clamp(look.x,-0.5,0.5)*0.0105,clamp(look.y,-0.4,0.4)*0.007*lid,0.0)
+    let iris=c.add(xyz(side*0.0014,0.0,0.0092)).add(slide)
+    f.set(mut w,IRIS+k,root,head.point(iris),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0172,std.f32.min(0.0182,tall*0.93),0.0072))
+    if lid>0.4 {f.set(mut w,GLINT+k,root,head.point(iris.add(xyz(0.0032,0.004,0.0034))),still_turn(),math.Vec3.splat(0.0036))} else {w.set_shown(f.bits[GLINT+k],false)}
+    let up=0.0405+0.0085*g.brow-0.003*g.knit
+    let slant=side*(0.1-0.2*g.knit-0.1*g.brow)
+    f.set(mut w,BROWS+k,root,head.point(xyz(side*(0.0385-0.003*g.knit),up,0.0862-0.0035*g.brow)),head.rot.mul(math.Quat.from_rotation_y(side*0.42)).mul(math.Quat.from_rotation_z(PI*0.5-slant)),xyz(if f.look.soft>0.7 {0.0125} else {0.0175},0.036,0.011))
+    if f.look.glasses!=0 {
+        let turn=head.rot.mul(math.Quat.from_rotation_y(side*0.16)).mul(math.Quat.from_rotation_x(PI*0.5))
+        f.set(mut w,LENS+k,root,head.point(xyz(side*0.0372,0.013,0.1015)),turn,xyz(0.054,0.12,0.049))
+        if k==0 {f.set(mut w,LENS+2,root,head.point(xyz(0.0,0.018,0.1055)),head.rot.mul(math.Quat.from_rotation_z(PI*0.5)),xyz(0.0036,0.021,0.0036))}
+        let a=xyz(side*0.0635,0.018,0.097)
+        let b=xyz(side*0.1,0.023,-0.004)
+        f.set(mut w,LENS+3+k,root,head.point(a.lerp(b,0.5)),head.rot.mul(math.Quat.from_rotation_arc(math.Vec3.Y,b.sub(a))),xyz(0.0036,b.sub(a).length(),0.0036))
+    }
+}
+
+fn still_turn() -> math.Quat {math.Quat.IDENTITY}
+
+fn Figure.mouth(f: Figure,mut w: bxr.World,root: bxr.input.Pose,head: bxr.input.Pose) {
+    let g=f.face
+    let open=std.f32.max(g.open,f.jaw*0.6)
+    let wide=0.038+0.013*std.f32.max(0.0,g.smile)-0.012*open*(1.0-g.smile)
+    let at=xyz(0.0,-0.0505,0.0895)
+    let bend=0.0135*g.smile
+    f.set(mut w,MOUTH,root,head.point(at.add(xyz(0.0,bend*0.35,0.0))),head.rot,xyz(wide,if bend.abs()<0.0012 {0.0012} else {bend},0.04))
+    if open>0.04 {
+        let high=0.024*open
+        f.set(mut w,MOUTH+1,root,head.point(at.add(xyz(0.0,-high*0.3,-0.002))),head.rot,xyz(wide*0.8,high,0.013))
+        if open>0.2 && g.smile>0.2 {f.set(mut w,MOUTH+2,root,head.point(at.add(xyz(0.0,high*0.02,-0.0012))),head.rot,xyz(wide*0.62,high*0.36,0.0126))} else {w.set_shown(f.bits[MOUTH+2],false)}
+    } else {for i in 1..3u64 {w.set_shown(f.bits[MOUTH+i],false)}}
+}
+
+test "a client's clothes are closed skins that follow the bones" {
+    for who in [0u32,16,19] {
+        let look=look_of(who)
+        for kind in [TOP_CLAY,LEGS_CLAY] {
+            let s=Skin {}
+            s.sculpt(clay_of(kind,look))
+            s.dress(kind==TOP_CLAY)
+            assert s.at.len()>700 && s.at.len()<if kind==TOP_CLAY {TOP_VERTS} else {LEGS_VERTS}
+            assert s.indices.len()<FIGURE_WORDS && s.weights.len()==s.at.len()*3
+            assert s.still().volume()>0.012
+        }
+    }
+}
+
+test "arms reach where they are told and feet stay on the floor" {
+    let f=Figure {look:look_of(3)}
+    f.place(xyz(1.0,0.0,-1.0),xyz(1.0,0.0,2.0))
+    f.act(COVER_EYES)
+    for _ in 0..90u64 {let _=f.step(0.0111);let _=f.bones(0.0111)}
+    let s=f.bones(0.0111)
+    for k in 0..2u64 {
+        assert s.hands[k].pos.sub(s.head.pos).length()<0.27
+        assert f.feet[k].pos.y==0.0
+    }
+    // A walk of two metres ends there, and never drags a foot.
+    f.goal=xyz(1.0,0.0,1.0)
+    f.act(STAND_BY)
+    let steps=0u32
+    for _ in 0..420u64 {if f.step(0.0111)<2 {steps+=1};let b=f.bones(0.0111);assert b.head.pos.y>1.4 && b.head.pos.y<1.7}
+    assert f.pos.sub(f.goal).length()<0.1 && steps>=5 && steps<16
+    for k in 0..2u64 {assert f.feet[k].pos.sub(f.stance(k,math.Vec3.ZERO)).length()<0.06}
+}

@@ -27,7 +27,13 @@ const make={
   74:(f,t)=>{const n=2+Math.random()*4|0,top=2700+Math.random()*1500;for(let i=0;i<n;i++){const at=t+i*(.1+Math.random()*.09),s=top*(1-.05*i+Math.random()*.14);f.tone(at,s,s*(Math.random()<.5?1.22:.8),.06+Math.random()*.07,.34)}},
   75:(f,t)=>{for(let i=0;i<3;i++)for(let j=0;j<3;j++)f.tone(t+i*.16+j*.026,4350,4300,.019,.2)},
   76:(f,t)=>{f.swell(t,3.6,420,.5)},
-  77:(f,t)=>{for(let i=0;i<1+Math.random()*3;i++)f.noise(t+Math.random()*.2,.012+Math.random()*.02,1500+Math.random()*3200,1.6,.7);f.swell(t,.7,190,.5)}
+  77:(f,t)=>{for(let i=0;i<1+Math.random()*3;i++)f.noise(t+Math.random()*.2,.012+Math.random()*.02,1500+Math.random()*3200,1.6,.7);f.swell(t,.7,190,.5)},
+  // a visitor: one syllable of talk, a sheet whipped away, a wish come true, one clap, a star
+  78:(f,t)=>{const v=[[640,1190],[420,1700],[540,980],[330,2100],[700,1500]][Math.random()*5|0],n=165*(1+Math.random()*.12);f.vowel(t,.11+Math.random()*.05,n,n*(Math.random()<.5?1.1:.9),v,.5)},
+  79:(f,t)=>{f.noise(t,.34,900,.7,.6,2900);f.noise(t+.05,.3,3400,.9,.24,1200);f.swell(t,.55,700,.55)},
+  80:(f,t)=>{[1568,2093,2637,3136].forEach((n,i)=>f.tone(t+i*.05,n,n,.5,.13));f.noise(t,.3,7000,1.4,.05)},
+  81:(f,t)=>{f.noise(t,.035,1350,.9,.9);f.noise(t+.006,.07,2500,1.3,.35)},
+  82:(f,t)=>{[784,1568,2352].forEach((n,i)=>f.tone(t,n,n,1.1/(i+1),.3/(i+1)));f.noise(t,.05,5200,1,.12)}
 }
 export class Foley {
   constructor(prefs){
@@ -90,6 +96,24 @@ export class Foley {
     o.connect(this.envelope(at,length,gain))
     o.start(at);o.stop(at+length+.02)
   }
+  /** A hummed vowel: a soft buzz through two resonances of the mouth. */
+  vowel(at,length,from,to,formants,gain){
+    const c=this.context,o=c.createOscillator(),g=c.createGain()
+    o.type='sawtooth'
+    o.frequency.setValueAtTime(from*this.pitch,at)
+    o.frequency.linearRampToValueAtTime(to*this.pitch,at+length)
+    g.gain.setValueAtTime(0.0001,at)
+    g.gain.linearRampToValueAtTime(gain,at+.025)
+    g.gain.linearRampToValueAtTime(0.0001,at+length)
+    formants.forEach((n,i)=>{
+      const f=c.createBiquadFilter(),part=c.createGain()
+      f.type='bandpass';f.Q.value=i?9:5;f.frequency.value=n*(.75+.25*this.pitch)
+      part.gain.value=i?.5:1.1
+      o.connect(f).connect(part).connect(g)
+    })
+    g.connect(this.out)
+    o.start(at);o.stop(at+length+.02)
+  }
   noise(at,length,frequency,q,gain,sweep=frequency){
     const c=this.context,s=c.createBufferSource(),f=c.createBiquadFilter()
     s.buffer=this.hiss;s.loop=true
@@ -108,7 +132,7 @@ export class Foley {
       const p=new PannerNode(c,{panningModel:'HRTF',distanceModel:'inverse',refDistance:.8,rolloffFactor:.7,positionX:x,positionY:y,positionZ:z})
       volume.connect(p).connect(c.destination)
     }else volume.connect(c.destination)
-    if(this.echo&&id<74)volume.connect(this.echo)
+    if(this.echo&&(id<74||id>77))volume.connect(this.echo)
     this.out=volume
     this.pitch=pitch||1
     make[id](this,c.currentTime+.002)

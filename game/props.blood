@@ -29,7 +29,7 @@ const MARKER: u32 = 43
 const NAPKIN: u32 = 44
 const FOOTPRINT: u32 = 45
 const SIGNS: u32 = 48
-const ITEMS: u64 = 84
+const ITEMS: u64 = 92
 // Signs in the order the host prints them.
 const CARD_SIGN: u32 = SIGNS
 const TOAST_SIGN: u32 = SIGNS+1
@@ -51,7 +51,7 @@ struct Spot {
 struct Kit {
     parts: Vec<SurveyPart> = []
     entities: Vec<bxr.Entity> = []
-    spots: [Spot; 84] = [Spot {}; 84]
+    spots: [Spot; 92] = [Spot {}; 92]
     ready: bool = false
     roller: XRBrush = XRBrush {}
 }
@@ -306,6 +306,25 @@ fn Kit.make(mut k: Kit) {
         d.box(mut w,28,wine,s*0.002,-0.0055,0.0075,0.019,0.0045,0.003,0.0,0.0,0.0,s*38.0)
     }
 
+    // A walnut clipboard with the client's list on it.
+    d.owner=JOB
+    d.box(mut w,5,wood,0.0,0.004,-0.006,0.436,0.192,0.009,0.005)
+    d.box(mut w,8,brass,0.0,0.099,0.002,0.09,0.016,0.012,0.004)
+    d.form(mut w,CARD,SIGN,0xffffff,0.0,0.0,0.0,0.42,0.1723,1.0)
+    for i in 0..3u32 {
+        d.owner=FOLIOS+i
+        d.box(mut w,3,wine,0.0,0.0,-0.0045,0.232,0.288,0.006,0.004)
+        d.box(mut w,28,ivory,0.0,0.004,-0.0012,0.222,0.278,0.0018)
+        d.box(mut w,8,brass,0.0,0.145,0.0,0.05,0.014,0.01,0.004)
+        d.form(mut w,FOLIO+i,SIGN,0xffffff,0.0,0.0,0.0,0.222,0.2742,1.0)
+        d.box(mut w,3,0x4a1526,-0.1165,0.0,-0.0045,0.007,0.29,0.01,0.003)
+    }
+    for i in 0..5u32 {
+        d.owner=STARS+i
+        d.form(mut w,STAR,8,0xf0bd5c,0.0,0.0,0.0,0.105,0.105,0.075)
+    }
+    d.owner=LEAVE
+    d.box(mut w,8,brass,0.0,0.0,0.0,0.15,0.037,0.007,0.003)
     d.owner=BEACON
     d.form(mut w,CONE,MARK,0xf2b451,0.0,0.0,0.0,0.05,0.075,0.05,0.0,180.0)
     d.owner=MARKER

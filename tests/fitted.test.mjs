@@ -64,7 +64,9 @@ test('all six fitted systems work along all four walls with independent finishes
 
 test('a physical draft is visible to the headset without appearing in a save',async()=>{
   const a=await studio(),{g}=a,f=rig(g)
-  f();const start=f()[OUT_INSTANCES]
+  // The tray settles in front of the player over the first few frames.
+  for(let i=0;i<30;i++)f()
+  const start=f()[OUT_INSTANCES]
   a.run=newRun(a)
   assert.equal(prepareRun(a).status,0)
   assert.ok(f()[OUT_INSTANCES]>start)

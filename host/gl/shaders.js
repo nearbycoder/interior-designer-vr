@@ -180,7 +180,10 @@ void main() {
   design_local=local*i_scale.xyz/max(0.001,e_rooms[15].x);
 #endif
   // Kid leather is patterned by where a spot lies on the open hand, so it moves with the fingers.
-  if(m_params.x==50.)design_local=vec3(a_uv,0.);
+  // So are the clothes of a visitor.
+  if(m_params.x==50.||m_params.z>1.5)design_local=vec3(a_uv,0.);
+  // Wet paint knows how thick and how fresh it is at every point.
+  else if(m_params.z==1.)design_unit=vec3(a_uv.x,0.,a_uv.y);
 #endif
 #if SHADE == WET
   v_skin = a_pos * i_scale.xyz * m_params.y;
@@ -626,6 +629,15 @@ void main() {
   vec4 texel = texture(u_texture, v_uv);
   c *= texel.rgb;
   alpha *= texel.a;
+#if SHADE == UNLIT
+  // A puff of dust: a soft ragged ball that needs no picture.
+  if (m_params.w == 7.) {
+    highp vec2 q = v_uv * 2.0 - 1.0;
+    float lumps = 0.13 * sin(q.x * 5.1 + q.y * 3.3) + 0.11 * sin(q.y * 7.7 - q.x * 4.1) + 0.05 * sin(q.x * 13.0 + 1.7);
+    c = v_color.rgb;
+    alpha = v_color.a * smoothstep(1.0, 0.1, length(q) + lumps);
+  }
+#endif
 #endif
 #ifdef CUT
   // Looking past the plane into a closed mesh, the first thing seen is its back, wherever the plane
@@ -674,7 +686,7 @@ void main() {
 #elif SHADE == LIT
   c = studioLit(c, n, v);
 #ifdef BLEND
-  alpha=mix(alpha,0.87,pow(1.-clamp(dot(n,v),0.,1.),3.0));
+  alpha=m_params.z==1. ? coat() : mix(alpha,0.87,pow(1.-clamp(dot(n,v),0.,1.),3.0));
 #endif
 #elif SHADE == WET
   highp vec3 across = fwidth(v_skin);

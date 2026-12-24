@@ -4,12 +4,6 @@ namespace maison
 
 const GLOVE_VERTS: u64 = 2600
 const GLOVE_WORDS: u64 = 15600
-const CELL: f32 = 0.0054
-// Room for the open hand, from below the wrist to past the middle finger.
-const FIELD_LOW: math.Vec3 = math.Vec3 {x:-0.105,y:-0.051,z:-0.046}
-const FIELD_X: u64 = 34
-const FIELD_Y: u64 = 47
-const FIELD_Z: u64 = 15
 const PALM_LONG: f32 = 0.096
 
 /// A right hand lying palm down in its own axes: fingers along +Y, the back of the hand towards +Z and
@@ -37,19 +31,6 @@ fn root_joint(j: u64) -> bool {j is 1 | 5 | 10 | 15 | 20}
 fn parent_joint(j: u64) -> u64 {if root_joint(j) {0} else {j-1}}
 fn finger_of(j: u64) -> u64 {if j<5 {0} else {(j-5)/5+1}}
 fn tip_joint(j: u64) -> bool {j is 4 | 9 | 14 | 19 | 24}
-
-/// A smooth union, so the parts flow into each other like cloth over a hand.
-fn blend_min(a: f32,b: f32,k: f32) -> f32 {
-    let h=std.f32.max(k-(a-b).abs(),0.0)/k
-    std.f32.min(a,b)-h*h*k*0.25
-}
-
-/// Distance to a bone that changes thickness along its length.
-fn bone(p: math.Vec3,a: math.Vec3,b: math.Vec3,ra: f32,rb: f32) -> f32 {
-    let ab=b.sub(a)
-    let t=clamp(p.sub(a).dot(ab)/ab.length_sq(),0.0,1.0)
-    p.sub(a.add(ab.scale(t))).length()-(ra+(rb-ra)*t)
-}
 
 /// Distance to one bone of the open hand. A tip joint is the very end of a finger, so its ball sits inside.
 fn hand_bone(p: math.Vec3,j: u64) -> f32 {
@@ -84,98 +65,6 @@ fn hand_field(p: math.Vec3) -> f32 {
     d
 }
 
-fn field_slope(p: math.Vec3) -> math.Vec3 {
-    let e=0.0007f32
-    xyz(hand_field(p.add(xyz(e,0.0,0.0)))-hand_field(p.sub(xyz(e,0.0,0.0))),
-        hand_field(p.add(xyz(0.0,e,0.0)))-hand_field(p.sub(xyz(0.0,e,0.0))),
-        hand_field(p.add(xyz(0.0,0.0,e)))-hand_field(p.sub(xyz(0.0,0.0,e)))).normalize_or_zero()
-}
-
-fn field_point(x: u64,y: u64,z: u64) -> math.Vec3 {xyz(x.to_f32(),y.to_f32(),z.to_f32()).scale(CELL).add(FIELD_LOW)}
-
-struct Skin {
-    at: Vec<math.Vec3> = []
-    out: Vec<math.Vec3> = []
-    uv: Vec<math.Vec2> = []
-    // How open each spot is to the light, from 0 to 1. It travels as the length of the normal.
-    open: Vec<f32> = []
-    // Three bones for every vertex.
-    bones: Vec<u32> = []
-    weights: Vec<f32> = []
-    indices: Vec<u32> = []
-}
-
-/// Surface nets: one vertex in every cell the surface crosses, pulled onto the surface itself.
-fn Skin.make(mut s: Skin) {
-    let values: Vec<f32> = Vec.with_capacity(FIELD_X*FIELD_Y*FIELD_Z)
-    for z in 0..FIELD_Z { for y in 0..FIELD_Y { for x in 0..FIELD_X { values.push(hand_field(field_point(x,y,z))) } } }
-    let cells: Vec<u32> = Vec.filled(values.len(),0xffffffffu32)
-    let row=FIELD_X
-    let slab=FIELD_X*FIELD_Y
-    for z in 0..FIELD_Z-1 { for y in 0..FIELD_Y-1 { for x in 0..FIELD_X-1 {
-        let c=z*slab+y*row+x
-        let sum=math.Vec3.ZERO
-        let n=0.0f32
-        for axis in 0..3u64 { for k in 0..4u64 {
-            // The four edges of the cell along this axis.
-            let u=(k&1)
-            let v=(k>>1)
-            let (dx,dy,dz)=match axis {0=>(0u64,u,v),1=>(u,0u64,v),_=>(u,v,0u64)}
-            let from=c+dx+dy*row+dz*slab
-            let step=match axis {0=>1u64,1=>row,_=>slab}
-            let a=values[from]
-            let b=values[from+step]
-            if (a<0.0)==(b<0.0) {continue}
-            let t=a/(a-b)
-            let p=field_point(x+dx,y+dy,z+dz)
-            sum=sum.add(p.add(match axis {0=>xyz(t*CELL,0.0,0.0),1=>xyz(0.0,t*CELL,0.0),_=>xyz(0.0,0.0,t*CELL)}))
-            n+=1.0
-        } }
-        if n==0.0 {continue}
-        let p=sum.scale(1.0/n)
-        for _ in 0..3u64 {p=p.sub(field_slope(p).scale(hand_field(p)*0.9))}
-        cells[c]=s.at.len().to_u32()
-        s.at.push(p)
-    } } }
-    for z in 1..FIELD_Z-1 { for y in 1..FIELD_Y-1 { for x in 1..FIELD_X-1 {
-        let c=z*slab+y*row+x
-        for axis in 0..3u64 {
-            let (step,u,v)=match axis {0=>(1u64,row,slab),1=>(row,slab,1u64),_=>(slab,1u64,row)}
-            let inside=values[c]<0.0
-            if inside==(values[c+step]<0.0) {continue}
-            let q=[cells[c-u-v],cells[c-v],cells[c],cells[c-u]]
-            let order=if inside {[0u64,1,2,0,2,3]} else {[0u64,2,1,0,3,2]}
-            for i in order {s.indices.push(q[i])}
-        }
-    } } }
-    // Spread the vertices evenly over the surface, so light runs along a finger without a ripple.
-    for _ in 0..5u64 {
-        let sums: Vec<math.Vec3> = Vec.filled(s.at.len(),math.Vec3.ZERO)
-        let counts: Vec<f32> = Vec.filled(s.at.len(),0.0f32)
-        for i in 0..s.indices.len() {
-            let a=s.indices[i].to_u64()
-            let b=s.indices[if i%3==2 {i-2} else {i+1}].to_u64()
-            sums[a]=sums[a].add(s.at[b])
-            counts[a]+=1.0
-        }
-        for i in 0..s.at.len() {
-            let p=s.at[i].lerp(sums[i].scale(1.0/std.f32.max(counts[i],1.0)),0.6)
-            for _ in 0..2u64 {p=p.sub(field_slope(p).scale(hand_field(p)*0.9))}
-            s.at[i]=p
-        }
-    }
-    for i in 0..s.at.len() {
-        let p=s.at[i]
-        let n=field_slope(p)
-        s.out.push(n)
-        s.uv.push(math.Vec2.new(p.x+if n.z>0.0 {1.0} else {0.0},p.y))
-        let near=clamp(hand_field(p.add(n.scale(0.006)))/0.006,0.0,1.0)
-        let far=clamp(hand_field(p.add(n.scale(0.016)))/0.016,0.0,1.0)
-        s.open.push(0.25+0.75*near*(0.35+0.65*far))
-        s.attach(p)
-    }
-}
-
 /// Ties a point of the surface to the nearest bones. Neighbouring fingers only share the web between them.
 fn Skin.attach(mut s: Skin,p: math.Vec3) {
     let gaps=[9.0f32;25]
@@ -196,36 +85,18 @@ fn Skin.attach(mut s: Skin,p: math.Vec3) {
         if finger_of(j)!=mine {w*=if root_joint(j) {std.f32.max(share,0.0)} else {share*0.35}}
         weigh[j]=w
     }
-    let total=0.0f32
-    let picks=[0u32;3]
-    let parts=[0.0f32;3]
-    for i in 0..3u64 {
-        let best=1u64
-        for j in 1..25u64 {if weigh[j]>weigh[best] {best=j}}
-        picks[i]=best.to_u32()
-        // A trace of a bone costs as much to bend as a whole one.
-        parts[i]=if i>0 && weigh[best]<total*0.03 {0.0} else {weigh[best]}
-        total+=parts[i]
-        weigh[best]=0.0
-    }
-    for i in 0..3u64 {
-        s.bones.push(picks[i])
-        s.weights.push(parts[i]/total)
-    }
+    s.pick(mut weigh)
 }
 
-@derive(Copy)
-struct Bend {
-    x: math.Vec3 = math.Vec3.ZERO
-    y: math.Vec3 = math.Vec3.ZERO
-    z: math.Vec3 = math.Vec3.ZERO
-    p: math.Vec3 = math.Vec3.ZERO
+/// The glove itself, tied to the bones of the open hand.
+fn Skin.make(mut s: Skin) {
+    // Room for the open hand, from below the wrist to past the middle finger.
+    s.sculpt(Clay {low:xyz(-0.105,-0.051,-0.046),cell:0.0054,nx:34,ny:47,nz:15})
+    for i in 0..s.at.len() {
+        s.uv.push(math.Vec2.new(s.at[i].x+if s.out[i].z>0.0 {1.0} else {0.0},s.at[i].y))
+        s.attach(s.at[i])
+    }
 }
-
-fn stretched(q: math.Quat,e: math.Vec3,size: f32,dir: math.Vec3,longer: f32) -> math.Vec3 {
-    q.mul_vec3(e.scale(size).add(dir.scale(e.dot(dir)*longer)))
-}
-fn across(v: math.Vec3,n: math.Vec3) -> math.Vec3 {v.sub(n.scale(v.dot(n)))}
 
 fn mirrored(v: math.Vec3,left: bool) -> math.Vec3 {if left {xyz(-v.x,v.y,v.z)} else {v}}
 
@@ -263,44 +134,7 @@ fn bends(p: [math.Vec3;25],left: bool) -> [Bend;25] {
 }
 
 /// Writes the bent glove around the wrist, in the layout of a streamed mesh.
-fn Skin.bend(s: Skin,p: [math.Vec3;25],left: bool,mut verts: [f32]) {
-    let b=bends(p,left)
-    let flip=if left {-1.0f32} else {1.0}
-    let n=s.at.len()
-    for i in 0..n {
-        let m=Bend {}
-        for k in 0..3u64 {
-            let w=s.weights[i*3+k]
-            if w==0.0 {continue}
-            let c=b[s.bones[i*3+k].to_u64()]
-            m.x=m.x.add(c.x.scale(w))
-            m.y=m.y.add(c.y.scale(w))
-            m.z=m.z.add(c.z.scale(w))
-            m.p=m.p.add(c.p.scale(w))
-        }
-        let v=s.at[i]
-        let o=s.out[i]
-        let at=i*bxr.abi.VERTEX_STRIDE
-        verts[at]=(m.x.x*v.x+m.y.x*v.y+m.z.x*v.z+m.p.x)*flip
-        verts[at+1]=m.x.y*v.x+m.y.y*v.y+m.z.y*v.z+m.p.y
-        verts[at+2]=m.x.z*v.x+m.y.z*v.y+m.z.z*v.z+m.p.z
-        let q=xyz(m.x.x*o.x+m.y.x*o.y+m.z.x*o.z,m.x.y*o.x+m.y.y*o.y+m.z.y*o.z,m.x.z*o.x+m.y.z*o.y+m.z.z*o.z).normalize_or_zero().scale(s.open[i])
-        verts[at+3]=q.x*flip
-        verts[at+4]=q.y
-        verts[at+5]=q.z
-        verts[at+6]=s.uv[i].x
-        verts[at+7]=s.uv[i].y
-    }
-}
-
-/// The triangles, which never change. A mirrored hand winds the other way.
-fn Skin.join(s: Skin,left: bool,mut indices: [u32]) {
-    for i in 0..s.indices.len()/3 {
-        indices[i*3]=s.indices[i*3]
-        indices[i*3+1]=s.indices[i*3+if left {2} else {1}]
-        indices[i*3+2]=s.indices[i*3+if left {1} else {2}]
-    }
-}
+fn Skin.bend(s: Skin,p: [math.Vec3;25],left: bool,mut verts: [f32]) {s.warp(bends(p,left),left,mut verts)}
 
 /// How the fingers of a controller hand close: the thumb, the pointing finger and the other three.
 @derive(Copy)

@@ -32,6 +32,11 @@ const EDGES: u32 = PROP+FINISH_COUNT*2
 // Kid leather, and the dark between two places.
 const KID: u32 = EDGES+1
 const VEIL: u32 = EDGES+2
+const SKIN_TONE: u32 = VEIL+1
+const HAIR_TONE: u32 = VEIL+2
+const EYE: u32 = VEIL+3
+// Two sets of clothes for each of two clients.
+const CLOTHES: u32 = VEIL+4
 const CONE: u32 = 20
 const CARD: u32 = 21
 const TOAST: u32 = 22
@@ -39,6 +44,19 @@ const LABEL: u32 = 23
 const LABELS: u32 = 32
 const CUFF: u32 = LABEL+LABELS+1
 const GLOVES: u32 = CUFF+1
+// Six still hands, then clothes, clothes, head and hair of two clients.
+const PALMS: u32 = GLOVES+2
+const CAST: u32 = PALMS+6
+const SMILE: u32 = CAST+8
+const STAR: u32 = SMILE+1
+// Three folders printed side by side, then the dust sheets.
+const FOLIO: u32 = STAR+1
+const SHEETS: u32 = FOLIO+3
+const COTTON: u32 = CLOTHES+4
+const COAT: u32 = SHEETS+8
+const WET_COAT: u32 = COTTON+1
+const CRACK: u32 = COAT+1
+const DUST: u32 = WET_COAT+1
 const MARK: u32 = FINISH_COUNT*2
 const PANEL: u32 = MARK+1
 const LATTICE: u32 = MARK+2
@@ -176,6 +194,18 @@ fn materials(mut w: bxr.World) {
     let _ = w.mesh(tunnel())
     let _ = w.mesh(cuff())
     for _ in 0..2u64 { let _ = w.stream_mesh(GLOVE_VERTS,GLOVE_WORDS,0.34) }
+    for _ in 0..HANDFULS { let _ = w.mesh(bxr.geo.quad(0.01,0.01)) }
+    for _ in 0..2u64 {
+        let _ = w.stream_mesh(TOP_VERTS,FIGURE_WORDS,1.4)
+        let _ = w.stream_mesh(LEGS_VERTS,FIGURE_WORDS,1.4)
+        for _ in 0..2u64 { let _ = w.mesh(bxr.geo.quad(0.01,0.01)) }
+    }
+    let _ = w.mesh(smile())
+    let _ = w.mesh(star())
+    for i in 0..3u64 { let _ = w.mesh(printed(i.to_f32()*342.0,0.0,340.0,420.0)) }
+    for _ in 0..MAX_SHEETS { let _ = w.stream_mesh(THREADS,SHEET_WORDS,3.2) }
+    let _ = w.stream_mesh(COAT_POINTS,COAT_WORDS,9.0)
+    let _ = w.mesh(crack())
     finishes(mut w,0.0)
     let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(2.0) })
     let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
@@ -189,6 +219,92 @@ fn materials(mut w: bxr.World) {
     let _ = w.material(bxr.Material { shade: bxr.abi.SHADE_GRID, color: math.Vec3.ZERO, layer: 15, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE, params: math.Vec4.new(0.00005,0.00005,0.41,0.6) })
     let _ = w.material(bxr.Material { roughness: 0.5, params: math.Vec4.new(50.0,0.62,0.0,1.0) })
     let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.ZERO, layer: 15, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
+    let _ = w.material(bxr.Material { roughness: 0.52, params: math.Vec4.new(51.0,0.32,0.0,1.0) })
+    let _ = w.material(bxr.Material { roughness: 0.46, params: math.Vec4.new(52.0,0.3,0.0,1.0) })
+    let _ = w.material(bxr.Material { roughness: 0.14, params: math.Vec4.new(28.0,0.5,0.0,1.0) })
+    for _ in 0..4u64 { let _ = w.material(worn(1)) }
+    let _ = w.material(bxr.Material {roughness:0.9,flags:bxr.abi.MATF_TWO_SIDED,params:math.Vec4.new(1.0,0.12,2.0,1.0)})
+    let _ = w.material(bxr.Material {flags:bxr.abi.MATF_BLEND,params:math.Vec4.new(0.0,0.0,1.0,1.0)})
+    let _ = w.material(bxr.Material {shade:0,texture:3,flags:bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE | bxr.abi.MATF_TWO_SIDED,layer:9,params:math.Vec4.new(0.0,0.0,0.0,7.0)})
+}
+
+/// Cloth whose pattern moves with whoever wears it.
+fn worn(finish: u32) -> bxr.Material {
+    bxr.Material {roughness:if finish==3 {0.5} else {0.86},params:math.Vec4.new(finish.to_f32(),0.32,2.0,1.0)}
+}
+
+/// Jagged lines that run out from one blow, wide at the middle and gone at the ends.
+fn crack() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..9u32 {
+        let a=(i.to_f32()+0.7*unit(i+3))*2.0*PI/9.0
+        let far=0.2+0.3*unit(i*5+1)
+        let x=0.0f32
+        let y=0.0f32
+        let last=0u32
+        for j in 0..=6u32 {
+            let t=j.to_f32()/6.0
+            let wide=0.006*(1.0-t)*(0.7+0.6*unit(i*7+j))+0.0004
+            let bend=a+(unit(i*11+j*3)-0.5)*1.5
+            let sx= -std.f32.sin(a)*wide
+            let sy=std.f32.cos(a)*wide
+            let b=m.vertex(xyz(x-sx,y-sy,0.0),xyz(0.0,0.0,1.0),0.0,0.0)
+            let _=m.vertex(xyz(x+sx,y+sy,0.0),xyz(0.0,0.0,1.0),0.0,0.0)
+            if j>0 {
+                m.triangle(last,b,b+1)
+                m.triangle(last,b+1,last+1)
+            }
+            last=b
+            x+=std.f32.cos(bend)*far/6.0
+            y+=std.f32.sin(bend)*far/6.0
+        }
+    }
+    m
+}
+
+/// A thin line that curves up at both ends. Its height is the bend, so a flat one is a straight mouth.
+fn smile() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=14u64 {
+        let u=i.to_f32()/7.0-1.0
+        let thin=0.05*std.f32.sqrt(1.0-0.94*u*u)
+        for j in 0..=8u64 {
+            let a=j.to_f32()*PI/4.0
+            let n=xyz(0.0,std.f32.cos(a),std.f32.sin(a))
+            // The normal's length is a fixed one, since the height changes with the mood.
+            let b=m.vertex(xyz(u*0.5,u*u-0.5,0.0).add(xyz(0.0,0.0,n.z*thin-0.2*u*u)),n,n.y*thin,0.0)
+            if i>0 && j>0 {
+                m.triangle(b-10,b-1,b)
+                m.triangle(b-10,b,b-9)
+            }
+        }
+    }
+    m
+}
+
+/// A plump five-pointed star, facing both ways.
+fn star() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..10u64 {
+        for side in 0..2u64 {
+            let z=if side==0 {0.13f32} else {-0.13}
+            let a=star_point(i)
+            let b=star_point((i+1)%10)
+            let c=xyz(0.0,0.0,z)
+            let n=if side==0 {b.sub(a).cross(c.sub(a))} else {c.sub(a).cross(b.sub(a))}
+            n=n.normalize_or_zero()
+            let i0=m.vertex(a,n,0.0,0.0)
+            let i1=m.vertex(b,n,0.0,0.0)
+            let i2=m.vertex(c,n,0.0,0.0)
+            if side==0 {m.triangle(i0,i1,i2)} else {m.triangle(i0,i2,i1)}
+        }
+    }
+    m
+}
+fn star_point(i: u64) -> math.Vec3 {
+    let a=i.to_f32()*PI/5.0
+    let r=if i%2==0 {0.5f32} else {0.23}
+    xyz(-r*std.f32.sin(a),r*std.f32.cos(a),0.0)
 }
 
 /// One rectangle of the sign sheet, in its pixels, on a unit quad.

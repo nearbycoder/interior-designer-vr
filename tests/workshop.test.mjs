@@ -199,7 +199,8 @@ test('workshop capacity counts part instances, releases space and enforces caree
 test('headset workshop trials, editing and cancellation do not affect billing or undo',async()=>{
   const g=await empty(),a={g,plan:g.read(),library:{signatures:[]},get selected(){return this.plan.pieces.find(v=>v.id===g.status().selected)},sync(){this.plan=g.read()},savePrefs(){},fail(code){assert.fail('Unexpected rejection '+code)}}
   const frame=rig(g)
-  frame();frame()
+  // The tray settles in front of the player over the first few frames.
+  for(let i=0;i<30;i++)frame()
   const before=frame()[OUT_INSTANCES]
   const b=new ImmersiveWorkshop(a)
   assert.equal(b.code,0)

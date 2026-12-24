@@ -109,6 +109,7 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.head=f.head
     g.xr.rig=w.rig
     g.lesson_frame(mut w,f)
+    g.visit_frame(mut w,dt)
     // The day follows the hand a few times a second. Every redraw also renews the cached sunlight.
     if g.xr.tray.sun<2 {
         g.xr.tray.clock+=dt
@@ -120,8 +121,13 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         g.float(mut w,dt)
         g.breathe(mut w,dt)
         g.lay_lesson()
+        g.lay_visit()
+        g.move_cast(mut w,dt)
         g.xr.lay_ruler()
-        g.xr.chips(mut w,dt,if g.view==0 {0.0} else {g.anchor.pos.y})
+        let floor=if g.view==0 {0.0f32} else {g.anchor.pos.y}
+        g.xr.chips(mut w,dt,floor)
+        g.stagger(mut w,dt)
+        g.xr.wreckage.fall(mut w,dt,floor,g.xr.head.pos,if g.time>7.0 && g.time<18.0 {0.62} else {0.2})
     }
 }
 
@@ -138,6 +144,12 @@ fn Game.interact(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     if g.xr.hold.hand<2 { let k=g.xr.hold.hand; g.holding(mut w,f); g.locomotion(mut w,f,k); return }
     if g.xr.model_hand<2 { g.move_model(g.xr.model_hand); return }
     if g.showing_draft { g.locomotion(mut w,f); return }
+    if g.attending() {
+        if g.xr.visit.scene==COVER {g.unveil(mut w,clamp(f.dt,0.0,0.06))}
+        if g.xr.visit.scene==HELLO {let _=g.tray_input(mut w,f)} else {for k in 0..2u64 {g.xr.tray.hot[k].item=0}}
+        g.locomotion(mut w,f)
+        return
+    }
     if g.tray_input(mut w,f) {
         if g.xr.shelf.hand<2 {g.locomotion(mut w,f,g.xr.shelf.hand)}
         return

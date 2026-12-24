@@ -1,0 +1,303 @@
+/// What is left when something breaks. A piece comes apart into its own boards, cushions and legs, a wall
+/// into plaster and laths. Until then every blow leaves its mark: things stagger, loosen and crack.
+namespace maison
+
+const SHARDS: u64 = 56
+const PUFFS: u64 = 12
+const CRACKS: u64 = 4
+
+@derive(Copy)
+struct Shard {
+    pos: math.Vec3 = math.Vec3.ZERO
+    vel: math.Vec3 = math.Vec3.ZERO
+    rot: math.Quat = math.Quat.IDENTITY
+    axis: math.Vec3 = math.Vec3.Y
+    rate: f32 = 0.0
+    size: math.Vec3 = math.Vec3.ONE
+    mesh: u32 = 0
+    material: u32 = 0
+    color: u32 = 0
+    round: f32 = 0.0
+    life: f32 = 0.0
+    scale: f32 = 1.0
+}
+
+@derive(Copy)
+struct Puff {
+    pos: math.Vec3 = math.Vec3.ZERO
+    vel: math.Vec3 = math.Vec3.ZERO
+    size: f32 = 0.0
+    life: f32 = 0.0
+    long: f32 = 1.0
+    turn: f32 = 0.0
+    color: u32 = 0
+}
+
+@derive(Copy)
+struct Loose {
+    e: bxr.Entity
+    pos: math.Vec3
+    rot: math.Quat
+}
+
+struct Wreckage {
+    shards: [Shard;56] = [Shard {};56]
+    puffs: [Puff;12] = [Puff {};12]
+    cracks: [bxr.input.Pose;4] = [bxr.input.Pose.IDENTITY;4]
+    wall: u32 = 0
+    split: [f32;4] = [0.0f32;4]
+    bits: Vec<bxr.Entity> = []
+    next: u64 = 0
+    puff: u64 = 0
+    // The piece that was hit and where its parts stood before that.
+    wound: u32 = 0
+    parts: Vec<Loose> = []
+    foot: math.Vec3 = math.Vec3.ZERO
+    axis: math.Vec3 = math.Vec3.X
+    hits: u32 = 0
+    time: f32 = 9.0
+}
+
+fn Wreckage.spawn(mut h: Wreckage,mut w: bxr.World) {
+    h.bits.clear()
+    h.parts.clear()
+    for i in 0..SHARDS+PUFFS+CRACKS {
+        let e=if i<SHARDS {w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:PROP},math.Vec3.ZERO)}
+            else if i<SHARDS+PUFFS {w.spawn(bxr.MeshId {raw:QUAD},bxr.MaterialId {raw:DUST},math.Vec3.ZERO)}
+            else {w.spawn(bxr.MeshId {raw:CRACK},bxr.MaterialId {raw:PROP},math.Vec3.ZERO)}
+        w.set_pickable(e,false)
+        w.set_shown(e,false)
+        h.bits.push(e)
+    }
+}
+
+fn Wreckage.throw(mut h: Wreckage,s: Shard) {
+    h.shards[h.next]=s
+    h.next=(h.next+1)%SHARDS
+}
+
+fn Wreckage.smoke(mut h: Wreckage,at: math.Vec3,count: u64,size: f32,color: u32,seed: u32) {
+    for i in 0..count.to_u32() {
+        let a=unit(seed+i*3)*2.0*PI
+        let b=unit(seed+i*5+41)
+        h.puffs[h.puff]=Puff {
+            pos:at.add(xyz(std.f32.cos(a)*b,0.6*(unit(seed+i)-0.5),std.f32.sin(a)*b).scale(size*0.5)),
+            vel:xyz(std.f32.cos(a)*(0.2+0.5*b),0.15+0.3*b,std.f32.sin(a)*(0.2+0.5*b)).scale(size),
+            size:size*(0.7+0.6*b),life:0.9+0.7*b,long:0.9+0.7*b,turn:a,color
+        }
+        h.puff=(h.puff+1)%PUFFS
+    }
+}
+
+/// Everything in the air falls, spins, bounces and is gone before it is in the way.
+fn Wreckage.fall(mut h: Wreckage,mut w: bxr.World,dt: f32,floor: f32,head: math.Vec3,bright: f32) {
+    if h.bits.len()<SHARDS+PUFFS+CRACKS {return}
+    for i in 0..SHARDS {
+        let s=h.shards[i]
+        if s.life<=0.0 {continue}
+        s.life-=dt
+        let e=h.bits[i]
+        if s.life<=0.0 {h.shards[i]=s;w.set_shown(e,false);continue}
+        s.vel.y-=9.2*dt*s.scale
+        s.pos=s.pos.add(s.vel.scale(dt))
+        let q=math.Quat.from_axis_angle(s.axis,s.rate*dt).mul(s.rot)
+        s.rot=q.nlerp(q,0.5)
+        // Half its height as it lies now.
+        let tall=(s.rot.mul_vec3(xyz(s.size.x,0.0,0.0)).y.abs()+s.rot.mul_vec3(xyz(0.0,s.size.y,0.0)).y.abs()+s.rot.mul_vec3(xyz(0.0,0.0,s.size.z)).y.abs())*0.5
+        if s.pos.y<floor+tall {
+            s.pos.y=floor+tall
+            let hard=s.vel.y< -1.0*s.scale
+            s.vel=xyz(s.vel.x*0.62,if hard {-s.vel.y*0.3} else {0.0},s.vel.z*0.62)
+            s.rate*=if hard {0.55} else {std.f32.exp(-dt*14.0)}
+        }
+        h.shards[i]=s
+        w.set_look(e,bxr.MeshId {raw:s.mesh},bxr.MaterialId {raw:s.material})
+        w.set_pos(e,s.pos)
+        w.set_rot(e,s.rot)
+        let k=std.f32.smoothstep(0.0,0.34,s.life)
+        w.set_scale(e,s.size.scale(std.f32.max(k,0.01)))
+        w.set_param(e,s.round*k)
+        w.set_color(e,s.color)
+        w.set_shown(e,true)
+    }
+    for i in 0..PUFFS {
+        let p=h.puffs[i]
+        let e=h.bits[SHARDS+i]
+        if p.life<=0.0 {continue}
+        p.life-=dt
+        p.vel=p.vel.scale(std.f32.exp(-dt*2.6))
+        p.pos=p.pos.add(p.vel.scale(dt))
+        h.puffs[i]=p
+        w.set_shown(e,p.life>0.0)
+        if p.life<=0.0 {continue}
+        let t=1.0-p.life/p.long
+        let to=head.sub(p.pos)
+        w.set_pos(e,p.pos)
+        w.set_rot(e,math.Quat.from_rotation_y(bxr.input.heading_of(to.scale(-1.0))).mul(math.Quat.from_rotation_z(p.turn+t*0.6)))
+        w.set_scale(e,math.Vec3.splat(p.size*(0.5+1.3*std.f32.sqrt(t))))
+        let near=clamp((to.length()-0.35)*2.0,0.0,1.0)
+        let c=lerp_color(0x000000,p.color,bright)
+        w.set_color(e,(tint(c)&0xffffff) | (uint(190.0*(1.0-t)*(1.0-t)*std.f32.min(1.0,t*14.0)*near,255)<<24))
+    }
+    for i in 0..CRACKS {
+        let e=h.bits[SHARDS+PUFFS+i]
+        w.set_shown(e,h.split[i]>0.0)
+        if h.split[i]<=0.0 {continue}
+        w.set_pos(e,h.cracks[i].pos)
+        w.set_rot(e,h.cracks[i].rot)
+        w.set_scale(e,xyz(h.split[i],h.split[i],1.0))
+        w.set_color(e,tint(lerp_color(h.wall,0x2c241e,0.72)))
+    }
+}
+
+fn Wreckage.mend(mut h: Wreckage) {h.split=[0.0f32;4]}
+
+/// The parts of a piece the way they are drawn now.
+fn Game.examine(g: Game,w: bxr.World,id: u32) -> Vec<Loose> {
+    let out: Vec<Loose> = []
+    for i in 0..g.drawing.handles.len() {
+        if g.drawing.owners[i]!=id {continue}
+        let e=g.drawing.handles[i]
+        out.push(Loose {e,pos:w.pos(e),rot:w.rot(e)})
+    }
+    out
+}
+
+/// A blow knocks a piece back on its feet. Every one leaves it a little more crooked.
+fn Game.stagger(mut g: Game,mut w: bxr.World,dt: f32) {
+    let id=if g.xr.wreck.hits>0 && g.xr.wreck.id<SURFACE_ID {g.xr.wreck.id} else {0u32}
+    if g.xr.wreckage.wound!=id {
+        // Whatever was left alone stands up straight again.
+        for p in g.xr.wreckage.parts {
+            w.set_pos(p.e,p.pos)
+            w.set_rot(p.e,p.rot)
+        }
+        g.xr.wreckage.parts.clear()
+        g.xr.wreckage.wound=id
+    }
+    if id==0 {return}
+    if g.xr.wreckage.parts.len()==0 {
+        g.xr.wreckage.parts=g.examine(w,id)
+        g.xr.wreckage.time=std.f32.min(g.xr.wreckage.time,0.7)
+    }
+    if g.xr.wreckage.time>0.9 {return}
+    g.xr.wreckage.time+=dt
+    let t=g.xr.wreckage.time
+    let hits=g.xr.wreckage.hits
+    let lean=0.022*hits.to_f32()+0.085*std.f32.exp(-6.5*t)*std.f32.sin(t*31.0)
+    let turn=math.Quat.from_axis_angle(g.xr.wreckage.axis,lean)
+    let foot=g.xr.wreckage.foot
+    for i in 0..g.xr.wreckage.parts.len() {
+        let p=g.xr.wreckage.parts[i]
+        let k=i.to_u32()
+        let slack=0.03*hits.to_f32()
+        let own=orientation((unit(k*3+1)-0.5)*slack*57.0,(unit(k*3+2)-0.5)*slack*40.0,(unit(k*3+5)-0.5)*slack*57.0)
+        w.set_pos(p.e,foot.add(turn.mul_vec3(p.pos.sub(foot))))
+        w.set_rot(p.e,turn.mul(p.rot).mul(own))
+    }
+}
+
+/// A piece flies apart into the parts it was drawn with.
+fn Game.burst(mut g: Game,mut w: bxr.World,id: u32,at: math.Vec3,scale: f32) {
+    let parts=g.examine(w,id)
+    if parts.len()==0 {return}
+    let every=std.num.max(1u64,(parts.len()+37)/38)
+    let away=xyz(at.x-g.xr.head.pos.x,0.0,at.z-g.xr.head.pos.z).normalize_or_zero()
+    let n=0u64
+    for i in 0..parts.len() {
+        if i%every!=0 || n>=SHARDS {continue}
+        let e=parts[i].e
+        let size=w.scale(e)
+        let rot=parts[i].rot
+        let pos=parts[i].pos
+        let seed=g.xr.wreck.seed+i.to_u32()*17
+        let mesh=w.mesh_of(e).raw
+        let most=std.f32.max(size.x,std.f32.max(size.y,size.z))
+        // A long board snaps in two.
+        let halves=if mesh is BLOCK | ROUND && most>0.5*scale && n+1<SHARDS {2u64} else {1}
+        for j in 0..halves {
+            let s=size
+            let p=pos
+            if halves==2 {
+                let side=if j==0 {-0.25f32} else {0.25}
+                let off=if s.x==most {s.x*=0.5;xyz(most*side,0.0,0.0)} else if s.y==most {s.y*=0.5;xyz(0.0,most*side,0.0)} else {s.z*=0.5;xyz(0.0,0.0,most*side)}
+                p=p.add(rot.mul_vec3(off))
+            }
+            let k=seed+j.to_u32()*7
+            let out=p.sub(at)
+            let far=out.length()
+            let push=out.normalize_or_zero().scale(0.5+1.1*unit(k)).add(away.scale(0.5+0.7*unit(k+1))).add(xyz(0.0,1.1+1.5*unit(k+2),0.0))
+            let axis=xyz(unit(k+3)-0.5,unit(k+4)-0.5,unit(k+5)-0.5).normalize_or_zero()
+            g.xr.wreckage.throw(Shard {
+                pos:p,vel:push.scale(scale/(1.0+0.35*far/scale)),rot,axis,rate:(3.0+9.0*unit(k+6))/(1.0+1.6*most/scale),
+                size:s,mesh,material:w.material_of(e).raw,color:w.color(e) | 0xff000000,round:std.f32.min((if w.color(e)>>24==255 || most>0.3*scale {0.06f32} else {0.02})*scale,0.34*std.f32.min(s.x,std.f32.min(s.y,s.z))),
+                life:1.25+0.85*unit(k+8),scale
+            })
+            n+=1
+        }
+    }
+    g.xr.wreck.seed+=977
+}
+
+/// Plaster and laths come out of a wall.
+fn Game.crumble(mut g: Game,at: math.Vec3,facing: math.Quat,color: u32) {
+    let front=facing.mul_vec3(xyz(0.0,0.0,1.0))
+    for i in 0..34u32 {
+        let k=g.xr.wreck.seed+i*13
+        let lath=i%6==0
+        let s=0.06+0.2*unit(k)*unit(k+1)
+        let p=at.add(facing.mul_vec3(xyz((unit(k+2)-0.5)*0.95,(unit(k+3)-0.5)*1.5,0.03)))
+        if p.y<0.1 {p.y=0.1+0.3*unit(k+4)}
+        let side=if unit(k+5)>0.3 {1.0f32} else {-0.8}
+        g.xr.wreckage.throw(Shard {
+            pos:p,vel:front.scale(side*(0.6+1.5*unit(k+6))).add(facing.mul_vec3(xyz((unit(k+7)-0.5)*1.6,0.6+1.4*unit(k+8),0.0))),
+            rot:facing.mul(orientation(unit(k+9)*50.0,unit(k+10)*40.0,unit(k+11)*360.0)),
+            axis:xyz(unit(k+12)-0.5,unit(k+13)-0.5,unit(k+14)-0.5).normalize_or_zero(),rate:3.0+7.0*unit(k+15),
+            size:if lath {xyz(0.036,0.34+0.4*unit(k+16),0.018)} else {xyz(s,s*(0.55+0.5*unit(k+17)),0.028+0.02*unit(k+18))},
+            mesh:BLOCK,material:PROP+if lath {5} else {0},color:tint(if lath {0xa58459} else {lerp_color(color,0xe9e2d6,if i%3==0 {0.05} else {0.75})}),
+            life:1.5+0.9*unit(k+19)
+        })
+    }
+    g.xr.wreck.seed+=701
+}
+
+test "a sofa breaks into its own parts, which all come to rest and go" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    assert g.begin(CREATIVE,0,0,0,0,99)==0
+    g.xr.active=true
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_MODE]=bxr.abi.MODE_VR.to_f32()
+    words[bxr.abi.IN_HEAD+1]=1.6
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    for _ in 0..3u64 {g.prepare_xr(mut w,f);update(mut g,mut w,f)}
+    let id=0u32
+    for v in g.plan.pieces {if v.mount()==0 && v.w>1.4 && id==0 {id=v.id}}
+    assert id!=0
+    let parts=g.examine(w,id)
+    assert parts.len()>5
+    let before=w.pos(parts[0].e)
+    g.xr.wreck.id=id
+    g.xr.wreck.hits=1
+    g.xr.wreckage.hits=1
+    g.xr.wreckage.time=0.0
+    g.xr.wreckage.foot=xyz(before.x,0.0,before.z+0.3)
+    for _ in 0..5u64 {g.stagger(mut w,0.011)}
+    let moved=false
+    for p in parts {if w.pos(p.e).sub(p.pos).length()>0.001 {moved=true}}
+    assert moved
+    // Left alone, it is as it was.
+    g.xr.wreck.hits=0
+    g.stagger(mut w,0.011)
+    for p in parts {assert w.pos(p.e).sub(p.pos).length()<0.0001}
+    g.burst(mut w,id,before,1.0)
+    let flying=0u32
+    for s in g.xr.wreckage.shards {if s.life>0.0 {flying+=1}}
+    assert flying>=6
+    for _ in 0..260u64 {
+        g.xr.wreckage.fall(mut w,0.0111,0.0,xyz(0.0,1.6,0.0),1.0)
+        for s in g.xr.wreckage.shards {assert std.f32.is_finite(s.pos.length()) && s.pos.y> -0.01}
+    }
+    for s in g.xr.wreckage.shards {assert s.life<=0.0}
+}

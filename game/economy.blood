@@ -187,7 +187,7 @@ fn Game.settle(mut g: Game) -> u32 {
         g.firm.flips += 1
     }
     if professional(g.plan.mode) {
-        g.firm.cash += r.fee
+        g.firm.cash += r.fee+g.tip(r.fee)
         g.firm.projects += 1
         g.firm.reputation += r.rep
     }
@@ -226,4 +226,45 @@ fn Firm.invest(mut f: Firm, what: u32) -> u32 {
     f.cash -= fee
     f.team = f.team | (1u32 << what)
     0
+}
+
+/// The one old piece a client would hate to lose. It is chosen by the project's seed, so it is the same
+/// every time the project is opened.
+fn Game.heirloom(g: Game) -> Option<Piece> {
+    if !professional(g.plan.mode) || g.plan.mode==FLIP {return .None}
+    let n=0u32
+    for v in g.start.pieces {if v.dear() {n+=1}}
+    if n==0 {return .None}
+    let want=mix_seed(g.plan.seed ^ 0x51ab)%n
+    for v in g.start.pieces {
+        if !v.dear() {continue}
+        if want==0 {return .Some(v)}
+        want-=1
+    }
+    .None
+}
+fn Piece.dear(v: Piece) -> bool {v.room==0 && v.mount()==0 && v.original && !v.locked && v.tag() is 1 | 2 | 6 | 7 | 8}
+
+/// 1 still there as it was, 2 restored, 3 gone. 0 when there is nothing to keep.
+fn Game.heirloom_state(g: Game) -> u32 {
+    let .Some(v)=g.heirloom() else {return 0}
+    let .Some(now)=g.plan.find_piece(v.id) else {return 3}
+    if now.original {1} else if now.sku==v.sku {2} else {3}
+}
+
+/// A thank-you on top of the fee. The score stays a matter of design.
+fn Game.tip(g: Game,fee: u32) -> u32 {
+    fee*match g.heirloom_state() {1=>12u32,2=>6,_=>0}/100
+}
+
+test "a client tips for the piece they love, and the amount depends on what became of it" {
+    let g=Game {}
+    assert g.begin(CAREER,0,7,0,0,99)==0
+    let .Some(v)=g.heirloom() else {assert false; return}
+    assert g.heirloom_state()==1 && g.tip(1000)==120
+    let i=g.plan.index(v.id)
+    g.plan.pieces[i].original=false
+    assert g.heirloom_state()==2 && g.tip(1000)==60
+    g.plan.pieces.clear()
+    assert g.heirloom_state()==3 && g.tip(1000)==0
 }

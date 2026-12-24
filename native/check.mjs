@@ -71,11 +71,14 @@ for(const [i,input] of script.entries()){
   hash=mix(hash,words(x.input.subarray(a.IN_HEAD,a.IN_HEAD+7)))
   hash=mix(hash,words(x.input.subarray(a.IN_VIEWS,a.IN_VIEWS+2*a.VIEW_STRIDE)))
 }
+// The host hands over still meshes before the ones that move. The native replay reads them by number.
+const meshes=[]
 x.sync({
-  setMesh(id,vertices,indices){shapes=mix(mix(shapes,words(vertices)),indices)},
+  setMesh(id,vertices,indices){meshes[id]=[words(vertices).slice(),indices.slice()]},
   // The gloves, bent to the last frame's hands.
-  streamMesh(id,vertices,length,indices,count){shapes=mix(mix(shapes,words(vertices.subarray(0,length))),indices.subarray(0,count))},
-  setMaterials(table,count){shapes=mix(shapes,words(table.subarray(0,count*a.MATERIAL_STRIDE)))}
+  streamMesh(id,vertices,length,indices,count){meshes[id]=[words(vertices.subarray(0,length)).slice(),indices.slice(0,count)]},
+  setMaterials(table,count){for(const parts of meshes)for(const part of parts||[])shapes=mix(shapes,part)
+    shapes=mix(shapes,words(table.subarray(0,count*a.MATERIAL_STRIDE)))}
 })
 const result={frames:script.length,instances:x.out[a.OUT_INSTANCES],draws:x.out[a.OUT_DRAWS],
   triangles:x.out[a.OUT_TRIANGLES],meshes:x.out[a.OUT_MESH_COUNT],hash:hex(hash),shapes:hex(shapes)}

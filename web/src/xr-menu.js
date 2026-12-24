@@ -15,6 +15,7 @@ import { openOpening, closeOpening, installOpening, prepareOpening, updateOpenin
 import { directions, spacing, references, allowed, align } from './spacing.js'
 import {tryScheme,changeScheme,closeScheme,openScheme,applyScheme,sources,channels,schemeSamples,groups} from './scheme.js'
 import { Signs } from './signs.js'
+import { Visits } from './visit.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
@@ -48,6 +49,7 @@ export class XRMenu {
     this.visible=false
     this.tool=0
     this.signs=new Signs(this)
+    this.visits=new Visits(this)
     this.aimAt=IN_HANDS+HAND_AIM
     this.handStride=HAND_STRIDE
     this.painted=0
@@ -79,7 +81,7 @@ export class XRMenu {
     a.g.command('comfort',p.reach,p.turn,p.pace,p.eye,p.snap,+p.align,this.tool,b.color,b.finish,b.trim,p.xrScale,+!!p.quickPaint,p.arm,+!p.edges)
     this.refresh()
   }
-  projectChanged(concept=false) {
+  projectChanged(concept=false,fresh=false) {
     if(concept)this.view=4
     this.groups={}
     this.tool=0
@@ -88,6 +90,7 @@ export class XRMenu {
     this.a.g.command('view',this.a.time,this.view,0,0,1)
     this.a.g.command('xr',1)
     this.go(this.a.priced?'brief':'home')
+    this.visits.open(fresh)
   }
   notice(text,type='info'){
     this.tip=text
@@ -176,12 +179,14 @@ export class XRMenu {
         }
         const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening'}[event]
         if(edit){
-          if(!result)a.sync(edit)
+          if(!result){a.sync(edit);this.visits.edited()}
           else a.read()
           if(this.tool===4&&!result)this.tool=0
           if(event===18&&!result)this.go('inspect')
           if(event===19&&!result&&this.page==='inspect')this.go('home')
         }
+        if(event===22)this.visits.reach(x,y)
+        if(event===23)Promise.resolve(this.visits.answer(x)).catch(e=>this.notice(e.message,'error'))
         if(event===21){
           a.g.command('xr',26)
           a.prefs.eye=rounded(a.g.args[0]);a.prefs.arm=rounded(a.g.args[1])
@@ -297,9 +302,9 @@ export class XRMenu {
     this.text((label||'Page')+'   '+(page+1)+' / '+pages,512,y+33,25,grey,'center',600)
     return list.slice(page*n,page*n+n)
   }
-  confirm(title,detail,yes,action){
+  confirm(title,detail,yes,action,other=null){
     this.returnPage=this.page
-    this.dialog={title,detail,yes,action}
+    this.dialog={title,detail,yes,action,other}
     this.go('confirm')
   }
   paint(){
@@ -317,10 +322,10 @@ export class XRMenu {
       this.button(665,14,135,63,'Redo',()=>editor?editor.history(true):a.op('redo'),false,editor?!editor.future.length:!a.status.redo||!a.editable)
       this.button(810,14,182,63,'Put away',()=>this.call(2,0),true)
       if(this.page==='confirm'){
-        const {title,detail,yes,action}=this.dialog
+        const {title,detail,yes,action,other}=this.dialog
         this.text(title,32,167,45,wine)
         this.paragraph(detail,246)
-        this.row(445,[['Cancel',()=>this.go(this.returnPage)],[yes,()=>{this.go(this.returnPage);return action()},true]],96)
+        this.row(445,[['Cancel',()=>this.go(this.returnPage)],...(other?[[other[0],()=>{this.go(this.returnPage);return other[1]()}]]:[]),[yes,()=>{this.go(this.returnPage);return action()},true]],96)
       }else if(this.mood)this.mood.paint()
       else if(this.bench)workshopPanel(this,this.page)
       else if(typeof this['page_'+this.page]==='function')this['page_'+this.page]()
@@ -768,7 +773,7 @@ export class XRMenu {
     this.row(517,[['Back to brief',()=>this.go('brief')],['Design review',()=>this.go('review'),true],['Studio',()=>this.go('home')]])
   }
   page_review(){
-    const {a}=this,r=a.report,p=a.plan,flip=p.mode===2
+    const {a}=this,r=a.report,p=a.plan,c=clients[p.client],flip=p.mode===2
     this.text('Design review    ·    '+r.score+' / 100',32,143,38,wine)
     this.button(667,109,325,64,p.complete?'Client response':'Personal touch',()=>this.go('details'))
     const scores=[['Client requests',r.requirements],['Function',r.function],['Aesthetics',r.beauty],['Budget and time',r.economy],['Client satisfaction',r.delight]]
@@ -783,7 +788,7 @@ export class XRMenu {
     this.text(fee+'    ·    +'+r.rep+' reputation'+(r.award?'    ·    '+awards[r.award]:''),32,458,27,wine)
     if(p.complete)this.row(521,[[a.status.before?'After':'Before',()=>a.op('before',+!a.status.before)],['Portfolio',()=>this.go('projects')],['Next job',()=>this.go('modes'),true]])
     else this.row(522,[['Keep editing',()=>this.go('brief')],...(flip?[['Cancel deal',()=>this.confirm('Cancel the purchase?','Recover 95% of your deposit.','Cancel deal',()=>{if(a.withdraw())this.go('firm')})]]:[]),
-      [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{if(a.portfolio())this.go('review')}),true,!a.editable]])
+      [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{if(a.portfolio())this.go('review')},!flip&&!this.ar&&p.changes?['Invite '+c.name.split(' ')[0]+' in',()=>this.visits.present()]:null),true,!a.editable]])
   }
   page_firm(){
     const {a}=this,f=a.firm

@@ -1,15 +1,20 @@
-/// Rolling paint onto a surface. Patches follow the roller, and once most of the surface is
-/// covered the rest fills in by itself and the finish joins the plan as one edit.
+/// Rolling paint onto a surface. Every pass leaves a wet strip with a ragged edge, and once most of the
+/// surface is covered the rest fills in by itself and the finish joins the plan as one edit.
 namespace maison
 
-const PATCHES: u64 = 192
+// Threads of the grid that carries wet paint, over the largest surface in the game.
+const COAT_POINTS: u64 = 1900
+const COAT_WORDS: u64 = 11000
 
 struct Stroke {
     owner: u32 = 0
     brush: XRBrush = XRBrush {}
-    cols: u64 = 0
-    rows: u64 = 0
-    cells: Vec<u32> = []        // 0 bare, 1 painted, 2 is an opening
+    // Where the lines of the grid run. Some of them lie exactly on the edges of a door or a window.
+    xs: Vec<f32> = []
+    ys: Vec<f32> = []
+    // How covered every point is, and how wet. A point inside an opening is below zero.
+    cover: Vec<f32> = []
+    damp: Vec<f32> = []
     marks: Vec<bxr.Entity> = []
     total: u32 = 0
     done: u32 = 0
@@ -20,6 +25,7 @@ struct Stroke {
     wave: f32 = 0.0
     noise: f32 = 0.0
     refused: bool = false
+    fresh: bool = false
 }
 
 /// Center and axes of one surface: u to the right, v up the wall or towards the south.
@@ -36,6 +42,21 @@ fn Game.drop_stroke(mut g: Game,mut w: bxr.World) {
     g.xr.stroke=Stroke {}
 }
 
+/// Evenly spaced lines from `a` to `b`, with the nearest ones moved onto the two edges of an opening.
+fn lines(a: f32,b: f32,gap: f32,from: f32,to: f32) -> Vec<f32> {
+    let n=std.num.max(3u64,std.f32.round((b-a)/gap).to_u64())
+    let out: Vec<f32> = []
+    for i in 0..=n {out.push(a+(b-a)*i.to_f32()/n.to_f32())}
+    if to-from>gap*1.5 {
+        for edge in [from,to] {
+            if edge<=a+0.01 || edge>=b-0.01 {continue}
+            let i=clamp(std.f32.round((edge-a)/(b-a)*n.to_f32()),1.0,n.to_f32()-1.0).to_u64()
+            out[i]=edge
+        }
+    }
+    out
+}
+
 fn Game.begin_stroke(mut g: Game,mut w: bxr.World,owner: u32) -> u32 {
     g.drop_stroke(mut w)
     let room=((owner-SURFACE_ID)/8).to_u64()
@@ -50,43 +71,88 @@ fn Game.begin_stroke(mut g: Game,mut w: bxr.World,owner: u32) -> u32 {
     if g.plan.budget>0 && test_plan.cost(g.firm)>g.plan.budget {return OVER_BUDGET}
     let r=g.plan.rooms[room]
     let size=extent(r,side)
-    let cell=std.f32.max(0.4,std.f32.sqrt(size.x*size.y/(PATCHES-28).to_f32()))
+    let gap=std.f32.max(0.1,std.f32.sqrt(size.x*size.y/(COAT_POINTS-280).to_f32()))
+    let hole=if side<4 {r.aperture(side.to_u64())} else {Aperture {}}
+    let left=hole.offset-hole.span*0.5
+    let right=hole.offset+hole.span*0.5
     g.xr.stroke.owner=owner
     g.xr.stroke.brush=brush
-    g.xr.stroke.cols=std.num.max(1u64,std.f32.round(size.x/cell).to_u64())
-    g.xr.stroke.rows=std.num.max(1u64,std.f32.round(size.y/cell).to_u64())
-    let hole=if side<4 {r.aperture(side.to_u64())} else {Aperture {}}
-    for j in 0..g.xr.stroke.rows {
-        for i in 0..g.xr.stroke.cols {
-            let p=g.xr.stroke.cell(size,i,j)
-            let open=side<4 && hole.span>0.0 && (p.x-hole.offset).abs()<hole.span*0.5 && p.y>hole.sill && p.y<hole.head
-            g.xr.stroke.cells.push(if open {2} else {1-1})
+    g.xr.stroke.xs=lines(-size.x*0.5,size.x*0.5,gap,left,right)
+    g.xr.stroke.ys=lines(0.0,size.y,gap,if hole.span>0.0 {hole.sill} else {0.0},if hole.span>0.0 {hole.head} else {0.0})
+    for y in g.xr.stroke.ys {
+        for x in g.xr.stroke.xs {
+            let open=hole.span>0.0 && x>left+0.004 && x<right-0.004 && (y>hole.sill+0.004 || hole.sill<0.01) && y<hole.head-0.004
+            g.xr.stroke.cover.push(if open {-1.0} else {0.0})
+            g.xr.stroke.damp.push(0.0)
             if !open {g.xr.stroke.total+=1}
         }
     }
+    g.coat(mut w)
     0
 }
 
-fn Stroke.cell(s: Stroke,size: math.Vec2,i: u64,j: u64) -> math.Vec2 {
-    math.Vec2.new(((i.to_f32()+0.5)/s.cols.to_f32()-0.5)*size.x,((j.to_f32()+0.5)/s.rows.to_f32())*size.y)
-}
-
-fn Game.mark(mut g: Game,mut w: bxr.World,i: u64,j: u64) {
+/// Puts the grid on its surface, in the finish it is going to be.
+fn Game.coat(mut g: Game,mut w: bxr.World) {
     let s=g.xr.stroke.owner-SURFACE_ID
     let r=g.plan.rooms[(s/8).to_u64()]
     let side=s%8
     let size=extent(r,side)
-    let p=g.xr.stroke.cell(size,i,j)
     let at=surface_pose(r,side)
-    let wide=size.x/g.xr.stroke.cols.to_f32()+0.002
-    let high=size.y/g.xr.stroke.rows.to_f32()+0.002
     let brush=g.xr.stroke.brush
-    let e=w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:PROP+brush.finish},at.point(if side<4 {xyz(p.x,p.y,0.0325)} else {xyz(p.x,if side==4 {0.002} else {-0.002},p.y-size.y*0.5)}))
+    let m=w.material_at(bxr.MaterialId {raw:PROP+brush.finish})
+    m.flags=bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE | bxr.abi.MATF_TWO_SIDED
+    m.params.z=1.0
+    w.update_material(bxr.MaterialId {raw:WET_COAT},m)
+    let across=g.xr.stroke.xs.len()
+    let up=g.xr.stroke.ys.len()
+    let mid=if side<4 {size.y*0.5} else {0.0f32}
+    w.write_stream(bxr.MeshId {raw:COAT}) { mut verts,mut indices =>
+        for j in 0..up { for i in 0..across {
+            let k=(j*across+i)*bxr.abi.VERTEX_STRIDE
+            let x=g.xr.stroke.xs[i]
+            let y=g.xr.stroke.ys[j]
+            let p=if side<4 {xyz(x,y-mid,0.0)} else {xyz(x,0.0,y-size.y*0.5)}
+            let n=if side<4 {xyz(0.0,0.0,1.0)} else {xyz(0.0,if side==4 {1.0} else {-1.0},0.0)}
+            for v in [p.x,p.y,p.z,n.x,n.y,n.z,std.f32.max(0.0,g.xr.stroke.cover[j*across+i]),g.xr.stroke.damp[j*across+i]] {verts[k]=v;k+=1}
+        } }
+        let n=0u64
+        for j in 0..up-1 { for i in 0..across-1 {
+            let k=j*across+i
+            // The middle of a square inside an opening has a corner there, or lies between its edges.
+            let holes=0u32
+            for c in [k,k+1,k+across,k+across+1] {if g.xr.stroke.cover[c]<0.0 {holes+=1}}
+            if holes>0 {continue}
+            let a=k.to_u32()
+            let r=across.to_u32()
+            for v in [a,a+1,a+r+1,a,a+r+1,a+r] {indices[n]=v;n+=1}
+        } }
+        (across*up,n)
+    }
+    let e=w.spawn(bxr.MeshId {raw:COAT},bxr.MaterialId {raw:WET_COAT},at.point(if side<4 {xyz(0.0,mid,0.0345)} else {xyz(0.0,if side==4 {0.0055} else {-0.0055},0.0)}))
     w.set_rot(e,at.rot)
-    w.set_scale(e,if side<4 {xyz(wide,high,0.005)} else {xyz(wide,0.006,high)})
     w.set_color(e,tint(brush.color))
     w.set_pickable(e,false)
     g.xr.stroke.marks.push(e)
+    g.xr.stroke.fresh=true
+}
+
+/// Shows what was added this frame, and lets what was there dry.
+fn Game.dry(mut g: Game,mut w: bxr.World,dt: f32) {
+    if g.xr.stroke.marks.len()==0 {return}
+    let any=g.xr.stroke.fresh
+    let keep=std.f32.exp(-dt*0.62)
+    for i in 0..g.xr.stroke.damp.len() {
+        if g.xr.stroke.damp[i]>0.02 {g.xr.stroke.damp[i]*=keep;any=true}
+    }
+    if !any {return}
+    g.xr.stroke.fresh=false
+    w.move_stream(bxr.MeshId {raw:COAT}) { mut verts =>
+        for i in 0..g.xr.stroke.cover.len() {
+            let k=i*bxr.abi.VERTEX_STRIDE
+            verts[k+6]=std.f32.max(0.0,g.xr.stroke.cover[i])
+            verts[k+7]=g.xr.stroke.damp[i]
+        }
+    }
 }
 
 /// Another edit cleared the world while paint was still wet.
@@ -94,36 +160,65 @@ fn Game.remark(mut g: Game,mut w: bxr.World) {
     g.xr.stroke.marks.clear()
     if g.xr.stroke.owner==0 {return}
     if ((g.xr.stroke.owner-SURFACE_ID)/8).to_u64()>=g.plan.rooms.len() {g.xr.stroke=Stroke {}; return}
-    for j in 0..g.xr.stroke.rows {
-        for i in 0..g.xr.stroke.cols {
-            if g.xr.stroke.cells[j*g.xr.stroke.cols+i]==1 {g.mark(mut w,i,j)}
-        }
-    }
+    g.coat(mut w)
 }
 
-fn Game.sweep(mut g: Game,mut w: bxr.World,u0: f32,v0: f32,u1: f32,v1: f32,radius: f32) -> u32 {
-    let s=g.xr.stroke.owner-SURFACE_ID
-    let size=extent(g.plan.rooms[(s/8).to_u64()],s%8)
+/// Covers everything near a pass of the roller. Returns how many points that finished.
+fn Stroke.sweep(mut s: Stroke,u0: f32,v0: f32,u1: f32,v1: f32,radius: f32,soft: f32) -> u32 {
     let du=u1-u0
     let dv=v1-v0
     let n=du*du+dv*dv
     let added=0u32
-    for j in 0..g.xr.stroke.rows {
-        for i in 0..g.xr.stroke.cols {
-            let slot=j*g.xr.stroke.cols+i
-            if g.xr.stroke.cells[slot]!=0 {continue}
-            let p=g.xr.stroke.cell(size,i,j)
-            let t=if n<0.0001 {0.0f32} else {clamp(((p.x-u0)*du+(p.y-v0)*dv)/n,0.0,1.0)}
-            let x=p.x-u0-du*t
-            let y=p.y-v0-dv*t
-            if x*x+y*y>radius*radius {continue}
-            g.xr.stroke.cells[slot]=1
-            g.xr.stroke.done+=1
-            added+=1
-            g.mark(mut w,i,j)
+    let far=radius+soft
+    let across=s.xs.len()
+    let left=std.f32.min(u0,u1)-far
+    let right=std.f32.max(u0,u1)+far
+    for j in 0..s.ys.len() {
+        let y=s.ys[j]
+        if y<std.f32.min(v0,v1)-far || y>std.f32.max(v0,v1)+far {continue}
+        for i in 0..across {
+            let x=s.xs[i]
+            if x<left || x>right {continue}
+            let slot=j*across+i
+            let was=s.cover[slot]
+            if was<0.0 {continue}
+            let t=if n<0.0001 {0.0f32} else {clamp(((x-u0)*du+(y-v0)*dv)/n,0.0,1.0)}
+            let a=x-u0-du*t
+            let b=y-v0-dv*t
+            let d=std.f32.sqrt(a*a+b*b)
+            if d>far {continue}
+            let now=clamp((far-d)/std.f32.max(soft,0.01),0.0,1.0)
+            s.damp[slot]=std.f32.max(s.damp[slot],now)
+            s.fresh=true
+            if now<=was {continue}
+            s.cover[slot]=now
+            if was<0.55 && now>=0.55 {s.done+=1;added+=1}
         }
     }
     added
+}
+
+test "wet paint reaches every point around a door and never the door" {
+    let r=Room {w:4.2,d:3.4}
+    r.sides[1].opening=1
+    let s=Stroke {}
+    let hole=r.aperture(1)
+    assert hole.span>0.5
+    s.xs=lines(-1.7,1.7,0.1,hole.offset-hole.span*0.5,hole.offset+hole.span*0.5)
+    s.ys=lines(0.0,r.h,0.1,0.0,hole.head)
+    for i in 1..s.xs.len() {assert s.xs[i]>s.xs[i-1]}
+    for y in s.ys { for x in s.xs {
+        let open=(x-hole.offset).abs()<hole.span*0.5-0.004 && y<hole.head-0.004
+        s.cover.push(if open {-1.0} else {0.0})
+        s.damp.push(0.0)
+        if !open {s.total+=1}
+    } }
+    let strip=s.sweep(-1.4,1.0,-1.4,1.6,0.3,0.12)
+    assert strip>10 && strip<s.total && s.done==strip
+    assert s.sweep(-1.4,1.0,-1.4,1.6,0.3,0.12)==0
+    let _=s.sweep(0.0,1.0,0.0,1.0,9.0,0.3)
+    assert s.done==s.total
+    for v in s.cover {assert v<0.0 || v==1.0}
 }
 
 /// Runs every frame while the roller is out. Returns true when it used the frame.
@@ -132,18 +227,31 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
         g.xr.stroke.wave+=f.dt*7.5
         let u=g.xr.stroke.u
         let v=g.xr.stroke.v
-        let _=g.sweep(mut w,u,v,u,v,g.xr.stroke.wave)
+        let _=g.xr.stroke.sweep(u,v,u,v,g.xr.stroke.wave,0.34)
+        g.dry(mut w,f.dt)
         if g.xr.stroke.done<g.xr.stroke.total {return true}
         let s=g.xr.stroke.owner-SURFACE_ID
         let b=g.xr.stroke.brush
         g.enter_room(s/8+1)
         let status=g.edit(20,[(s%8).to_f32(),b.color.to_f32(),b.finish.to_f32(),b.trim.to_f32()])
+        if status==0 {
+            // The wall is done, and it knows it.
+            let r=g.plan.rooms[(s/8).to_u64()]
+            let size=extent(r,s%8)
+            let pose=surface_pose(r,s%8)
+            for i in 0..14u32 {
+                let x=(unit(g.xr.stroke.done+i*7)-0.5)*size.x
+                let y=unit(g.xr.stroke.done+i*13+5)*size.y
+                g.xr.sparkle(pose.point(if s%8<4 {xyz(x,y,0.07)} else {xyz(x,if s%8==4 {0.05} else {-0.05},y-size.y*0.5)}),1)
+            }
+        }
         g.drop_stroke(mut w)
         let k=std.num.min(g.xr.tray.wield,1u64)
         g.xr.sound(mut w,if status==0 {bxr.abi.SND_CHIME} else {bxr.abi.SND_FAIL},g.xr.actors[k].pinch,0.5)
         g.xr.message(8,k,status)
         return true
     }
+    g.dry(mut w,f.dt)
     let k=g.xr.tray.wield
     if g.xr.tool!=1 || k>1 || g.view!=0 {g.xr.stroke.wet=false; return false}
     let a=g.xr.actors[k]
@@ -190,16 +298,20 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     let v=if side<4 {p.y} else {p.z+room.d*0.5}
     let radius=0.33+0.055*clamp(reach,0.0,7.0)
     let wet=g.xr.stroke.wet
-    let added=g.sweep(mut w,if wet {g.xr.stroke.u} else {u},if wet {g.xr.stroke.v} else {v},u,v,radius)
+    let added=g.xr.stroke.sweep(if wet {g.xr.stroke.u} else {u},if wet {g.xr.stroke.v} else {v},u,v,radius-0.05,0.13)
+    let fast=if wet {math.Vec2.new(u-g.xr.stroke.u,v-g.xr.stroke.v).length()/std.f32.max(f.dt,0.004)} else {0.0f32}
     g.xr.stroke.wet=true
     g.xr.stroke.u=u
     g.xr.stroke.v=v
     g.xr.stroke.noise-=f.dt
     if added>0 {
-        w.haptic(k.to_u32(),0.16,14.0)
+        w.haptic(k.to_u32(),0.12+0.1*clamp(fast*0.35,0.0,1.0),14.0)
         if g.xr.stroke.noise<=0.0 {
-            g.xr.stroke.noise=0.19
-            g.xr.sound(mut w,SND_SWATH,hit,0.42,0.9+0.2*unit(g.xr.stroke.done))
+            g.xr.stroke.noise=0.17
+            // It climbs as the wall fills up.
+            let share=g.xr.stroke.done.to_f32()/std.f32.max(1.0,g.xr.stroke.total.to_f32())
+            g.xr.sound(mut w,SND_SWATH,hit,0.4+0.12*clamp(fast*0.3,0.0,1.0),0.84+0.5*share+0.1*unit(g.xr.stroke.done))
+            if fast>0.9 {g.xr.debris(hit,g.xr.stroke.brush.color,2,0.009,1.0)}
         }
     }
     let enough=if g.xr.quick {0.0f32} else if side<4 {0.56} else {0.4}
@@ -208,4 +320,16 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
         g.xr.stroke.wet=false
     }
     true
+}
+
+test "a coat starts, spreads and becomes the wall" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    assert g.begin(CREATIVE,0,0,0,0,99)==0
+    g.xr.brush=XRBrush {color:0x4f7a70,finish:0,trim:0}
+    update(mut g,mut w,bxr.input.Frame.decode([0.0f32;2048]))
+    assert g.begin_stroke(mut w,SURFACE_ID)==0
+    assert g.xr.stroke.total>300 && g.xr.stroke.marks.len()==1
+    assert g.xr.stroke.sweep(-1.0,1.0,-1.0,1.8,0.4,0.13)>20
+    g.dry(mut w,0.01)
 }

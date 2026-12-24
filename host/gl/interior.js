@@ -55,7 +55,7 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   vec3 an=abs(design_normal);
   highp vec2 st=an.y>max(an.z,an.x) ? design_local.xz : an.x>an.z ? design_local.zy : design_local.xy;
   highp vec2 uv=an.y>max(an.z,an.x) ? design_unit.xz : an.x>an.z ? design_unit.zy : design_unit.xy;
-  if(k==50)st=design_local.xy;
+  if(k==50 || m_params.z>1.5)st=design_local.xy;
   highp vec2 p=st;
   vec4 noise=texture(u_noise,p*0.84);
   float fine=texture(u_noise,p*12.0).g-0.5;
@@ -252,6 +252,17 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
       }
     }
     bump=0.05;
+  } else if(k==51) {
+    // Pores and a little unevenness. Anything bolder reads as dirt at arm's length.
+    color*=1.+0.06*(noise.g-0.5)+0.05*fine*far;
+    bump=0.012;
+  } else if(k==52) {
+    // Strands fall from the crown.
+    highp float around=atan(design_local.x,design_local.z);
+    float strand=texture(u_noise,vec2(around*2.6,design_local.y*0.7)).g-0.5;
+    float hairs=texture(u_noise,vec2(around*9.,design_local.y*1.3)).b-0.5;
+    color*=1.+0.5*strand+0.42*hairs*far;
+    n=normalize(n+cross(n,vec3(0.,1.,0.))*(strand*0.42+hairs*0.3)*far);
   } else if(k==0 || k==19) {
     color*=(1.0+(noise.g-0.5)*(k==19?0.29:0.067)+fine*0.041);
     bump=0.018;
@@ -300,6 +311,18 @@ vec3 reflectionProbe(highp vec3 p,vec3 dir,float r,vec3 ambient) {
   return mix(soft,landscape(dir,r*8.)*1.16,openSky*(1.-r*0.73));
 }
 
+#ifdef BLEND
+// Where rolled paint has taken: whole in the middle of a pass, streaked and speckled at its edges.
+float coat() {
+  vec3 an=abs(design_normal);
+  highp vec2 q=an.y>0.7 ? design_local.xz : design_local.xy;
+  float streak=texture(u_noise,q*vec2(3.1,0.7)).g-0.5;
+  float speck=texture(u_noise,q*13.).b-0.5;
+  float edge=design_unit.x+streak*0.62+speck*0.55*(1.-design_unit.x*0.6);
+  return smoothstep(0.4,0.53,edge)*smoothstep(0.03,0.12,design_unit.x);
+}
+#endif
+
 vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   float mode=e_rooms[14].y;
   float day=e_rooms[14].x;
@@ -311,6 +334,17 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   float rough=m_info.w;
   float metal=m_emissive.w;
   vec3 albedo=surfaceColor(pow(max(inputColor,vec3(0.003)),vec3(2.2)),rough,n);
+#ifdef BLEND
+  if(m_params.z==1.) {
+    // Wet paint is darker and shines, with the stipple of the roller in it.
+    float damp=design_unit.z;
+    highp vec2 q=abs(design_normal.y)>0.7 ? design_local.xz : design_local.xy;
+    vec3 nap=texture(u_noise,q*9.).rgb-0.5;
+    n=normalize(n+(nap-n*dot(nap,n))*0.2*damp);
+    rough=mix(rough,0.2,damp*0.86);
+    albedo*=1.-0.16*damp;
+  }
+#endif
   rough=clamp(rough,0.123,0.98);
   int k=int(m_params.x+0.5);
   if(k==99) {
@@ -356,6 +390,12 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     occlusion=mix(0.55,1.,open);
     visibility*=open;
   }
+  if(k==51 || k==52 || m_params.z>1.5) {
+    // People are modelled in clay: the length of their normals is how open each spot is.
+    float open=length(design_normal);
+    occlusion=mix(0.42,1.,open)*(0.5+0.5*occlusion);
+    visibility*=0.35+0.65*open;
+  }
   if(mode==3.) indirect=max(indirect,vec3(0.21,0.21,0.25));
   vec3 brdf=mix(vec3(0.033),albedo,metal);
   vec3 h=normalize(v+sun);
@@ -366,6 +406,22 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   float spec=min(10.,a2/(3.14159*denominator*denominator+0.00001));
   float diffuse=1.0-metal;
   vec3 result=albedo*indirect*occlusion*diffuse;
+  vec3 warm=vec3(1.);
+  if(k==51) {
+    // Light travels a little way under the skin, red the farthest, so shade turns warm instead of grey.
+    float around=dot(sun,n);
+    vec3 scatter=max(vec3(0.),(vec3(around)+vec3(0.34,0.13,0.08))/vec3(1.34,1.13,1.08));
+    result+=albedo*(scatter-vec3(direct))*visibility*e_sun_color.rgb;
+    warm=vec3(1.09,0.97,0.93);
+    result*=mix(vec3(1.),vec3(1.05,0.93,0.88),1.-occlusion);
+  }
+  if(k==52) {
+    // One soft band of light across the strands.
+    vec3 along=normalize(vec3(0.,1.,0.)-n*n.y+0.0001);
+    float across=dot(along,h);
+    spec=0.4*pow(max(0.,1.-across*across),22.);
+    brdf=0.02+albedo*0.55;
+  }
   result+=(albedo*diffuse+brdf*spec)*direct*visibility*e_sun_color.rgb;
   for(int i=1;i<=5;i++){
     vec3 lamp=e_rooms[i*2+1].xyz;
@@ -375,7 +431,7 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     vec3 l=dist*inversesqrt(l2);
     vec3 e=lamp*(1.0-0.73*day)/(l2+0.295*scale*scale);
     float glint=pow(max(0.,dot(n,normalize(l+v))),max(2.,83.*(1.-rough)));
-    result+=e*(albedo*diffuse*(max(0.,dot(n,l))+0.18)+brdf*glint*1.56)*occlusion;
+    result+=e*(albedo*diffuse*warm*(max(0.,dot(n,l))+0.18)+brdf*glint*1.56)*occlusion;
   }
   vec3 ray=reflect(-v,n);
   vec3 mirror=reflectionProbe(p,ray,rough,indirect);
@@ -385,6 +441,9 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     result*=0.14;
   }
   if(metal<0.5 && k!=10) fresnel*=mix(0.8,0.235,rough);
+  // Hair catches light along its strands and hardly mirrors the sky. Skin mirrors it a little.
+  if(k==52) fresnel*=(0.06+0.5*albedo);
+  if(k==51) fresnel*=0.5;
   if(k==46) { result*=0.45; fresnel=vec3(0.52); }
   if(k==10) { result*=0.15; fresnel=vec3(0.78); }
   result+=mirror*fresnel*(1.-rough*0.77)*occlusion;

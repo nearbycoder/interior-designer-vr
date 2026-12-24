@@ -1,0 +1,777 @@
+/// A client's visit. They come to say what they hope for, and they come back to see it: the room as it
+/// was, then dust sheets over everything new, then what they think of it. The host writes the words and
+/// says who does what while they are spoken; everything that moves is here.
+namespace maison
+
+const HELLO: u32 = 1
+const WORK: u32 = 2
+const BEFORE: u32 = 3
+const COVER: u32 = 4
+const REACT: u32 = 5
+const VERDICT: u32 = 6
+const OFFERS: u32 = 7
+
+const JOB: u32 = 46
+const LEAVE: u32 = 47
+const FOLIOS: u32 = 84
+const STARS: u32 = 87
+const BELL_LABEL: u32 = 28
+
+const SND_SYLLABLE: u32 = 78
+const SND_WHIP: u32 = 79
+const SND_SPARK: u32 = 80
+const SND_CLAP: u32 = 81
+const SND_STAR: u32 = 82
+
+@derive(Copy)
+struct Cue {
+    who: u32 = 0
+    pose: u32 = 0
+    seconds: f32 = 3.0
+    // The piece to walk to and look at, a surface, or 0 for the player.
+    target: u32 = 0
+}
+
+struct Visit {
+    scene: u32 = 0
+    line: u32 = 0
+    count: u32 = 0
+    client: u32 = 99
+    cues: [Cue;16] = [Cue {};16]
+    time: f32 = 0.0
+    // The line has started, so its words are up.
+    said: bool = false
+    // The scene that starts once it is dark.
+    next: u32 = 0
+    bell: f32 = 0.0
+    stars: u32 = 0
+    lit: u32 = 0
+    // Brightness of the room now and where it is going.
+    dim: f32 = 1.0
+    goal: f32 = 1.0
+    sheets: Vec<Sheet> = []
+    queue: Vec<u32> = []
+    opened: u32 = 0
+    idle: f32 = 0.0
+    // Nobody is pulling, so they come off by themselves.
+    alone: bool = false
+    // The host has not heard about this scene yet.
+    tell: bool = false
+    holds: [u64;2] = [99u64;2]
+    clap: f32 = 0.0
+}
+
+/// Cues arrive one by one, then the scene.
+fn Game.direct(mut g: Game,mut w: bxr.World,a: [f32]) -> u32 {
+    let command=uint(a[0],99)
+    if command==28 {
+        let i=uint(a[1],15).to_u64()
+        g.xr.visit.cues[i]=Cue {who:uint(a[2],1),pose:uint(a[3],10),seconds:clamp(a[4],0.4,20.0),target:uint(a[5],16777215)}
+        return 0
+    }
+    if command==29 {
+        // A wish came true.
+        if g.plan.find_piece(uint(a[1],16777215)) is .Some(v) {
+            let pose=g.piece_pose(v)
+            for i in 0..4u32 {g.xr.sparkle(pose.point(xyz((unit(i+7)-0.5)*v.w,v.h*(0.4+0.6*unit(i+31)),(unit(i+57)-0.5)*v.d)),3)}
+            g.xr.sound(mut w,SND_SPARK,pose.pos,0.6)
+        }
+        return 0
+    }
+    let scene=uint(a[1],7)
+    if g.xr.ar || g.xr.lesson.on {return INVALID}
+    if scene==0 || scene==WORK {g.dismiss(mut w,scene);return 0}
+    g.xr.visit.count=uint(a[2],16)
+    g.invite(uint(a[3],PEOPLE.to_u32()-1))
+    g.xr.visit.stars=uint(a[4],5)
+    g.xr.menu(false)
+    g.xr.shelf.open=false
+    if scene==OFFERS || scene==VERDICT || scene==REACT {g.enter_scene(mut w,scene);return 0}
+    if g.view==3 {g.view=0;g.xr.reset=true}
+    g.fade_to(scene)
+    0
+}
+
+fn Game.invite(mut g: Game,client: u32) {
+    if g.xr.cast.len()<2 {for _ in 0..2u64 {g.xr.cast.push(Figure {})}}
+    if g.xr.visit.client==client {return}
+    g.xr.visit.client=client
+    let other=partner(client)
+    for i in 0..2u64 {
+        let who=if i==0 {client} else {other}
+        g.xr.cast[i].on=false
+        g.xr.cast[i].who=who
+        g.xr.cast[i].made=0
+        g.xr.cast[i].seed=who*37+1
+        if who<99 {g.xr.cast[i].look=look_of(who)}
+    }
+    // Their parts take the new colors with the next drawing of the room.
+    g.dirty=true
+}
+
+fn Game.fade_to(mut g: Game,scene: u32) {
+    g.xr.visit.next=scene
+    g.xr.veil.stay()
+}
+
+fn Game.company(g: Game) -> u64 {if g.xr.cast.len()>1 && g.xr.cast[1].who<99 {2} else {1}}
+
+/// Everyone goes and the room is an ordinary room again.
+fn Game.dismiss(mut g: Game,mut w: bxr.World,scene: u32) {
+    let v=g.xr.visit.scene
+    if g.before && v==BEFORE {g.before=false;g.dirty=true}
+    for i in 0..g.xr.cast.len() {
+        if g.xr.cast[i].on && !g.xr.panel.visible {g.xr.veil.close(3.4,0.02)}
+        g.xr.cast[i].on=false
+    }
+    g.xr.visit.sheets.clear()
+    g.xr.visit.queue.clear()
+    g.xr.visit.next=0
+    g.xr.visit.goal=1.0
+    g.xr.visit.dim=1.0
+    let was=g.xr.visit.scene
+    g.xr.visit.scene=scene
+    for e in g.xr.drapes {w.set_shown(e,false)}
+    g.xr.visit.tell=was!=scene && scene==WORK
+}
+
+/// The nearest free spot to stand, with room for the shoulders and never on top of the player.
+fn Game.standing_room(g: Game,want: math.Vec3,clear: f32) -> math.Vec3 {
+    let head=g.xr.head.pos
+    let best=want
+    let least=99.0f32
+    for ring in 0..12u64 {
+        let r=ring.to_f32()*0.17
+        for j in 0..if ring==0 {1u64} else {14} {
+            let a=j.to_f32()*2.0*PI/14.0
+            let p=xyz(want.x+r*std.f32.cos(a),0.0,want.z+r*std.f32.sin(a))
+            let near=xyz(p.x-head.x,0.0,p.z-head.z).length()
+            if near<clear || g.plan.walkable(p.x,p.z,0.23)!=g.room+1 {continue}
+            // Out of the way is better than behind a cupboard.
+            let hidden=if g.plan.sees(xyz(head.x,1.4,head.z),xyz(p.x,1.4,p.z)) {0.0f32} else {1.6}
+            let off=r+hidden
+            if off<least {least=off;best=p}
+        }
+        if least<r {break}
+    }
+    best
+}
+
+/// Nothing taller than a table stands between two spots.
+fn Plan.sees(p: Plan,a: math.Vec3,b: math.Vec3) -> bool {
+    for i in 1..12u64 {
+        let q=a.lerp(b,i.to_f32()/12.0)
+        for v in p.pieces {
+            if v.y+v.h<1.25 || v.y>1.4 || v.mount()==3 {continue}
+            let r=p.rooms[v.room.to_u64()]
+            if v.obstructs(q.x-r.x,q.z-r.z,0.05) {return false}
+        }
+    }
+    true
+}
+
+/// Puts the visitors in front of the player, a little to the left so there is room for their words.
+fn Game.stage(mut g: Game,out: f32,side: f32) {
+    let head=g.xr.head.pos
+    let turn=math.Quat.from_rotation_y(bxr.input.heading(g.xr.head))
+    for i in 0..g.company() {
+        let want=head.add(turn.mul_vec3(xyz(side-0.68*i.to_f32(),0.0,-out-0.12*i.to_f32())))
+        let at=g.standing_room(xyz(want.x,0.0,want.z),0.95)
+        if i==1 {
+            let gap=at.sub(g.xr.cast[0].pos)
+            if gap.length()<0.5 {at=g.standing_room(g.xr.cast[0].pos.add(turn.mul_vec3(xyz(-0.8,0.0,-0.25))),0.95)}
+        }
+        g.xr.cast[i].on=true
+        g.xr.cast[i].place(at,xyz(head.x,0.0,head.z))
+        g.xr.cast[i].act(STAND_BY)
+    }
+}
+
+fn Game.enter_scene(mut g: Game,mut w: bxr.World,scene: u32) {
+    g.xr.visit.scene=scene
+    g.xr.visit.line=0
+    g.xr.visit.time=0.0
+    g.xr.visit.said=false
+    g.xr.visit.next=0
+    match scene {
+        HELLO => g.stage(1.55,-0.25)
+        BEFORE => {
+            // Show the room with the most work in it.
+            let most=0u32
+            let best=g.room
+            for r in 0..g.plan.rooms.len().to_u32() {
+                let n=0u32
+                for v in g.plan.pieces {if v.room==r && !v.original {n+=2}}
+                for s in g.plan.rooms[r.to_u64()].sides {if s.cost>0 {n+=1}}
+                if n>most {most=n;best=r}
+            }
+            g.enter_room(best+1)
+            for i in 0..g.xr.cast.len() {g.xr.cast[i].on=false}
+            g.before=true
+            g.selected=0
+            g.preview=false
+            g.xr.reset=true
+            g.dirty=true
+        }
+        COVER => {
+            g.before=false
+            g.dirty=true
+            g.xr.visit.opened=0
+            g.xr.visit.idle=0.0
+            g.xr.visit.alone=false
+            g.xr.visit.holds=[99u64;2]
+            g.xr.visit.goal=0.16
+            g.xr.visit.dim=0.16
+            g.choose_covers()
+            g.stage(1.5,-0.62)
+            for i in 0..g.company() {g.xr.cast[i].act(COVER_EYES)}
+        }
+        REACT => {g.xr.visit.goal=1.0}
+        VERDICT => {g.xr.visit.lit=0;g.xr.visit.goal=1.0}
+        OFFERS => {
+            // Out of the way of the folders, with a wave.
+            let turn=math.Quat.from_rotation_y(bxr.input.heading(g.xr.head))
+            for i in 0..g.xr.cast.len() {
+                if !g.xr.cast[i].on {continue}
+                let want=g.xr.head.pos.add(turn.mul_vec3(xyz(-1.25-0.6*i.to_f32(),0.0,-1.75)))
+                g.xr.cast[i].goal=g.standing_room(xyz(want.x,0.0,want.z),0.95)
+                g.xr.cast[i].look_at=g.xr.head.pos
+                g.xr.cast[i].face_at=xyz(g.xr.head.pos.x,0.0,g.xr.head.pos.z)
+                g.xr.cast[i].since=0.0
+                g.xr.cast[i].act(WAVE)
+            }
+        }
+        _ => {}
+    }
+    if scene>=BEFORE && scene!=REACT {g.xr.visit.tell=true}
+}
+
+/// The largest new things in the room go under sheets. With only new paint, a wall does.
+fn Game.choose_covers(mut g: Game) {
+    g.xr.visit.sheets.clear()
+    g.xr.visit.queue.clear()
+    for _ in 0..6u64 {
+        let best=0.0f32
+        let id=0u32
+        for v in g.plan.pieces {
+            if v.room!=g.room || v.original || !(v.mount() is 0 | 2) || v.y>1.7 || v.h<0.3 || v.w<0.22 {continue}
+            let taken=false
+            for q in g.xr.visit.queue {if q==v.id {taken=true}}
+            for other in g.plan.pieces {if other.id!=v.id && other.mount()!=1 && carried(other,v) {taken=true}}
+            if taken {continue}
+            let size=if v.mount()==2 {v.w*v.h*0.3} else {v.w*v.h*std.f32.max(v.d,0.25)}
+            if size>best {best=size;id=v.id}
+        }
+        if id==0 {break}
+        g.xr.visit.queue.push(id)
+    }
+    if g.xr.visit.queue.len()==0 {
+        let r=g.plan.rooms[g.room.to_u64()]
+        let area=0.0f32
+        let side=9u32
+        for i in 0..4u32 {
+            let s=r.sides[i.to_u64()]
+            if s.cost>0 && s.opening==0 && r.area(i.to_u64())>area {area=r.area(i.to_u64());side=i}
+        }
+        if side<4 {g.xr.visit.queue.push(SURFACE_ID+g.room*8+side)}
+    }
+}
+
+/// One sheet a frame falls into place while it is dark.
+fn Game.drape_next(mut g: Game,mut w: bxr.World) {
+    let i=g.xr.visit.sheets.len()
+    if i>=g.xr.visit.queue.len() || i>=MAX_SHEETS {return}
+    let id=g.xr.visit.queue[i]
+    let s=Sheet {}
+    if id>=SURFACE_ID {
+        let r=g.plan.rooms[g.room.to_u64()]
+        let pose=surface_pose(r,(id-SURFACE_ID)%8)
+        let v=piece(ART*64)
+        v.w=std.f32.min(r.wall_width(((id-SURFACE_ID)%8).to_u64())*0.72,2.8)
+        v.h=r.h-0.62
+        v.d=0.07
+        v.id=id
+        pose.pos=pose.pos.add(xyz(0.0,0.34,0.0))
+        s.drape(v,pose,[])
+    } else if g.plan.find_piece(id) is .Some(v) {
+        let d=g.assembly(v,v)
+        s.drape(v,g.piece_pose(v),d.parts)
+    } else {return}
+    let origin=s.pose.pos
+    w.write_stream(bxr.MeshId {raw:SHEETS+i.to_u32()}) { mut verts,mut indices =>
+        s.write(origin,mut verts)
+        weave(mut indices)
+    }
+    let e=g.xr.drapes[i]
+    w.set_pos(e,origin)
+    w.set_scale(e,math.Vec3.ONE)
+    w.set_shown(e,true)
+    g.xr.visit.sheets.push(move s)
+}
+
+/// Hands on the sheets. Both can pull at once, from beside a piece or from across the room.
+fn Game.unveil(mut g: Game,mut w: bxr.World,dt: f32) {
+    let all=g.xr.visit.sheets.len()
+    if all<g.xr.visit.queue.len() {return}
+    g.xr.visit.idle+=dt
+    for k in 0..2u64 {
+        let a=g.xr.actors[k]
+        let held=g.xr.visit.holds[k]
+        if held<all {
+            let button=g.xr.tracker.hands[k]
+            let down=(button.select.held || button.grab.held) && button.live && a.active
+            let state=g.xr.visit.sheets[held].state
+            let pull=g.xr.visit.sheets[held].pull
+            if down && state==PULLED {
+                let q=1.0-std.f32.exp(-dt*(if pull.sub(a.pinch).length()>0.5 {5.5f32} else {24.0}))
+                g.xr.visit.sheets[held].pull=pull.lerp(a.pinch,q)
+                if a.pinch.sub(pull).length()>0.02 {w.haptic(k.to_u32(),0.09,9.0)}
+            } else {
+                // Letting go early still throws it clear.
+                if state==PULLED {g.fling(held,if a.active {a.linear_vel} else {math.Vec3.ZERO})}
+                g.xr.visit.holds[k]=99
+            }
+            continue
+        }
+        if !a.active {continue}
+        let best=9.0f32
+        let at=0u64
+        let knot=0u64
+        for i in 0..all {
+            if g.xr.visit.sheets[i].state!=DRAPED {continue}
+            let (j,d)=g.xr.visit.sheets[i].reach(a)
+            if d<best {best=d;at=i;knot=j}
+        }
+        if best>8.0 {continue}
+        let p=g.xr.visit.sheets[at].at[knot]
+        g.xr.cursor[k]=Cursor {id:1,target:p,length:p.sub(a.aim.pos).length()}
+        g.xr.visit.sheets[at].glow=0.2
+        if a.select.down || a.grab.down {
+            g.xr.visit.sheets[at].state=PULLED
+            g.xr.visit.sheets[at].pinned=false
+            g.xr.visit.sheets[at].grip=knot
+            g.xr.visit.sheets[at].pull=p
+            g.xr.visit.holds[k]=at
+            g.xr.visit.idle=0.0
+            g.xr.visit.alone=false
+            w.haptic(k.to_u32(),0.4,30.0)
+            g.xr.sound(mut w,SND_WHIP,p,0.5,0.8)
+        }
+    }
+    // Nobody has to find the last one.
+    if g.xr.visit.idle>if g.xr.visit.alone {0.55} else {6.0} {
+        for i in 0..all {
+            if g.xr.visit.sheets[i].state!=DRAPED {continue}
+            g.xr.visit.idle=0.0
+            g.xr.visit.alone=true
+            g.xr.visit.sheets[i].grip=if g.xr.visit.sheets[i].hung {KNOTS-WEAVE/2} else {KNOTS/2}
+            g.xr.visit.sheets[i].pull=g.xr.visit.sheets[i].at[g.xr.visit.sheets[i].grip]
+            g.xr.visit.sheets[i].pinned=false
+            g.xr.sound(mut w,SND_WHIP,g.xr.visit.sheets[i].pull,0.5,0.8)
+            g.fling(i,math.Vec3.ZERO)
+            break
+        }
+    }
+}
+
+fn Game.fling(mut g: Game,i: u64,vel: math.Vec3) {
+    let toward=g.xr.head.pos.sub(g.xr.visit.sheets[i].pose.pos)
+    toward.y=0.0
+    let go=toward.normalize_or_zero().scale(1.5).add(xyz(0.0,1.5,0.0)).add(vel.scale(0.6))
+    g.xr.visit.sheets[i].state=FLUNG
+    g.xr.visit.sheets[i].time=0.0
+    g.xr.visit.sheets[i].offset=go
+}
+
+fn Game.move_sheets(mut g: Game,mut w: bxr.World,dt: f32) {
+    let all=g.xr.visit.sheets.len()
+    let left=0u32
+    for i in 0..all {
+        let e=g.xr.drapes[i]
+        let glow=g.xr.visit.sheets[i].glow
+        w.set_color(e,(tint(0xf1e8d8)&0xffffff) | (uint(255.0-190.0*glow,255)<<24))
+        g.xr.visit.sheets[i].glow=std.f32.max(0.0,glow-dt*1.4)
+        let state=g.xr.visit.sheets[i].state
+        if state!=0 && state!=FALLEN {left+=1}
+        if !(state is PULLED | FLUNG | FALLEN) {continue}
+        g.xr.visit.sheets[i].time+=dt
+        let t=g.xr.visit.sheets[i].time
+        if state==FLUNG {
+            g.xr.visit.sheets[i].pull=g.xr.visit.sheets[i].pull.add(g.xr.visit.sheets[i].offset.scale(dt))
+            g.xr.visit.sheets[i].offset.y-=2.6*dt
+        }
+        if state==FALLEN && t>1.5 {
+            g.xr.visit.sheets[i].state=0
+            w.set_shown(e,false)
+            continue
+        }
+        if t<20.0 {
+            let steps=std.num.max(1u64,std.num.min(3u64,std.f32.round(dt*90.0).to_u64()))
+            for _ in 0..steps {g.xr.visit.sheets[i].tick(0.0111,0.982)}
+        }
+        let pose=g.xr.visit.sheets[i].pose
+        let half=g.xr.visit.sheets[i].half
+        let c=g.xr.visit.sheets[i].at[KNOTS/2]
+        // Off the piece it stays in the hand for a moment, then drops to the floor and is gone.
+        if !g.xr.visit.sheets[i].open && (g.xr.visit.sheets[i].bare() || (state==FLUNG && t>1.1)) {
+            g.xr.visit.sheets[i].open=true
+            g.xr.visit.opened+=1
+            g.xr.visit.idle=0.0
+            let n=g.xr.visit.opened.to_f32()
+            g.xr.visit.goal=0.16+0.71*n/all.to_f32()
+            let top=pose.pos.add(xyz(0.0,half.y*2.0,0.0))
+            g.xr.sound(mut w,SND_WHIP,pose.pos,0.95,1.1)
+            g.xr.sound(mut w,SND_STAR,top,0.75,std.f32.pow(1.122,n*2.0-2.0))
+            for j in 0..5u32 {g.xr.sparkle(top.add(xyz((unit(j*3+i.to_u32())-0.5)*half.x*2.0,-unit(j+5)*half.y,(unit(j+77)-0.5)*half.z*2.0)),2)}
+            for k in 0..2u64 {if g.xr.visit.holds[k]==i {w.haptic(k.to_u32(),0.75,70.0)}}
+        }
+        if g.xr.visit.sheets[i].open && state!=FALLEN && (state==FLUNG || t>6.0 || !(g.xr.visit.holds[0]==i || g.xr.visit.holds[1]==i)) {
+            g.xr.visit.sheets[i].state=FALLEN
+            g.xr.visit.sheets[i].time=0.0
+        }
+        let origin=pose.pos
+        w.move_stream(bxr.MeshId {raw:SHEETS+i.to_u32()}) { mut verts => g.xr.visit.sheets[i].write(origin,mut verts) }
+        // It gathers itself up as it fades from the floor.
+        let gone=if state==FALLEN {std.f32.smoothstep(0.95,1.5,t)} else {0.0f32}
+        w.set_scale(e,math.Vec3.splat(std.f32.max(0.001,1.0-gone)))
+        w.set_pos(e,origin.add(c.sub(origin).scale(gone)))
+    }
+    if g.xr.visit.scene==COVER && all>0 && all==g.xr.visit.queue.len() && left==0 && g.xr.visit.opened.to_u64()>=all {
+        if g.xr.visit.time>1.0 && g.xr.visit.idle>0.7 {g.enter_scene(mut w,REACT)}
+    }
+    if g.xr.visit.scene==COVER && g.xr.visit.queue.len()==0 && g.xr.visit.time>1.6 {g.enter_scene(mut w,REACT)}
+}
+
+/// Where someone who has something to say about a piece would stand.
+fn Game.approach(g: Game,i: u64,to: math.Vec3) -> math.Vec3 {
+    let from=g.xr.cast[i].pos
+    let d=xyz(to.x-from.x,0.0,to.z-from.z)
+    let far=std.f32.min(d.length()-0.85,2.4)
+    if far<0.3 {return from}
+    let dir=d.normalize_or_zero()
+    let best=from
+    let n=(far/0.08).to_u64()
+    for j in 1..=n {
+        let p=from.add(dir.scale(j.to_f32()*0.08))
+        if g.plan.walkable(p.x,p.z,0.2)==0 || xyz(p.x-g.xr.head.pos.x,0.0,p.z-g.xr.head.pos.z).length()<0.8 {break}
+        let o=g.xr.cast[1-i]
+        if o.on && p.sub(o.pos).length()<0.5 {break}
+        best=p
+    }
+    best
+}
+
+fn Game.speak(mut g: Game) {
+    let c=g.xr.visit.cues[g.xr.visit.line.to_u64()]
+    let me=std.num.min(c.who.to_u64(),g.company()-1)
+    let head=g.xr.head.pos
+    let player=xyz(head.x,0.0,head.z)
+    let target=math.Vec3.ZERO
+    let found=false
+    if c.target>=SURFACE_ID {
+        let r=g.plan.rooms[g.room.to_u64()]
+        target=surface_pose(r,(c.target-SURFACE_ID)%8).pos.add(xyz(0.0,1.3,0.0))
+        if (c.target-SURFACE_ID)%8==4 {target=xyz(r.x,0.0,r.z)}
+        found=true
+    } else if g.plan.find_piece(c.target) is .Some(v) {
+        target=g.piece_pose(v).point(xyz(0.0,v.h*0.6,0.0))
+        found=v.room==g.room
+    }
+    for i in 0..g.company() {
+        let speaking=i==me
+        if found {
+            g.xr.cast[i].aim=target
+            g.xr.cast[i].look_at=target
+            g.xr.cast[i].face_at=xyz(target.x,0.0,target.z)
+            if speaking {g.xr.cast[i].goal=g.approach(i,target)}
+        } else {
+            g.xr.cast[i].look_at=if speaking {head} else {g.xr.cast[me].pos.add(xyz(0.0,1.5,0.0))}
+            g.xr.cast[i].face_at=player
+            g.xr.cast[i].goal=g.xr.cast[i].pos
+        }
+        g.xr.cast[i].since=0.0
+        g.xr.cast[i].act(if speaking {c.pose} else if c.pose is GASP | CLAP | CHEER | HEART {c.pose} else {STAND_BY})
+        g.xr.cast[i].talk=if speaking {c.seconds*0.74} else {0.0}
+        if c.pose==CHEER {g.xr.cast[i].hop=0.92}
+    }
+    g.xr.visit.said=true
+    g.xr.visit.time=0.0
+}
+
+/// True when the player wants to hear the next line.
+fn Game.nudged(g: Game) -> bool {
+    for k in 0..2u64 {
+        if g.xr.actors[k].active && g.xr.actors[k].select.down && g.xr.tray.hot[k].item==0 && !g.xr.cursor[k].panel && g.xr.cursor[k].id==0 {return true}
+        if g.xr.actors[k].active && g.xr.actors[k].select.down && g.xr.tray.hot[k].item==0 && !g.xr.cursor[k].panel && g.xr.visit.scene!=WORK {return true}
+    }
+    false
+}
+
+/// The visit has the room to itself: a trigger moves the talk along instead of picking things up.
+fn Game.attending(g: Game) -> bool {g.xr.visit.scene is HELLO | BEFORE | COVER | REACT | VERDICT}
+
+fn Game.ring_bell(mut g: Game,mut w: bxr.World,k: u64) {
+    g.xr.visit.bell=0.7
+    g.xr.sound(mut w,SND_BELL,g.xr.kit.at(BELL).pos,0.9)
+    g.xr.message(23,k)
+}
+
+fn Game.visit_frame(mut g: Game,mut w: bxr.World,dt: f32) {
+    if g.xr.lesson.on || g.xr.ar {return}
+    let s=g.xr.visit.scene
+    // One message a frame, and never one that hides another.
+    if g.xr.visit.tell && g.xr.event==0 {g.xr.visit.tell=false;g.xr.message(22,g.xr.tracker.primary())}
+    g.xr.visit.bell=std.f32.max(0.0,g.xr.visit.bell-dt)
+    g.xr.visit.time+=dt
+    if (s!=0 && s!=WORK || g.xr.visit.next!=0) && (g.xr.panel.visible || g.view!=0) && !g.xr.reset {g.dismiss(mut w,if g.plan.complete {0} else {WORK});return}
+    if s==HELLO && (g.xr.tool!=0 || g.xr.shelf.open) {g.dismiss(mut w,WORK);return}
+    // In the dark: sculpt, change the room, lay the sheets.
+    if g.xr.visit.next!=0 {
+        g.xr.veil.stay()
+        if !g.xr.veil.closed() {return}
+        for i in 0..g.company() {
+            let glove=g.xr.skin.clone()
+            if !g.xr.cast[i].sculpt(mut w,i.to_u32(),glove) {return}
+        }
+        g.enter_scene(mut w,g.xr.visit.next)
+        return
+    }
+    if s==COVER && g.xr.visit.sheets.len()<g.xr.visit.queue.len() {
+        g.xr.veil.stay()
+        if g.before || g.dirty {return}
+        g.drape_next(mut w)
+        g.xr.visit.time=0.0
+        return
+    }
+    g.xr.visit.dim+=(g.xr.visit.goal-g.xr.visit.dim)*(1.0-std.f32.exp(-dt*3.2))
+    if s is HELLO | REACT {
+        if !g.xr.visit.said {
+            if g.xr.event==0 {
+                if g.xr.visit.line>=g.xr.visit.count {
+                    if s==HELLO {g.dismiss(mut w,WORK)} else {g.enter_scene(mut w,VERDICT)}
+                    return
+                }
+                g.speak()
+                g.xr.message(22,g.xr.tracker.primary())
+            }
+        } else {
+            let c=g.xr.visit.cues[g.xr.visit.line.to_u64()]
+            let walked=g.xr.cast[std.num.min(c.who.to_u64(),g.company()-1)].walking()
+            if (g.xr.visit.time>c.seconds && !walked) || g.xr.visit.time>c.seconds+3.0 || (g.xr.visit.time>0.45 && g.nudged()) {
+                g.xr.visit.line+=1
+                g.xr.visit.said=false
+            }
+        }
+    }
+    if s==BEFORE && (g.xr.visit.time>4.2 || (g.xr.visit.time>1.2 && g.nudged())) {g.fade_to(COVER)}
+    if s==VERDICT {
+        let n=g.xr.visit.stars
+        if g.xr.visit.lit<n && g.xr.visit.time>0.55+0.3*g.xr.visit.lit.to_f32() {
+            let at=g.xr.kit.at(STARS+g.xr.visit.lit).pos
+            g.xr.visit.lit+=1
+            g.xr.sound(mut w,SND_STAR,at,0.85,std.f32.pow(1.122,g.xr.visit.lit.to_f32()*2.0-2.0))
+            for k in 0..2u32 {w.haptic(k,0.3+0.08*g.xr.visit.lit.to_f32(),36.0)}
+            if g.xr.visit.lit==n {
+                for i in 0..g.company() {
+                    g.xr.cast[i].since=0.0
+                    g.xr.cast[i].look_at=g.xr.head.pos
+                    g.xr.cast[i].face_at=xyz(g.xr.head.pos.x,0.0,g.xr.head.pos.z)
+                    g.xr.cast[i].act(if n>=5 {CHEER} else if n>=4 {CLAP} else if n>=3 {HEART} else {SHRUG})
+                    if n>=5 {g.xr.cast[i].hop=1.38}
+                }
+                if n>=4 {
+                    g.xr.sound(mut w,SND_FANFARE,at,0.8)
+                    g.xr.confetti(g.xr.ahead(xyz(0.0,1.25,-1.5)).pos,if n>=5 {64} else {30})
+                }
+            }
+        }
+        if g.xr.visit.time>1.6+0.3*n.to_f32() && (g.nudged() || g.xr.visit.time>16.0) && g.xr.event==0 {g.enter_scene(mut w,OFFERS)}
+    }
+}
+
+/// Everyone who is here moves, after the hands have had their turn.
+fn Game.move_cast(mut g: Game,mut w: bxr.World,dt: f32) {
+    g.move_sheets(mut w,dt)
+    for i in 0..g.xr.cast.len() {
+        if !g.xr.cast[i].on {g.xr.cast[i].hide(mut w);continue}
+        let foot=g.xr.cast[i].step(dt)
+        if foot<2 {g.xr.sound(mut w,SND_FOOT,g.xr.cast[i].feet[foot].pos,0.26,1.06+0.1*unit(g.xr.cast[i].seed))}
+        if g.xr.cast[i].speaks(dt) {
+            let mouth=g.xr.cast[i].pos.add(xyz(0.0,1.5*g.xr.cast[i].look.tall,0.0))
+            g.xr.sound(mut w,SND_SYLLABLE,mouth,0.34,g.xr.cast[i].look.voice*(0.88+0.26*unit(g.xr.cast[i].seed+3)))
+        }
+        if g.xr.cast[i].pose==CLAP && g.xr.cast[i].since<3.2 {
+            g.xr.visit.clap-=dt
+            if g.xr.visit.clap<=0.0 {
+                g.xr.visit.clap=0.37/(1.0+i.to_f32())
+                g.xr.sound(mut w,SND_CLAP,g.xr.cast[i].pos.add(xyz(0.0,1.2,0.0)),0.4,0.92+0.16*unit(g.xr.cast[i].seed+g.xr.visit.line))
+            }
+        }
+        if g.xr.cast[i].since>3.4 && g.xr.cast[i].pose is CLAP | CHEER {g.xr.cast[i].act(STAND_BY)}
+        g.xr.cast[i].draw(mut w,i.to_u32(),dt)
+    }
+}
+
+/// Follows without ever snapping, unless it has to come a long way.
+fn Headset.drift(mut h: Headset,item: u32,to: bxr.input.Pose,scale: f32,rate: f32,glow: f32 = 0.0) {
+    let was=h.kit.at(item)
+    let pose=to
+    if h.kit.shown(item) && was.pos.sub(to.pos).length()<0.9 {pose=bxr.input.Pose {pos:was.pos.lerp(to.pos,rate),rot:was.rot.nlerp(to.rot,rate)}}
+    h.kit.put(item,pose,scale,glow)
+}
+
+fn Game.lay_visit(mut g: Game) {
+    let s=g.xr.visit.scene
+    let off=g.xr.lesson.on || g.xr.ar || g.xr.hidden || g.view!=0
+    let tray=g.xr.ahead(xyz(0.0,-0.43,-0.5),0.0,16.0)
+    let rest=!off && g.xr.tray.shown && s is 0 | WORK && g.xr.visit.next==0 && !g.xr.panel.visible
+    if rest && !g.xr.shelf.open {
+        let bell=tray.compose(bxr.input.Pose {pos:xyz(0.535,0.004,-0.02),rot:orientation(-16.0,0.0,0.0)})
+        let swing=g.xr.visit.bell
+        let warm=g.xr.warmth(BELL)
+        g.xr.kit.put(BELL_LABEL+LABEL_SIGN,bell.compose(bxr.input.Pose {pos:xyz(0.0,0.0,0.088),rot:orientation(0.0,-48.0,0.0)}),1.12)
+        if swing>0.0 {bell.rot=bell.rot.mul(orientation(0.0,0.0,9.0*swing*std.f32.sin(swing*46.0)))}
+        g.xr.kit.put(BELL,bell,0.98*(1.0+0.1*warm),warm)
+    } else if !g.xr.lesson.on {g.xr.kit.hide(BELL);g.xr.kit.hide(BELL_LABEL+LABEL_SIGN)}
+    if rest && s==WORK {g.xr.kit.put(JOB,tray.compose(bxr.input.Pose {pos:xyz(-0.665,0.085,0.03),rot:orientation(24.0,-46.0,0.0)}))}
+    else {g.xr.kit.hide(JOB)}
+    let talk=!off && g.xr.visit.next==0 && (s is BEFORE | VERDICT || (s is HELLO | REACT && (g.xr.visit.said || g.xr.kit.shown(CARD_SIGN))) || (s==COVER && g.xr.visit.opened==0))
+    if talk {
+        let card=g.xr.ahead(xyz(0.0,-0.42,-1.12),0.0,-16.0)
+        let size=0.86f32
+        if s==HELLO {
+            // Beside whoever is talking, at the height of their face.
+            let c=g.xr.cast[0].pos
+            let head=g.xr.head.pos
+            let to=xyz(c.x-head.x,0.0,c.z-head.z)
+            let yaw=bxr.input.heading_of(to)
+            let turn=math.Quat.from_rotation_y(yaw)
+            card=bxr.input.Pose {pos:xyz(head.x,head.y-0.04,head.z).add(turn.mul_vec3(xyz(0.62,0.0,-std.f32.max(1.15,to.length()-0.12)))),rot:turn.mul(orientation(-22.0,0.0,0.0))}
+            size=0.98
+        }
+        if s==VERDICT {card=g.xr.ahead(xyz(0.28,-0.02,-1.24),-9.0,0.0);size=0.95}
+        g.xr.drift(CARD_SIGN,card,size,0.12)
+    } else if !g.xr.lesson.on {g.xr.kit.hide(CARD_SIGN)}
+    for i in 0..5u32 {
+        if s==VERDICT && !off && i<g.xr.visit.stars {
+            let card=g.xr.kit.at(CARD_SIGN)
+            let lit=g.xr.visit.lit>i
+            let at=xyz((i.to_f32()-2.0)*0.125,0.255+0.004*std.f32.sin(g.xr.clock*2.4+i.to_f32()),0.02)
+            if lit || g.xr.visit.lit==i {g.xr.kit.put(STARS+i,card.compose(bxr.input.Pose {pos:at,rot:orientation(20.0*std.f32.sin(g.xr.clock*1.3+i.to_f32()*0.7),0.0,0.0)}),if lit {1.0} else {0.02},0.1)}
+        } else {g.xr.kit.hide(STARS+i)}
+    }
+    let choose=!off && s==OFFERS && g.xr.visit.time>0.12 && !g.xr.panel.visible && !g.xr.shelf.open
+    for i in 0..3u32 {
+        let item=FOLIOS+i
+        if !choose {g.xr.kit.hide(item);continue}
+        let u=i.to_f32()-1.0
+        let warm=g.xr.warmth(item)
+        let at=g.xr.ahead(xyz(u*0.285,-0.1+0.004*std.f32.sin(g.xr.clock*1.7+u),-0.66+0.055*u*u-0.02*warm),-u*20.0,-8.0)
+        g.xr.drift(item,at,1.0+0.1*warm,0.2,warm*0.5)
+    }
+    if choose {
+        let at=g.xr.ahead(xyz(0.0,-0.335,-0.6),0.0,-32.0)
+        let warm=g.xr.warmth(LEAVE)
+        g.xr.drift(LEAVE,at,1.25+warm*0.1,0.2,warm)
+        g.xr.kit.put(LABEL_SIGN+29,g.xr.kit.at(LEAVE).compose(bxr.input.Pose {pos:xyz(0.0,0.0,0.006),rot:math.Quat.IDENTITY}),1.2)
+    } else {g.xr.kit.hide(LEAVE);g.xr.kit.hide(LABEL_SIGN+29)}
+    // An arrow over the nearest sheet, until the first one is off.
+    if !g.xr.lesson.on {
+        let best=99.0f32
+        let at=math.Vec3.ZERO
+        if s==COVER && g.xr.visit.opened==0 && g.xr.visit.time>0.8 {
+            for v in g.xr.visit.sheets {
+                let p=v.pose.pos.add(xyz(0.0,v.half.y*2.0+0.2,0.0))
+                let d=p.sub(g.xr.head.pos).length()
+                if v.state==DRAPED && d<best {best=d;at=p}
+            }
+        }
+        if best<90.0 {g.xr.kit.put(BEACON,bxr.input.Pose {pos:at.add(xyz(0.0,0.02*std.f32.sin(g.xr.clock*4.2),0.0)),rot:math.Quat.IDENTITY},clamp(best*0.6,0.8,2.4))}
+        else {g.xr.kit.hide(BEACON)}
+    }
+}
+
+/// A folder was taken, or the plaque that means not now.
+fn Game.choose_offer(mut g: Game,mut w: bxr.World,k: u64,item: u32) {
+    g.xr.sound(mut w,SND_PAGE,g.xr.actors[k].pinch,0.7)
+    w.haptic(k.to_u32(),0.5,40.0)
+    g.xr.visit.line=if item==LEAVE {4} else {item-FOLIOS+1}
+    g.xr.visit.count=0
+    g.dismiss(mut w,0)
+    g.xr.message(23,k)
+}
+
+test "a visit runs from hello to the next job, with a sheet over everything new" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_MODE]=bxr.abi.MODE_VR.to_f32()
+    words[bxr.abi.IN_DT]=0.0111
+    words[bxr.abi.IN_HEAD+1]=1.6
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    assert g.begin(CAREER,0,7,0,0,99)==0
+    g.room=0
+    let v=piece(SOFA*64+4)
+    let placed=false
+    for i in 0..60u32 {
+        if placed {break}
+        v.x=unit(i)*3.0-1.5
+        v.z=unit(i+90)*3.0-1.5
+        placed=g.plan.valid(v)==0
+    }
+    assert placed
+    g.plan.place(mut v)
+    g.plan.changes=1
+    let args=[0.0f32;16]
+    for _ in 0..4u64 {g.prepare_xr(mut w,f);update(mut g,mut w,f)}
+    args[0]=28.0
+    args[3]=WAVE.to_f32()
+    args[4]=1.0
+    assert g.direct(mut w,args)==0
+    // Couples come together.
+    args=[27.0,HELLO.to_f32(),1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    assert g.direct(mut w,args)==0
+    let seen=[false;8]
+    for i in 0..1900u32 {
+        g.prepare_xr(mut w,f)
+        update(mut g,mut w,f)
+        let s=g.xr.visit.scene
+        if s==HELLO && !seen[1] {assert g.xr.cast[0].on && g.xr.cast[1].on && g.xr.cast[0].pos.sub(g.xr.cast[1].pos).length()>0.4}
+        if s==WORK && !seen[2] {
+            assert !g.xr.cast[0].on
+            args[1]=BEFORE.to_f32()
+            args[4]=5.0
+            assert g.direct(mut w,args)==0
+        }
+        if s==BEFORE && !seen[3] {assert g.before}
+        if s==COVER {assert !g.before && g.xr.visit.queue.len()==1}
+        if s==VERDICT && !seen[6] {assert g.xr.visit.opened==1}
+        seen[s.to_u64()]=true
+        if i>1880 {assert s!=COVER}
+    }
+    for s in [HELLO,WORK,BEFORE,COVER,REACT,VERDICT] {assert seen[s.to_u64()]}
+}
+
+test "every client can walk in, one after another" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_MODE]=bxr.abi.MODE_VR.to_f32()
+    words[bxr.abi.IN_DT]=0.02
+    words[bxr.abi.IN_HEAD+1]=1.6
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    assert g.begin(CREATIVE,5,0,4,1,99)==0
+    for who in 0..24u32 {
+        let args=[0.0f32;16]
+        args[0]=28.0
+        args[3]=(who%11).to_f32()
+        args[4]=9.0
+        assert g.direct(mut w,args)==0
+        args=[27.0,1.0,1.0,who.to_f32(),0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+        assert g.direct(mut w,args)==0
+        for _ in 0..34u64 {g.prepare_xr(mut w,f);update(mut g,mut w,f)}
+        assert g.xr.cast[0].on && g.xr.cast[0].made==5
+    }
+}

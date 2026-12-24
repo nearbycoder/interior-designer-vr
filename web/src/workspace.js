@@ -181,7 +181,7 @@ export class Workspace {
     this.save(!record)
     if(this.xr){
       g.command('xr',1)
-      this.xr.projectChanged?.(!!options.concept)
+      this.xr.projectChanged?.(!!options.concept,!record)
     }else{
       this.measure=null
       this.controls?.reset()
@@ -400,7 +400,8 @@ export class Workspace {
   }
   portfolio() {
     const r=this.report
-    const data={...r}
+    this.g.command('heirloom')
+    const data={...r,tip:r.fee?this.g.args[4]:0}
     const mode=this.plan.mode
     const code=this.g.command('present')
     if(code)return this.fail(code)

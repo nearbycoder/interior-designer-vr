@@ -1,0 +1,345 @@
+/// Dust sheets over new furniture. Each settles over the real shape of its piece while the room is dark,
+/// lies still at no cost, and only moves once someone pulls it.
+namespace maison
+
+const WEAVE: u64 = 21
+const KNOTS: u64 = 441
+// It is drawn twice as fine as it moves, through a smooth curve.
+const FINE: u64 = 41
+const THREADS: u64 = 1681
+const SHEET_WORDS: u64 = 9600
+const MAX_SHEETS: u64 = 8
+const FIELD: u64 = 28
+
+const DRAPED: u32 = 1
+const PULLED: u32 = 2
+const FLUNG: u32 = 3
+const FALLEN: u32 = 4
+
+struct Sheet {
+    piece: u32 = 0
+    state: u32 = 0
+    // It hangs from its upper edge, over something on a wall.
+    hung: bool = false
+    // It goes around something tall, open at the top where nobody can see.
+    tall: bool = false
+    pinned: bool = false
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    half: math.Vec3 = math.Vec3.ZERO
+    at: Vec<math.Vec3> = []
+    was: Vec<math.Vec3> = []
+    // Height of the covered things over a grid of their footprint.
+    top: Vec<f32> = []
+    // Width of each column. Around a corner they are not all the same.
+    cols: [f32;21] = [0.1f32;21]
+    long: f32 = 0.1
+    grip: u64 = 0
+    pull: math.Vec3 = math.Vec3.ZERO
+    offset: math.Vec3 = math.Vec3.ZERO
+    time: f32 = 0.0
+    open: bool = false
+    glow: f32 = 0.0
+}
+
+/// The tallest thing at every spot of a footprint.
+fn Sheet.measure(mut s: Sheet,parts: [SurveyPart]) {
+    s.top.clear()
+    for _ in 0..FIELD*FIELD {s.top.push(0.0)}
+    for v in parts {
+        let x=v.rot.mul_vec3(xyz(v.size.x*0.5,0.0,0.0))
+        let y=v.rot.mul_vec3(xyz(0.0,v.size.y*0.5,0.0))
+        let z=v.rot.mul_vec3(xyz(0.0,0.0,v.size.z*0.5))
+        let hx=x.x.abs()+y.x.abs()+z.x.abs()
+        let hy=x.y.abs()+y.y.abs()+z.y.abs()
+        let hz=x.z.abs()+y.z.abs()+z.z.abs()
+        for j in 0..FIELD {
+            let pz=((j.to_f32()+0.5)/FIELD.to_f32()*2.0-1.0)*s.half.z
+            if (pz-v.center.z).abs()>hz+s.half.z/FIELD.to_f32() {continue}
+            for i in 0..FIELD {
+                let px=((i.to_f32()+0.5)/FIELD.to_f32()*2.0-1.0)*s.half.x
+                if (px-v.center.x).abs()>hx+s.half.x/FIELD.to_f32() {continue}
+                s.top[j*FIELD+i]=std.f32.max(s.top[j*FIELD+i],v.center.y+hy)
+            }
+        }
+    }
+}
+
+fn Sheet.height(s: Sheet,x: f32,z: f32) -> f32 {
+    let i=uint((x/s.half.x+1.0)*0.5*FIELD.to_f32(),FIELD.to_u32()-1).to_u64()
+    let j=uint((z/s.half.z+1.0)*0.5*FIELD.to_f32(),FIELD.to_u32()-1).to_u64()
+    s.top[j*FIELD+i]
+}
+
+/// Lays a flat sheet over the piece and lets it fall into place.
+fn Sheet.drape(mut s: Sheet,v: Piece,pose: bxr.input.Pose,parts: [SurveyPart]) {
+    s.piece=v.id
+    s.pose=pose
+    s.hung=v.mount()==2
+    s.pinned=s.hung
+    s.half=xyz(v.w*0.5,v.h*0.5,v.d*0.5)
+    s.state=DRAPED
+    s.open=false
+    s.time=0.0
+    s.measure(parts)
+    let drop=std.f32.min(v.h*0.985,1.02)
+    s.tall=!s.hung && v.h>1.3
+    s.pinned=s.hung || s.tall
+    let w=if s.hung {v.w+0.13} else {v.w+2.0*drop}
+    let d=if s.hung {v.h+0.12} else if s.tall {v.h+0.02} else {v.d+2.0*drop}
+    let n=(WEAVE-1).to_f32()
+    // A tall piece has a thread running down each of its corners.
+    let edge=std.f32.max(2.0,std.f32.round(v.d/(v.w+2.0*v.d)*n))
+    for i in 0..WEAVE {
+        s.cols[i]=if s.tall {if i.to_f32()<edge || i.to_f32()>=n-edge {(v.d+0.03)/edge*1.03} else {(v.w+0.06)/(n-2.0*edge)*1.03}} else {w/n}
+    }
+    s.long=d/n
+    s.at.clear()
+    s.was.clear()
+    for j in 0..WEAVE { for i in 0..WEAVE {
+        let x=(i.to_f32()/n-0.5)*w
+        let y=j.to_f32()/n*d
+        // Not quite square, so the folds are not either.
+        let p=if s.tall {around(s.half,i.to_f32(),edge,v.h+0.03-y,0.026)} else if s.hung {xyz(x*0.965,v.h+0.045-y,s.half.z+0.03+0.012*std.f32.sin(x*23.0))}
+            else {xyz(x,v.h+0.035+0.004*std.f32.sin(x*13.0+y*9.0),y-d*0.5).add(xyz(0.012*(y/d-0.5),0.0,0.016*x/w))}
+        let q=pose.point(p)
+        s.at.push(q)
+        s.was.push(q)
+    } }
+    for _ in 0..if s.hung {70u64} else {150} {s.tick(0.0155,0.955)}
+    for i in 0..KNOTS {s.was[i]=s.at[i]}
+}
+
+/// The place of a thread that goes from the back along one side, the front and the other side of a box.
+fn around(half: math.Vec3,i: f32,edge: f32,y: f32,out: f32) -> math.Vec3 {
+    let n=(WEAVE-1).to_f32()
+    let x=half.x+out
+    let z=half.z+out
+    if i<edge {xyz(-x,y,-half.z+(half.z+z)*i/edge)}
+    else if i<=n-edge {xyz(-x+2.0*x*(i-edge)/(n-2.0*edge),y,z)}
+    else {xyz(x,y,z-(half.z+z)*(i-n+edge)/edge)}
+}
+
+/// Keeps a knot out of the furniture and the floor.
+fn Sheet.clear(s: Sheet,p: math.Vec3) -> math.Vec3 {
+    let gap=0.021f32
+    let q=s.pose.rot.conjugate().mul_vec3(p.sub(s.pose.pos))
+    if s.hung {
+        if q.x.abs()<s.half.x+gap && q.y>-gap && q.y<s.half.y*2.0+gap && q.z<s.half.z+gap {q.z=s.half.z+gap;return s.pose.point(q)}
+        return if p.y<gap {xyz(p.x,gap,p.z)} else {p}
+    }
+    if q.x.abs()<s.half.x+gap && q.z.abs()<s.half.z+gap {
+        let h=s.height(q.x,q.z)+gap
+        if h>0.03 && q.y<h {
+            let ex=s.half.x+gap-q.x.abs()
+            let ez=s.half.z+gap-q.z.abs()
+            if h-q.y<0.11+std.f32.min(ex,ez) {q.y=h}
+            else if ex<ez || (s.tall && q.x.abs()>s.half.x*0.93) {q.x=std.f32.copysign(s.half.x+gap,q.x)} else {q.z=std.f32.copysign(s.half.z+gap,q.z)}
+            return s.pose.point(q)
+        }
+    }
+    if p.y<gap {xyz(p.x,gap,p.z)} else {p}
+}
+
+fn Sheet.pinned_knot(s: Sheet,i: u64) -> bool {s.pinned && i<WEAVE && (s.tall || i%4==0)}
+
+fn Sheet.link(mut s: Sheet,a: u64,b: u64,long: f32,stiff: f32) {
+    let d=s.at[b].sub(s.at[a])
+    let n=d.length()
+    // Cloth gives way when it is pushed together and hardly at all when it is pulled apart.
+    let off=(n-long)/std.f32.max(n,0.0001)*if n<long {0.16*stiff} else {0.5*stiff}
+    let ma=if s.held_knot(a) {0.0f32} else {1.0}
+    let mb=if s.held_knot(b) {0.0f32} else {1.0}
+    let more=if ma+mb<1.5 {2.0f32} else {1.0}
+    s.at[a]=s.at[a].add(d.scale(off*ma*more))
+    s.at[b]=s.at[b].sub(d.scale(off*mb*more))
+}
+
+fn Sheet.held_knot(s: Sheet,i: u64) -> bool {s.pinned_knot(i) || (s.state is PULLED | FLUNG && i==s.grip)}
+
+fn Sheet.tick(mut s: Sheet,dt: f32,keep: f32) {
+    let fall= -7.6*dt*dt
+    for i in 0..KNOTS {
+        if s.pinned_knot(i) {continue}
+        let p=s.at[i]
+        let v=p.sub(s.was[i]).scale(keep)
+        let fast=v.length()
+        if fast>0.14 {v=v.scale(0.14/fast)}
+        s.was[i]=p
+        s.at[i]=p.add(v).add(xyz(0.0,fall,0.0))
+    }
+    if s.state is PULLED | FLUNG {s.at[s.grip]=s.pull}
+    for pass in 0..3u64 {
+        for j in 0..WEAVE { for i in 0..WEAVE {
+            let k=j*WEAVE+i
+            if i+1<WEAVE {s.link(k,k+1,s.cols[i],1.0)}
+            if j+1<WEAVE {s.link(k,k+WEAVE,s.long,1.0)}
+            // Folds are round, never a crease.
+            if pass==0 && i+2<WEAVE {s.link(k,k+2,s.cols[i]+s.cols[i+1],0.5)}
+            if pass==0 && j+2<WEAVE {s.link(k,k+2*WEAVE,s.long*2.0,0.5)}
+            if pass==0 && i+1<WEAVE && j+1<WEAVE {s.link(k,k+WEAVE+1,std.f32.sqrt(s.cols[i]*s.cols[i]+s.long*s.long),0.24)}
+        } }
+    }
+    for i in 0..KNOTS {
+        let p=s.at[i]
+        let q=s.clear(p)
+        if p.sub(q).length_sq()>0.0 {
+            s.at[i]=q
+            // Cloth drags over what it touches.
+            s.was[i]=s.was[i].lerp(q,if s.state==DRAPED {0.62} else {0.24})
+        }
+    }
+}
+
+/// The knot nearest to a hand, or to a ray. Returns its index and how far the hand is from it.
+fn Sheet.reach(s: Sheet,a: bxr.interact.Actor) -> (u64,f32) {
+    let best=9.0f32
+    let found=0u64
+    let dir=a.aim.forward()
+    for i in 0..KNOTS {
+        let p=s.at[i]
+        let near=std.f32.min(p.sub(a.pinch).length(),p.sub(a.tip).length())
+        let d=if near<0.15 {near} else {
+            let to=p.sub(a.aim.pos)
+            let along=to.dot(dir)
+            if along<0.1 || along>8.0 {continue}
+            let miss=to.sub(dir.scale(along)).length()
+            if miss>0.13+along*0.012 {continue}
+            0.2+along*0.05+miss
+        }
+        if d<best {best=d;found=i}
+    }
+    (found,best)
+}
+
+/// True once nothing of the piece is under the sheet any more.
+fn Sheet.bare(s: Sheet) -> bool {
+    let over=0u32
+    let side=if s.tall {1.2f32} else {0.92}
+    let front=if s.hung {4.0f32} else if s.tall {1.5} else {0.92}
+    for i in 0..KNOTS {
+        let q=s.pose.rot.conjugate().mul_vec3(s.at[i].sub(s.pose.pos))
+        if q.x.abs()<s.half.x*side && q.z.abs()<s.half.z*front && q.y>0.06 {over+=1}
+    }
+    over<16
+}
+
+/// A point halfway along a smooth curve through four knots.
+fn between(a: math.Vec3,b: math.Vec3,c: math.Vec3,d: math.Vec3) -> math.Vec3 {
+    b.add(c).scale(0.5625).sub(a.add(d).scale(0.0625))
+}
+
+/// Vertices around the sheet's own origin.
+fn Sheet.write(s: Sheet,origin: math.Vec3,mut verts: [f32]) {
+    let stride=bxr.abi.VERTEX_STRIDE
+    let end=WEAVE-1
+    let u=0.0f32
+    // The knots, then the threads between them along, then across.
+    for j in 0..WEAVE {
+        let row=j*WEAVE
+        for i in 0..WEAVE {
+            put(mut verts,j*2*FINE+i*2,s.at[row+i].sub(origin))
+            if i<end {
+                let p=between(s.at[row+if i>0 {i-1} else {0}],s.at[row+i],s.at[row+i+1],s.at[row+std.num.min(i+2,end)])
+                put(mut verts,j*2*FINE+i*2+1,p.sub(origin))
+            }
+        }
+    }
+    for j in 0..end { for i in 0..FINE {
+        let a=get(verts,(if j>0 {j-1} else {0})*2*FINE+i)
+        let b=get(verts,j*2*FINE+i)
+        let c=get(verts,(j+1)*2*FINE+i)
+        let d=get(verts,std.num.min(j+2,end)*2*FINE+i)
+        put(mut verts,(j*2+1)*FINE+i,between(a,b,c,d))
+    } }
+    for j in 0..FINE {
+        u=0.0
+        for i in 0..FINE {
+            let k=j*FINE+i
+            let a=get(verts,if i>0 {k-1} else {k})
+            let b=get(verts,if i+1<FINE {k+1} else {k})
+            let c=get(verts,if j>0 {k-FINE} else {k})
+            let d=get(verts,if j+1<FINE {k+FINE} else {k})
+            let n=d.sub(c).cross(b.sub(a)).normalize_or_zero()
+            let at=k*stride
+            verts[at+3]=n.x
+            verts[at+4]=n.y
+            verts[at+5]=n.z
+            verts[at+6]=u
+            verts[at+7]=j.to_f32()*0.5*s.long
+            u+=s.cols[i/2]*0.5
+        }
+    }
+}
+
+fn put(mut verts: [f32],k: u64,p: math.Vec3) {
+    let at=k*bxr.abi.VERTEX_STRIDE
+    verts[at]=p.x
+    verts[at+1]=p.y
+    verts[at+2]=p.z
+}
+
+fn get(verts: [f32],k: u64) -> math.Vec3 {
+    let at=k*bxr.abi.VERTEX_STRIDE
+    xyz(verts[at],verts[at+1],verts[at+2])
+}
+
+fn weave(mut indices: [u32]) -> (u64,u64) {
+    let n=0u64
+    for j in 0..FINE-1 { for i in 0..FINE-1 {
+        let k=(j*FINE+i).to_u32()
+        let r=FINE.to_u32()
+        // Alternate diagonals crease like cloth instead of along one grain.
+        let q=if (i+j)%2==0 {[k,k+r,k+r+1,k,k+r+1,k+1]} else {[k,k+r,k+1,k+1,k+r,k+r+1]}
+        for v in q {indices[n]=v;n+=1}
+    } }
+    (THREADS,n)
+}
+
+test "a sheet goes all the way around a bookcase" {
+    let v=piece(LIBRARY*64)
+    let d=Drawing {survey:true,owner:1}
+    d.model(v)
+    let s=Sheet {}
+    s.drape(v,bxr.input.Pose.IDENTITY,d.parts)
+    let corners=[false;4]
+    for p in s.at {
+        assert !(p.x.abs()<v.w*0.5-0.02 && p.z.abs()<v.d*0.5-0.02 && p.y<v.h-0.05)
+        if p.z>v.d*0.5 {
+            if p.y>v.h-0.12 && p.x< -v.w*0.45 {corners[0]=true}
+            if p.y>v.h-0.12 && p.x>v.w*0.45 {corners[1]=true}
+            if p.y<0.2 && p.x< -v.w*0.4 {corners[2]=true}
+            if p.y<0.2 && p.x>v.w*0.4 {corners[3]=true}
+        }
+    }
+    for c in corners {assert c}
+    assert !s.bare()
+}
+
+test "a sheet hides a sofa, stays out of it and comes off in one pull" {
+    let v=piece(0)
+    v.id=5
+    let d=Drawing {survey:true,owner:1}
+    d.model(v)
+    let s=Sheet {}
+    s.drape(v,bxr.input.Pose.IDENTITY,d.parts)
+    let low=9.0f32
+    let high=0.0f32
+    for p in s.at {
+        assert std.f32.is_finite(p.length())
+        low=std.f32.min(low,p.y)
+        high=std.f32.max(high,p.y)
+        if p.x.abs()<v.w*0.3 && p.z.abs()<v.d*0.3 {assert p.y>0.25}
+    }
+    assert low<0.16 && high>v.h*0.8 && high<v.h+0.12
+    assert !s.bare()
+    s.state=PULLED
+    s.grip=KNOTS-1-WEAVE/2
+    s.pull=s.at[s.grip]
+    let gone=0u32
+    for i in 0..150u32 {
+        s.pull=s.pull.add(xyz(0.0,if i<30 {0.022} else {0.0},if i<90 {0.036} else {0.0}))
+        s.tick(0.0111,0.985)
+        if s.bare() && gone==0 {gone=i}
+    }
+    assert gone>8 && gone<140
+}

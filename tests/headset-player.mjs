@@ -49,6 +49,8 @@ export async function installPlayer(page,hands=false){
       plan:()=>g().read(),
       async tap(world){await aim(world);await press(1);await press(0)},
       async point(item){await aim(where(item).at);await aim(where(item).at)},
+      /** Puts a tool back by pressing over its empty place. */
+      async stow(at){rest();await until(4);await aim(at);await aim(at);await press(1);await press(0);await until(6)},
       async take(item){rest();await until(4);await this.point(item);await press(1);await press(0);await until(6)},
       look(yaw,pitch){turn(headset,yaw,pitch)}}
     rest('left');rest('right')

@@ -218,3 +218,22 @@ dialog.project-report[open]{display:flex;flex-direction:column}
 .enter-xr .lesson input{width:18px;height:18px;margin-top:2px;flex:none}
 .enter-xr .lesson strong,.enter-xr .lesson small{display:block}
 .enter-xr .lesson small{margin-top:3px;font-size:12.5px;line-height:1.45}
+.said{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:7px;font-size:14px;line-height:1.45}
+.said li{padding-left:15px;border-left:2px solid #c9a05c;animation:lift .5s both;animation-delay:calc(2.3s + var(--i)*.7s)}
+dialog.folders-modal{width:min(980px,95vw);padding:34px 36px 38px;box-sizing:border-box}
+.folders{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
+.folder{display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 18px 20px;text-align:center;font:inherit;font-size:14px;color:inherit;background:#fffdf8;border:2px solid var(--wine);border-radius:12px;overflow:hidden;cursor:pointer;animation:lift .45s both;animation-delay:calc(var(--i)*.09s);transition:transform .2s,box-shadow .2s}
+.folder:hover,.folder:focus-visible{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 16px 34px #3a1a1024}
+.folder>b{align-self:stretch;margin:0 -18px 12px;padding:10px;background:var(--wine);color:#fff8ec;font-size:13px}
+.folder .portrait{width:84px;border:3px solid #dbb878;border-radius:50%}
+.folder strong{color:var(--wine);font-size:15px;margin-top:6px}
+.folder em{font:400 24px/1.1 var(--serif)}
+.folder small{color:var(--muted);font-size:12px}
+.folder span{flex:1;line-height:1.45;margin:9px 0;padding:11px 0;border-block:1px solid #e9dcc6}
+.folder i:not(.portrait){font-style:normal;font-weight:750;font-size:16px}
+@media(max-width:700px){.folders{grid-template-columns:1fr}.folder span{font-size:13px}}
+.compare-modal:has(.said) .compare-plot{aspect-ratio:2.15}
+.compare-modal:has(.said) .compare-copy{padding-bottom:0}
+.compare-modal:has(.said) .verdict{align-items:flex-start}
+.compare-modal:has(.said) .actions{position:sticky;bottom:0;margin:0 -33px;padding:14px 33px 20px;background:linear-gradient(#0000,var(--paper,#faf6ee) 22%)}
+@media(max-width:700px){dialog.folders-modal{padding:26px 20px}.compare-modal:has(.said) .verdict{display:block}.compare-modal:has(.said) .summary-score{width:auto;margin-top:18px}}

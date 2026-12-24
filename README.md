@@ -13,6 +13,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 - A [furniture workshop](docs/WORKSHOP.md) with an in-room XR preview, editable assemblies, working lights and [portable furniture files](examples/furniture).
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
+- Clients you meet. They greet you at the start of a job, wait with their eyes covered while you pull the sheets off the finished room, react to what you chose and leave you three new jobs to pick from.
 - A hands-on headset studio: a tray of real tools, a paint palette over your free hand, furniture samples you take off a shelf, a hammer for walls and a sun you drag across the sky.
 - Soft leather gloves that bend with your fingers, furniture with weight that lands where you drop it, room echo, and birdsong or crickets from the real windows.
 - A guided first day that teaches it all in one small room, for controllers and for bare hands.

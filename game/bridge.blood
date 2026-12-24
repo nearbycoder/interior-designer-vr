@@ -297,6 +297,15 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         a[2]=brush.trim.to_f32()
         return 0
     }
+    if op==55 {
+        let v=g.heirloom() ?? Piece {}
+        a[1]=v.sku.to_f32()
+        a[2]=v.color.to_f32()
+        a[3]=g.heirloom_state().to_f32()
+        a[4]=g.tip(assess(g.plan,g.firm).fee).to_f32()
+        a[0]=if a[3]>0.0 {v.id.to_f32()} else {0.0}
+        return 0
+    }
     if op==53 { return g.tripod(mut a) }
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
