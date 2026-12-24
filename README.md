@@ -8,7 +8,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 
 ## What's here
 
-- Eleven modes, nineteen starting properties, seeded floor plans, twelve client profiles and daily briefs.
+- Eleven modes, nineteen starting properties, seeded floor plans, twenty-four client profiles, eight challenge themes and daily briefs.
 - One hundred model families in sixteen style collections and four forms, yielding 6,400 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and forty-eight surface treatments.
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.

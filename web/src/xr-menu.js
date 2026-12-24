@@ -1,11 +1,13 @@
 import { categories, families, roles, styles, forms, finishes, sku, unpack } from '../../content/catalog.mjs'
 import { modes, clients, properties } from '../../content/world.mjs'
 import { competition } from '../../content/spotlight.mjs'
+import { challenges } from '../../content/commissions.mjs'
 import { money, moneyDelta, productName, color } from './ui.js'
 import { newSeed, daily, documentFor } from './storage.js'
 import { teams, studioNames, expansionCosts, propertiesFor, canStart, facts, typeOf, awards, clock, length, walls, trims, openings } from './workspace.js'
 import { defaultFinish } from './panels.js'
 import { messages } from './studio.js'
+import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
@@ -449,7 +451,7 @@ export class XRMenu {
   page_modes(){
     this.text('New project',32,145,40,wine)
     const entries=modes.map(m=>[m.name,()=>{
-      if(m.id===8)return this.a.openDaily()
+      if(m.id===8)return this.reviewOffer(daily())
       this.mode=m.id
       const choices=propertiesFor(this.mode)
       this.address=Math.max(0,choices.findIndex(p=>!canStart(m.id,p,this.a.firm)))
@@ -460,6 +462,22 @@ export class XRMenu {
     }])
     entries.push(['Monthly theme',()=>this.a.start(competition().settings)])
     entries.forEach(([name,fn],i)=>this.button(32+(i%2)*486,188+Math.floor(i/2)*70,474,61,name,fn))
+  }
+  reviewOffer(options){
+    this.offer=options
+    this.proposal=this.a.g.offer(options)
+    this.go('meeting')
+  }
+  page_meeting(){
+    const {a,offer:o,proposal:b}=this,c=clients[b.client],site=properties[o.property]
+    const daily=o.mode===8,flip=o.mode===2
+    this.text(c.name+'    ·    '+site.name,32,135,34,wine)
+    this.text(money(b.budget)+' budget    ·    '+b.days+' days    ·    '+styles[o.style].name,32,190,27)
+    this.paragraph('“'+c.brief+'”',248,955,33,3)
+    this.text(b.needs.map(q=>q.count+' × '+categories[q.tag]).join('    ·    '),32,353,25,wine)
+    const condition=[4,8].includes(o.mode)?challenges[b.theme]:null
+    this.paragraph(flip?'Purchase '+money(b.acquisition)+' with '+money(Math.floor(b.acquisition/8))+' from your studio.':condition?condition.title+' · '+condition.detail:c.detail,416,940,32,3)
+    this.row(524,[['Back',()=>this.go(daily?'modes':'offer')],[flip?'Buy property':daily?'Open daily':'Accept brief',()=>daily?a.openDaily():a.start(o),true]])
   }
   page_offer(){
     const {a}=this,m=this.mode,homes=propertiesFor(m),p=homes[this.address]
@@ -472,12 +490,30 @@ export class XRMenu {
       ['Starting point',['Needs work','Furnished','Empty'][this.variant],k=>{if([1,9].includes(m))this.variant=wrap(this.variant+k,3)}])
     const receipt=m===2?'Deposit '+money(Math.floor(Math.floor(p.value*0.72)/8))+' · Studio cash '+money(a.firm.cash):modes[m].description
     this.paragraph(reason||receipt,431)
-    this.row(525,[['Change mode',()=>this.go('modes')],['Shuffle',()=>{this.seed=newSeed();this.style=wrap(this.style+1,styles.length)}],[m===2?'Purchase':'Begin',()=>a.start({mode:m,property:p.id,style:this.style,variant:this.variant,seed:this.seed}),true,!!reason]])
+    this.row(525,[['Change mode',()=>this.go('modes')],['Shuffle',()=>{this.seed=newSeed();this.style=wrap(this.style+1,styles.length)}],[[1,5,9,10].includes(m)?'Begin':'Review brief',()=>{
+      const settings={mode:m,property:p.id,style:this.style,variant:this.variant,seed:this.seed}
+      return [1,5,9,10].includes(m)?a.start(settings):this.reviewOffer(settings)
+    },true,!!reason]])
   }
   page_brief(){
     const {a}=this,r=a.report,p=a.plan,c=clients[p.client]
     if(!a.priced)return this.page_modes()
-    this.text(c.name+'    ·    '+styles[p.style].name,32,139,32,wine)
+    const {src,row,col}=portraitTile(c.id)
+    if(c.id<24&&this.face?.getAttribute('src')!==src){
+      this.face=new Image()
+      this.face.onload=this.refresh
+      this.face.src=src
+    }
+    if(c.id<24&&this.face?.naturalWidth){
+      const image=this.face,w=image.naturalWidth/4,h=image.naturalHeight/3
+      this.ctx.save()
+      this.ctx.beginPath()
+      this.ctx.arc(69,137,36,0,2*Math.PI)
+      this.ctx.clip()
+      this.ctx.drawImage(image,col*w,row*h,w,h,33,101,72,72)
+      this.ctx.restore()
+    }
+    this.text(c.name+'    ·    '+styles[p.style].name,124,139,32,wine,'left',864)
     this.paragraph('“'+c.brief+'”',197,950,32,3)
     const requests=facts(p)
     requests.forEach((q,i)=>this.button(32+(i%2)*486,283+Math.floor(i/2)*77,474,66,categories[q.tag]+'    '+q.have+' / '+q.count,()=>{
@@ -486,11 +522,25 @@ export class XRMenu {
       this.go('catalog')
     },q.have>=q.count,!a.editable))
     this.text(money(r.cost)+' of '+money(p.budget)+'    ·    '+r.hours+' / '+p.days*8+' h    ·    '+r.score+'/100',32,468,28,ink)
-    this.row(519,[[p.complete?'Results':'Design review',()=>this.go('review'),true],['Inspiration',()=>this.go('board')],['Studio',()=>this.go('home')]])
+    this.row(519,[[p.complete?'Results':'Design review',()=>this.go('review'),true],['Personal touch',()=>this.go('details')],['Inspiration',()=>this.go('board')]])
+  }
+  page_details(){
+    const {a}=this,r=a.report,p=a.plan,c=clients[p.client],theme=challenge(p,r)
+    this.text('Personal touch    ·    '+roles[p.rooms[0].use_id],32,139,35,wine)
+    this.paragraph(c.detail+' '+(r.personal===100?'Complete.':'Use a new or restored piece. Measure center to center.'),200,950,33,3)
+    if(theme){
+      this.text(theme.title+'    ·    '+(theme.done?'Complete':theme.progress),32,310,31,wine)
+      this.paragraph(theme.detail+' Worth 15% of your score.',363,950,31,3)
+    }else{
+      this.text(p.complete?c.name:'Studio notes',32,310,31,wine)
+      this.paragraph(p.complete?response(p,r):suggestion(p,r),363)
+    }
+    this.row(517,[['Back to brief',()=>this.go('brief')],['Design review',()=>this.go('review'),true],['Studio',()=>this.go('home')]])
   }
   page_review(){
     const {a}=this,r=a.report,p=a.plan,flip=p.mode===2
     this.text('Design review    ·    '+r.score+' / 100',32,143,38,wine)
+    this.button(667,109,325,64,p.complete?'Client response':'Personal touch',()=>this.go('details'))
     const scores=[['Client requests',r.requirements],['Function',r.function],['Aesthetics',r.beauty],['Budget and time',r.economy],['Client satisfaction',r.delight]]
     scores.forEach(([key,value],i)=>{
       const y=211+45*i

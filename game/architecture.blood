@@ -172,7 +172,7 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
         d.simple = idx != focus || view is 2 | 3
         if view!=4 { d.shell(mut w,b,idx,view,grid) }
         for original in plan.pieces {
-            let v = if !show_ghost { original } else if original.id==ghost.id { ghost } else { accompany(held,ghost,original) }
+            let v = if !show_ghost { original } else if original.id==ghost.id { ghost } else if plan.follows(held,original) { accompany(held,ghost,original) } else { original }
             if v.room != idx { continue }
             if view==4 && v.original && v.id!=selected { continue }
             if (view is 1 | 2 | 3) && v.mount()==2 {

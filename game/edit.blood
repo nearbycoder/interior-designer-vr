@@ -74,14 +74,14 @@ fn Game.history(mut g: Game, redo: bool) -> u32 {
     0
 }
 
-fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u32) -> u32 {
+fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u32, record_work: bool = true) -> u32 {
     if next.pieces.len() > MAX_PIECES || next.next >= 16000000 { return CAPACITY }
     if next.budget > 0 && next.cost(g.firm) > next.budget { return OVER_BUDGET }
     if g.past.len() >= MAX_HISTORY { g.past = g.past.slice(1,g.past.len()) }
     g.past.push(g.plan.clone())
     g.future.clear()
     next.hours += hours
-    next.changes += 1
+    if record_work { next.changes += 1 }
     g.plan = move next
     g.selected = selected
     g.room = room
@@ -98,18 +98,62 @@ fn material_cost(finish: u32) -> u32 {
     }
 }
 
+/// Net finished surface. Openings use the same bounds as the wall meshes.
+fn Room.area(r: Room, side: u64) -> f32 {
+    if side>=4 { return r.w*r.d }
+    let width=if side%2==0 {r.w} else {r.d}
+    let height=std.f32.min(2.3f32,r.h*0.896)
+    let hole=match r.sides[side].opening {
+        1 => height
+        2 => (width-0.38)*(r.h-0.273)
+        3 => width*r.h
+        4 => 1.6*height-0.64*(2.0-PI*0.5)
+        5 => width*0.654*(r.h-1.062)
+        _ => 0.0f32
+    }
+    std.f32.max(0.0,width*r.h-hole)
+}
+
+fn Room.finish_quote(r: Room,side: u64,finish: u32,trim: u32) -> u32 {
+    let area=r.area(side)
+    if area==0.0 { return 0 }
+    std.f32.ceil(area).to_u32()*material_cost(finish) + if side<4 { trim*27 } else { 0 }
+}
+
+fn Plan.remeasure(mut p: Plan) {
+    for i in 0..p.rooms.len() {
+        for side in 0..6u64 {
+            let s=p.rooms[i].sides[side]
+            if s.cost>0 { p.rooms[i].sides[side].cost=p.rooms[i].finish_quote(side,s.finish,s.trim) }
+        }
+    }
+}
+
 fn paint(mut p: Plan, room: u64, side: u64, color: u32, finish: u32, trim: u32) -> u32 {
     if side >= 6 || finish >= FINISH_COUNT { return INVALID }
     let r = p.rooms[room]
     let s = r.sides[side]
     if s.finish == finish && s.color == color && s.trim == trim { return UNCHANGED }
-    let area = if side >= 4 { r.w*r.d } else if side%2 == 0 { r.w*r.h } else { r.d*r.h }
+    if r.area(side)==0.0 { return UNCHANGED }
     s.finish = finish
     s.color = color
     s.trim = trim
-    s.cost = std.f32.ceil(area).to_u32()*material_cost(finish) + if side < 4 { trim*27 } else { 0 }
+    s.cost = r.finish_quote(side,finish,trim)
     p.rooms[room].sides[side] = s
     0
+}
+
+fn Plan.apply_finish(mut p: Plan, room: u64, a: [f32]) -> u32 {
+    let side=uint(a[0],6)
+    let finish=uint(a[2],FINISH_COUNT)
+    let any=false
+    for i in 0..6u64 {
+        if (side==6 && i<4) || side.to_u64()==i {
+            let code=paint(mut p,room,i,uint(a[1],0xffffff),finish,uint(a[3],3))
+            if code==0 { any=true } else if code!=UNCHANGED { return code }
+        }
+    }
+    if any { 0 } else { UNCHANGED }
 }
 
 fn Plan.check_room(p: Plan, room: u32) -> u32 {
@@ -140,9 +184,9 @@ fn Plan.resize(mut p: Plan, room: u64, w: f32, d: f32, h: f32) -> u32 {
         for i in 0..p.pieces.len() {
             let v = p.pieces[i]
             if v.room.to_u64() != j { continue }
-            if v.mount() == 3 { v.y = p.rooms[j].h-v.h }
+            if v.mount() == 3 { v.y += p.rooms[j].h-was.h }
             if v.mount() == 2 { v.on_wall(p.rooms[j],was.nearest(v.x,v.z)) }
-            if v.mount() == 5 { v.h = p.rooms[j].h }
+            if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE { v.h = p.rooms[j].h }
             p.pieces[i] = v
         }
         let check = p.check_room(j.to_u32())
@@ -170,7 +214,10 @@ fn Plan.delete_room(mut p: Plan, room: u32) -> u32 {
     if links > 1 { return DOOR_BLOCKED }
     let kept: Vec<Piece> = []
     for v in p.pieces {
-        if v.room == room { continue }
+        if v.room == room {
+            if v.locked { return LOCKED }
+            continue
+        }
         let b = v
         if b.room > room { b.room -= 1 }
         kept.push(b)
@@ -191,28 +238,68 @@ fn carried(v: Piece, b: Piece) -> bool {
     (x*std.f32.cos(t)-z*std.f32.sin(t)).abs() < v.w*0.5 && (x*std.f32.sin(t)+z*std.f32.cos(t)).abs() < v.d*0.5
 }
 
+fn Plan.preserve(p: Plan, v: Piece) -> bool {
+    if v.locked { return true }
+    if v.support() {
+        for b in p.pieces { if b.locked && carried(v,b) { return true } }
+    }
+    false
+}
+
+fn Plan.follows(p: Plan, anchor: Piece, v: Piece) -> bool {
+    if v.id==anchor.id || v.room!=anchor.room { return false }
+    if together(anchor,v) || carried(anchor,v) { return true }
+    if anchor.group==0 || v.mount()!=4 { return false }
+    for parent in p.pieces {
+        if together(anchor,parent) && carried(parent,v) { return true }
+    }
+    false
+}
+
+/// First determine the complete set of dependants in the original coordinate system.
+/// A lamp on a grouped side table moves even when a different piece is the handle.
 fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
     let prev = p.pieces[i]
+    let moved = [false; 180]
     for j in 0..p.pieces.len() {
-        let other = p.pieces[j]
-        if j == i || !(together(prev,other) || carried(prev,other)) { continue }
-        if other.locked { return LOCKED }
-        let moved=accompany(prev,v,other)
-        if moved.mount()==2 { moved.on_wall(p.rooms[v.room.to_u64()],p.rooms[v.room.to_u64()].nearest(moved.x,moved.z)) }
-        if moved.mount()==3 { moved.y=p.rooms[v.room.to_u64()].h-moved.h }
-        p.pieces[j] = moved
+        if p.follows(prev,p.pieces[j]) {
+            if p.pieces[j].locked { return LOCKED }
+            moved[j]=true
+        }
     }
-    p.pieces[i] = v
+    for j in 0..p.pieces.len() {
+        if !moved[j] { continue }
+        let next=accompany(prev,v,p.pieces[j])
+        if next.mount()==2 { next.on_wall(p.rooms[v.room.to_u64()],p.rooms[v.room.to_u64()].nearest(next.x,next.z)) }
+        if next.mount()==3 { next.y=p.rooms[v.room.to_u64()].h-next.h }
+        p.pieces[j]=next
+    }
+    p.pieces[i]=v
+    for j in 0..p.pieces.len() {
+        if (j!=i && !moved[j]) || p.pieces[j].mount()!=4 { continue }
+        let prop=p.pieces[j]
+        let top=prop.y
+        p.rest(mut prop)
+        if prop.y<0.001 && top>0.01 && moved[j] { return COLLISION }
+        p.pieces[j]=prop
+    }
     p.check_room(v.room)
 }
 
 fn transform(p: Plan, mut v: Piece, a: [f32]) {
+    let was=v
     v.angle = clamp(a[2],-3600.0,3600.0)
     if a[5] > 0.0 { v.w = clamp(a[5],0.04,16.0) }
     if a[6] > 0.0 { v.h = clamp(a[6],0.012,6.0) }
     if a[7] > 0.0 { v.d = clamp(a[7],0.02,16.0) }
     if a[8] >= 0.0 && (v.mount() == 2 || v.mount() == 4 || v.mount() == 3) { v.y = a[8] }
     if a[9] > 0.0 { v.room = uint(a[9]-1.0,p.rooms.len().to_u32()-1) }
+    let room=p.rooms[v.room.to_u64()]
+    if v.mount()==3 && a[8]<0.0 {
+        let gap=p.rooms[was.room.to_u64()].h-was.h-was.y
+        v.y=room.h-v.h-gap
+    }
+    if v.room!=was.room && v.mount()==5 { v.h=room.h }
     p.position(mut v,a[0],a[1],a[3],a[4]>0.0)
 }
 
@@ -229,7 +316,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         if !p.tier_ok(g.firm,sku) { return LOCKED }
         let v = piece(sku)
         v.room = g.room
-        if v.mount() == 5 || v.kind() == COLUMN { v.h = p.rooms[room].h }
+        if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE { v.h = p.rooms[room].h }
         if a[3] > 0.0 {
             v.color = uint(a[4],0xffffff)
             v.accent = uint(a[5],0xffffff)
@@ -257,10 +344,17 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                 now = v.room
             }
             12 => {
-                for j in 0..p.pieces.len() {
-                    if carried(v,p.pieces[j]) { p.pieces[j].y = 0.0 }
-                }
+                if p.preserve(v) { return LOCKED }
                 let _ = p.pieces.swap_remove(i) catch { _ => return NO_PIECE }
+                for j in 0..p.pieces.len() {
+                    if carried(v,p.pieces[j]) {
+                        let prop=p.pieces[j]
+                        p.rest(mut prop)
+                        p.pieces[j]=prop
+                    }
+                }
+                let code=p.check_room(v.room)
+                if code!=0 { return code }
                 selected = 0
                 if v.original { hours = 1 }
             }
@@ -319,14 +413,8 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         let side = uint(a[0],6)
         let finish = uint(a[2],FINISH_COUNT)
         if p.mode == CAREER && finish is 6 | 26 && unlocked(g.firm) == 0 { return LOCKED }
-        let any = false
-        for i in 0..6u64 {
-            if (side == 6 && i < 4) || side.to_u64() == i {
-                let code = paint(mut p,room,i,uint(a[1],0xffffff),finish,uint(a[3],3))
-                if code == 0 { any = true } else if code != UNCHANGED { return code }
-            }
-        }
-        if !any { return UNCHANGED }
+        let code=p.apply_finish(room,a)
+        if code!=0 { return code }
         hours = if side == 6 { 5 } else if side == 4 { 4 } else { 2 }
     } else if op == 21 {
         let face = uint(a[0],3)
@@ -337,6 +425,8 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         p.works += 250
         hours = 4
     } else if op == 22 {
+        let r=p.rooms[room]
+        if r.w==a[0] && r.d==a[1] && r.h==a[2] { return UNCHANGED }
         let status = p.resize(room,a[0],a[1],a[2])
         if status != 0 { return status }
         p.works += 450
@@ -359,7 +449,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
     } else if op == 25 {
         let keep: Vec<Piece> = []
         for v in p.pieces {
-            if v.room != g.room || v.locked { keep.push(v) } else if v.original { hours += 1 }
+            if v.room != g.room || p.preserve(v) { keep.push(v) } else if v.original { hours += 1 }
         }
         if keep.len() == p.pieces.len() { return UNCHANGED }
         p.pieces = move keep
@@ -384,5 +474,6 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
             }
         }
     } else { return INVALID }
-    g.commit(move p,selected,now,hours)
+    if op>=21 && op<=24 { p.remeasure() }
+    g.commit(move p,selected,now,hours,!(op is 15 | 26 | 27 | 28))
 }

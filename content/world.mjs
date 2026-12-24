@@ -1,4 +1,5 @@
 import {blueprints} from './blueprints.mjs'
+import {commissions} from './commissions.mjs'
 
 export const modes = [
  ['Career','Start your own firm. Take on commissions, hire a team and earn a place on the design circuit.','briefcase-business'],
@@ -47,10 +48,22 @@ export const clients = [
  ['Ada Cole','Art collector','I collect large prints. I want to see them in good light and sit comfortably to look at them.','A private gallery'],
  ['Ivy Bell','Florist','I love a bold accent and as many leaves as you can fit. I can spend a little if you make it count.','Wild at heart'],
  ['Pilar Costa','Hotelier','A guest should see where to check in and where to rest. Keep the entrance bright and inviting.','A warm welcome'],
- ['Dev Patel','Shop owner','Let the objects I sell be the stars. We need display space, directional lighting and a welcoming counter.','Opening day'],
+ ['Dev Mehra','Shop owner','Let the objects I sell be the stars. We need display space, directional lighting and a welcoming counter.','Opening day'],
  ['Celia Grant','Pastry chef','I need useful prep space, a proper appliance and enough light to follow my grandmother’s recipes.','The working kitchen'],
- ['Etta Jameson','Landscape designer','My mornings start with a bath and a good view. I want a mirror, soft lighting and a feeling of calm.','Morning ritual']
-].map(([name,role,brief,title],id)=>({id,name,role,brief,title}))
+ ['Etta Jameson','Landscape designer','My mornings start with a bath and a good view. I want a mirror, soft lighting and a feeling of calm.','Morning ritual'],
+ ['Noura Haddad','Architect','My scale models take up most of the desk. Give my sample boxes a home close enough to reach between sketches.','Material library'],
+ ['Leo & Marisol','Dinner hosts','People drift into our living room after dinner. I’d love somewhere everyone can sit and talk over drinks.','Stay for one more'],
+ ['Vera Brook','Retired conservator','I swim every morning. I want dry towels within reach of the bath and somewhere to set my glasses.','After the pool'],
+ ['Saskia de Vries','Ceramics dealer','I sell pieces by independent potters. A little bit of air around a beautifully lit object is worth more than a packed shelf.','The new showroom'],
+ ['Owen Price','Chef and founder','It’s a neighborhood place. I want people to come in for a coffee and end up staying for a late lunch.','The long lunch'],
+ ['Anika Desai','Hotel developer','This is my own suite, the one place I can switch off. Keep the bed restful and the light warm.','Off the clock'],
+ ['Kofi Mensah','Novelist','I do my best thinking away from my desk. Give me a seat where I can read with the light low.','Just one chapter'],
+ ['June Park','Recipe developer','I shoot recipes as I cook. I need my equipment under a good light and a clean run of worktop for plating.','Kitchen on camera'],
+ ['Rae Ellis','Exhibition curator','I’d like two very different works to start a conversation. Give viewers enough room to sit back and take them in.','In dialogue'],
+ ['Hugo Silva','Innkeeper','Some guests arrive before their room is ready. I’d like a seat and a side table waiting for them in the lobby.','Early check-in'],
+ ['Tasha Green','Illustrator','I work on children’s books. I want to see the color on the page when I work late, and have my prints close by.','The drawing table'],
+ ['Carmen Soto','Retired teacher','I take my morning coffee outside. A comfortable place to sit, a table and some real greenery would make me very happy.','Outside together']
+].map(([name,role,brief,title],id)=>({id,name,role,brief,title,...commissions[id]}))
 
 export const projects = [
  {property:5, art:'hero', style:4, title:'Villa Aurelia',location:'Lake Como, Italy', room:'Lakeside salon', spots:[[82,69,32],[68,24,18],[54,77,2]]},

@@ -96,16 +96,13 @@ export class Workspace {
   get mode(){return modes[this.plan.mode]}
   get time(){return this.scene.time}
   get camera(){return this.scene.camera}
-  get brushCost(){
-    const {r,wall,brush:b}=this
-    const unit=[6,24].includes(b.finish)?78:[7,13,15,26].includes(b.finish)?42:[4,5,12,14,18,29].includes(b.finish)?26:[16,17,31].includes(b.finish)?12:6
-    return r.sides.reduce((sum,s,i)=>{
-      if(wall!==i&&!(wall===6&&i<4))return sum
-      if(s.finish===b.finish&&s.color===b.color&&s.trim===b.trim)return sum
-      const area=i<4?(i%2?r.d:r.w)*r.h:r.w*r.d
-      return sum+Math.ceil(Math.fround(area))*unit+(i<4?b.trim*27:0)-s.cost
-    },0)
+  get brushQuote(){
+    const {g,wall,brush:b}=this
+    if(g.command('quote',wall,b.color,b.finish,b.trim))return {cost:0,area:0,changed:false}
+    const [cost,area,changed]=g.args
+    return {cost,area,changed:!!changed}
   }
+  get brushCost(){return this.brushQuote.cost}
   freshRecord(name) {
     const plan=this.g.read()
     const taken=this.vault.list().map(p=>p.name)

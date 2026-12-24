@@ -6,6 +6,8 @@ import { propertiesFor, canStart, briefFor, awards } from './workspace.js'
 import { Studio } from './studio.js'
 import { Experience } from '../../host/core.js'
 import { ratings } from './panels.js'
+import { challenge as challengeFor,portrait,suggestion } from './advice.js'
+import { floorPreview } from './plan.js'
 import { reveal, exportPortfolio } from './photography.js'
 
 export function askName(title,preset,onSave,yes='Save',extra=''){
@@ -22,7 +24,7 @@ export function askName(title,preset,onSave,yes='Save',extra=''){
   }
 }
 export function newProject(a,choice=0){
-  const quick=choice===8
+  let showPlan=false
   const dailyPlan=daily()
   let mode=modes[choice]??modes[0]
   const preview=new Studio(Experience.of(a.g.x.module))
@@ -49,22 +51,23 @@ export function newProject(a,choice=0){
     preview.write({...a.firm,cash:100000000,reputation:10000,studio:3},2)
     preview.command('begin',m,property.id,seed,style,variant,use)
     const plan=preview.read()
-    const c=clients[plan.client]
+    const c=clients[plan.client],condition=challengeFor(plan,preview.read(3))
     const first=plan.rooms[0]
     const best=a.library.best[dailyPlan.seed]
     const homes=source.map(p=>({id:p.id,name:p.name+' · '+p.type+(canStart(m,p,a.firm)?' (locked)':'')}))
     const picker=(key,label,list,value)=>'<label class="field"><span>'+label+'</span><select data-choose="'+key+'">'+options(list,value)+'</select></label>'
     let summary
     if(briefFor(m)){
-      summary='<div class="offer"><div><strong>'+escape(c.name)+'</strong><small>'+c.title+'</small></div><div><strong>'+money(plan.budget)+'</strong><small>'+plan.days+' workdays</small></div></div>'+
-        '<p class="proposal-quote">“'+escape(c.brief)+'”</p><div class="mini-goals">'+plan.needs.map(q=>'<span>'+q.count+' × '+categories[q.tag]+'</span>').join('')+'</div>'
+      summary='<div class="offer"><div class="client-face">'+portrait(c.id)+'<div><strong>'+escape(c.name)+'</strong><small>'+escape(c.title)+'</small></div></div><div><strong>'+money(plan.budget)+'</strong><small>'+plan.days+' workdays</small></div></div>'+
+        '<p class="proposal-quote">“'+escape(c.brief)+'”</p>'+(condition?'<p class="daily-condition"><b>'+escape(condition.title)+'</b> · '+escape(condition.detail)+'</p>':'')+'<div class="mini-goals">'+plan.needs.map(q=>'<span>'+q.count+' × '+categories[q.tag]+'</span>').join('')+'</div>'
     }else{
       summary='<div class="offer"><div><strong>'+roles[first.use_id]+'</strong><small>'+first.w.toFixed(1)+' × '+first.d.toFixed(1)+' m · '+plan.rooms.length+' room'+(plan.rooms.length===1?'':'s')+'</small></div>'+dots(styles[style].palette)+'</div>'
     }
     const deposit=Math.floor(plan.acquisition/8)
     const receipt=m===2?'<div class="flip-buy"><span>Purchase '+money(plan.acquisition)+'</span><span>Deposit '+money(deposit)+'</span><span>Cash '+money(a.firm.cash)+'</span></div>':''
     const label=m===2?'Purchase for '+money(deposit)+' down':m===8?'Start daily brief':m===10?'Enter showcase':briefFor(m)?'Accept brief':m===5?'Start building':'Open project'
-    target.innerHTML='<div class="offer-image"><img src="assets/rooms/'+property.id+'.webp" alt="'+escape(property.type)+' inspiration"><div><small>'+escape(property.place)+'</small><h3>'+property.name+'</h3></div><span>Design inspiration</span></div>'+
+    const header=showPlan?'<div class="proposal-plan">'+floorPreview(plan,property.name,a.prefs)+'</div>':'<div class="offer-image"><img src="assets/rooms/'+property.id+'.webp" alt="'+escape(property.type)+' inspiration"><div><small>'+escape(property.place)+'</small><h3>'+property.name+'</h3></div><span>Design inspiration</span></div>'
+    target.innerHTML='<div class="offer-visual">'+header+'<button class="plan-toggle" data-proposal-plan aria-pressed="'+showPlan+'">'+icon(showPlan?'images':'layout-dashboard')+(showPlan?'Inspiration':'Floor plan')+'</button></div>'+
       '<div class="proposal-body"><div class="proposal-title">'+icon(mode.icon)+'<h3>'+mode.name+'</h3></div><p>'+escape(mode.description)+'</p>'+
       (challenge?'<div class="daily-date">'+dateLabel(Date.now())+' · '+styles[style].name+(best!=null?' · Best '+best+'/100':'')+'</div>':
        '<div class="options-grid">'+picker('home',m===5?'Site':'Property',homes,property.id)+picker('style','Design direction',styles,style)+
@@ -78,7 +81,8 @@ export function newProject(a,choice=0){
     const b=e.target.closest('button')
     if(!b||!shell.contains(b))return
     if(b.hasAttribute('data-mode'))return setMode(+b.dataset.mode)
-    if(b.hasAttribute('data-roll')){seed=newSeed();style=Math.floor(Math.random()*styles.length);render();return}
+    if(b.hasAttribute('data-proposal-plan')){showPlan=!showPlan;render();return}
+    if(b.hasAttribute('data-roll')){showPlan=true;seed=newSeed();style=Math.floor(Math.random()*styles.length);render();return}
     if(b.hasAttribute('data-accept')){
       closeModal()
       if(mode.id===8)await a.openDaily()
@@ -159,6 +163,7 @@ export function present(a){
     line('Project spend',money(r.cost)+' of '+money(p.budget))+(r.fee?line('Design fee',money(r.fee)):'')
   const shell=modal('<div class="kicker">'+escape(c.title)+'</div><h2 id="dialog-heading">'+(flip?'Close the sale?':'Present to '+escape(c.name)+'?')+'</h2>'+
     '<p>Your design will be saved in your portfolio. You can explore the result or edit a copy in Creative.</p><div class="summary-score"><strong>'+r.score+'<small>/100</small></strong><div>'+ratings(r)+'</div></div>'+summary+
+    '<p class="review-tip">'+escape(suggestion(p,r))+'</p>'+
     (r.rep?line('Reputation','+'+r.rep):'')+(r.award?line('Award',awards[r.award]):'')+
     '<div class="actions"><button class="btn secondary" data-close>Keep editing</button><button class="btn wine" data-present>'+icon('presentation')+(flip?'Sell home':'Present')+'</button></div>','confirm review')
   $('[data-present]',shell).onclick=async ()=>{

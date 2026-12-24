@@ -140,15 +140,24 @@ fn assess(p: Plan, f: Firm) -> Report {
     let bonus = if pro && f.has(2) { 8u32 } else { 0u32 }
     let scale = if p.mode == MAKEOVER { 2u32 } else { 4u32 }
     let light = if p.tally(3) > 0 { 10u32 } else { 0u32 }
-    r.function = circulation(p,0)*55/100 + percent(placed,scale)*25/100 + r.requirements/5
+    r.personal=p.personal()
+    r.surfaces=finish
+    r.circulation=circulation(p,0)
+    r.coordination=influence
+    r.function = (r.circulation*48 + percent(placed,scale)*17 + r.requirements*20 + r.personal*15)/100
     r.beauty = std.num.min(100u32,influence*40/100 + percent(diversity,scale)*30/100 + percent(finish,2)/5 + light + bonus)
     let time_score = if p.days == 0 || r.hours <= p.days*8 { 100u32 } else { percent(p.days*8,r.hours) }
     let budget_score = if p.budget == 0 || r.cost <= p.budget { 100u32 } else { percent(p.budget,r.cost) }
     r.economy = (budget_score*2 + time_score)/3
     let target = if p.mode is LUXURY | COMMERCIAL | FLIP { 2u32 } else { 1u32 }
     let progress = percent(room_bits.popcount(),std.num.min(target,p.rooms.len().to_u32()))
-    r.delight = (r.requirements*5 + influence*2 + progress*2 + percent(changed,scale))/10
+    r.coverage=progress
+    r.delight = (r.requirements*35 + r.personal*30 + influence*15 + progress*15 + percent(changed,scale)*5)/100
     r.score = (r.requirements*30 + r.function*20 + r.beauty*20 + r.economy*15 + r.delight*15 + 50)/100
+    if p.mode is DAILY | CHALLENGE {
+        p.theme_result(mut r)
+        r.score=(r.score*85+r.condition*15+50)/100
+    }
     if p.changes == 0 { r.score = 0 }
     if pro {
         r.rep = if r.score < 50 { 0 } else { r.score-40 }

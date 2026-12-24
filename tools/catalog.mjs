@@ -108,3 +108,79 @@ ${decorating.join('\n')}
 }
 `
 if (!existsSync(worldFile) || readFileSync(worldFile,'utf8')!==world) writeFileSync(worldFile,world)
+
+import { clients } from '../content/world.mjs'
+import { challenges } from '../content/commissions.mjs'
+import { categories } from '../content/catalog.mjs'
+
+const validTag=n=>Number.isInteger(n)&&n>0&&n<categories.length
+const scenarios=clients.map(c=>{
+  assert.equal(c.requests?.length,4,c.name+' needs four categories')
+  assert(c.rooms.every(i=>roles[i])&&validTag(c.anchor)&&validTag(c.nearby))
+  assert(c.radius>0&&c.radius<=8&&Number.isInteger(c.count)&&c.count>=1&&c.count<=8)
+  const tags=[],counts=[]
+  for(const [tag,count] of c.requests){
+    assert(validTag(tag)&&Number.isInteger(count)&&count>=1&&count<=9)
+    tags.push(tag)
+    counts.push(count)
+  }
+  return '        '+c.id+' => Commission { tags: ['+tags[0]+'u32, '+tags.slice(1).join(', ')+'], amounts: ['+counts[0]+'u32, '+counts.slice(1).join(', ')+'], first: '+c.anchor+', second: '+c.nearby+', distance: '+c.radius.toFixed(2)+', count: '+c.count+', low: '+(c.minimum||1800)+', high: '+c.temperature+', cap: '+(c.cap||0)+' }'
+})
+const matches=roles.flatMap((_,room)=>[false,true].map(commercial=>{
+  const all=clients.filter(c=>c.rooms.includes(room))
+  const pick=all.filter(c=>c.venue==='any'||c.venue===(commercial?'commercial':'residential'))
+  const ids=(pick.length?pick:all).map(c=>c.id)
+  assert(ids.length,'Missing clients for '+roles[room])
+  const choices=ids.length===1?ids[0]:'['+ids[0]+'u32, '+ids.slice(1).join(', ')+'][(roll%'+ids.length+').to_u64()]'
+  return '        '+(room*2+Number(commercial))+' => '+choices
+}))
+const metrics=['reuse','contrast','warm','styles','materials','reserve','green','speed']
+const limits=challenges.map(c=>{
+  assert(metrics.includes(c.metric)&&Number.isInteger(c.target)&&c.target>0)
+  return '        '+c.id+' => Condition { metric: '+metrics.indexOf(c.metric)+', target: '+c.target+' }'
+})
+const scenarioFile='game/scenarios.blood'
+const source=`/// Generated from content/world.mjs and content/commissions.mjs by tools/catalog.mjs.
+namespace maison
+
+const CLIENT_COUNT: u32 = ${clients.length}
+const THEME_COUNT: u32 = ${challenges.length}
+
+@derive(Copy)
+struct Commission {
+    tags: [u32; 4]
+    amounts: [u32; 4]
+    first: u32
+    second: u32
+    distance: f32
+    count: u32
+    low: u32
+    high: u32
+    cap: u32
+}
+
+fn commission(id: u32) -> Commission {
+    match id {
+${scenarios.join('\n')}
+        _ => commission(0)
+    }
+}
+
+fn client_for(role: u32, commercial: bool, roll: u32) -> u32 {
+    match role*2+(if commercial {1u32} else {0u32}) {
+${matches.join('\n')}
+        _ => 0
+    }
+}
+
+@derive(Copy)
+struct Condition { metric: u32, target: u32 }
+
+fn condition(id: u32) -> Condition {
+    match id {
+${limits.join('\n')}
+        _ => condition(0)
+    }
+}
+`
+if(!existsSync(scenarioFile)||readFileSync(scenarioFile,'utf8')!==source)writeFileSync(scenarioFile,source)

@@ -67,3 +67,64 @@ test('every finish passes through a saved plan, selected object and painted surf
   assert.equal(game.write(game.read(),3),0)
   game.free()
 })
+
+test('a quote accounts for openings, contractor discount and the replaced material',async()=>{
+  const g=await Studio.load(module)
+  assert.equal(g.command('invest',1),0)
+  assert.equal(g.command('begin',0,0,0,0,0,99),0)
+  const before=g.read()
+  const brush=[6,0x344937,16,1]
+  assert.equal(g.command('quote',...brush),0)
+  const [quote,net]=g.args
+  const r=before.rooms[0]
+  assert.ok(net<2*(r.w+r.d)*r.h)
+  assert.equal(g.read(3).cost,0)
+  assert.deepEqual(before,g.read())
+  assert.equal(g.command('paint',...brush),0)
+  assert.equal(g.read(3).cost,quote)
+  const gross=g.read().rooms[0].sides.reduce((s,f)=>s+f.cost,0)
+  assert.equal(quote,Math.floor(gross*0.9))
+  assert.equal(g.command('quote',...brush),0)
+  assert.equal(g.args[0],0)
+  brush[2]=0
+  assert.equal(g.command('quote',...brush),0)
+  const delta=g.args[0]
+  assert.ok(delta<0)
+  g.command('paint',...brush)
+  assert.equal(g.read(3).cost,quote+delta)
+  const floor=[4,0x784c40,12,0]
+  assert.equal(g.command('paint',...floor),0)
+  const cost=g.read().rooms[0].sides[4].cost
+  assert.equal(g.command('resize',r.w+1,r.d+1,r.h),0)
+  assert.ok(g.read().rooms[0].sides[4].cost>cost)
+  g.command('undo')
+  assert.equal(g.read().rooms[0].sides[4].cost,cost)
+  g.free()
+})
+
+test('layouts with overlapping rooms or unmatched openings are rejected without side effects',async()=>{
+  const g=await Studio.load(module)
+  g.command('begin',1,5,0,4,2,99)
+  const initial=g.read()
+  const overlap=g.read()
+  overlap.rooms[1].x=0
+  overlap.rooms[1].z=0
+  assert.equal(g.write(overlap,3),8)
+  const mismatch=g.read()
+  mismatch.rooms[0].sides[3].opening=0
+  assert.equal(g.write(mismatch,3),8)
+  assert.deepEqual(g.read(),initial)
+  g.free()
+})
+
+test('organizing an existing room does not create a billable renovation',async()=>{
+  const g=await Studio.load(module)
+  g.command('begin',0,0,0,0,0,99)
+  const [one,two]=g.read().pieces
+  assert.equal(g.command('select',one.id),0)
+  assert.equal(g.command('link',two.id),0)
+  assert.equal(g.command('lock'),0)
+  assert.equal(g.command('present'),11)
+  assert.equal(g.read(3).score,0)
+  g.free()
+})

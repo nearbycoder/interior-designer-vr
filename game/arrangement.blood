@@ -30,7 +30,7 @@ fn Game.arrange(mut g: Game, source: str) -> u32 {
     if group.replace {
         let keep: Vec<Piece>=[]
         for v in p.pieces {
-            if v.room!=g.room || v.locked { keep.push(v) }
+            if v.room!=g.room || p.preserve(v) { keep.push(v) }
             else if v.original { gone+=1 }
         }
         p.pieces=move keep
@@ -72,7 +72,6 @@ fn together(a: Piece,b: Piece) -> bool {
 
 /// Keep the local coordinates of an accessory on top of its support while turning or resizing.
 fn accompany(prev: Piece,v: Piece,b: Piece) -> Piece {
-    if !together(prev,b) && !carried(prev,b) { return b }
     let moved=b
     let t=radians(prev.angle)
     let x=b.x-prev.x

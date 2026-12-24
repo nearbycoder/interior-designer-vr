@@ -3,7 +3,7 @@
 namespace maison
 
 fn safe_project(p: Plan) -> bool {
-    if p.version != 1 || p.mode > 10 || p.property >= ADDRESS_COUNT || p.style > 15 || p.client >= 12 ||
+    if p.version != 1 || p.mode > 10 || p.property >= ADDRESS_COUNT || p.style > 15 || p.client >= CLIENT_COUNT ||
        p.rooms.len() == 0 || p.rooms.len() > MAX_ROOMS || p.pieces.len() > MAX_PIECES || p.needs.len() > 12 ||
        p.budget > 2000000 || p.days > 1000 || p.hours > 2000000 || p.works > 5000000 || p.changes > 8000000 ||
        p.acquisition > 10000000 || p.next > 16000000 || p.next == 0 { return false }
@@ -12,6 +12,18 @@ fn safe_project(p: Plan) -> bool {
             r.h < 2.35 || r.h > 6.0 || r.x.abs() > 240.0 || r.z.abs() > 240.0 { return false }
         for s in r.sides {
             if s.color > 0xffffff || s.finish >= FINISH_COUNT || s.opening > 5 || s.trim > 3 || s.cost > 50000 { return false }
+        }
+    }
+    for i in 0..p.rooms.len() {
+        let r=p.rooms[i]
+        for j in 0..i {
+            let other=p.rooms[j]
+            if (r.x-other.x).abs()<(r.w+other.w)*0.5+0.099 && (r.z-other.z).abs()<(r.d+other.d)*0.5+0.099 { return false }
+        }
+        for side in 0..4u64 {
+            if p.neighbor(i,side.to_u32()) is .Some(other) {
+                if p.rooms[other].sides[(side+2)%4].opening!=r.sides[side].opening { return false }
+            }
         }
     }
     for goal in p.needs { if goal.tag > 16 || goal.count == 0 || goal.count > 50 { return false } }
@@ -163,6 +175,22 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         return 0
     }
     if op >= 10 && op <= 28 { return g.edit(op,a) }
+    if op == 29 {
+        // Quote from a disposable ledger so materials, credits and contractor discounts are exact.
+        let p=g.plan.clone()
+        let room=g.room.to_u64()
+        let side=uint(a[0],6)
+        let code=p.apply_finish(room,a)
+        if code!=0 && code!=UNCHANGED { return code }
+        let area=0.0f32
+        for i in 0..6u64 {
+            if (side==6 && i<4) || i==side.to_u64() {area+=p.rooms[room].area(i)}
+        }
+        a[0]=p.cost(g.firm).to_f32()-g.plan.cost(g.firm).to_f32()
+        a[1]=area
+        a[2]=if code==UNCHANGED {0.0} else {1.0}
+        return 0
+    }
     if op == 30 {
         if g.before || g.plan.complete || g.plan.mode == SHOWCASE { return SEALED }
         let .Some(v) = g.plan.find_piece(g.selected) else { return NO_PIECE }
@@ -199,6 +227,27 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         return g.commit(move p,ghost.id,ghost.room,0)
     }
     if op == 33 { return g.drawing.hit(w,mut a) }
+    if op==34 {
+        // A seated player can inspect a proposal without replacing the open project,
+        // loading a second world or spending a property deposit.
+        let mode=uint(a[0],11)
+        let site=uint(a[1],ADDRESS_COUNT)
+        if mode>10 || site>=ADDRESS_COUNT {return INVALID}
+        let p=Plan {mode,property:site,seed:uint(a[2],16000000),style:uint(a[3],15)}
+        let use_id=uint(a[4],99)
+        p.brief(if use_id>10 {address(site).use_id} else {use_id})
+        a[0]=p.client.to_f32()
+        a[1]=p.budget.to_f32()
+        a[2]=p.days.to_f32()
+        a[3]=p.acquisition.to_f32()
+        a[4]=p.theme().to_f32()
+        a[5]=p.needs.len().to_f32()
+        for i in 0..p.needs.len() {
+            a[6+i*2]=p.needs[i].tag.to_f32()
+            a[7+i*2]=p.needs[i].count.to_f32()
+        }
+        return 0
+    }
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
     if op==61 { return g.xr_action(mut w,mut a) }

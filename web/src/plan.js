@@ -57,6 +57,9 @@ function tapeMarkup(a){
   const [x,,y]=a.measure.a,[u,,v]=a.measure.b
   return '<g pointer-events="none" stroke="#852a42" stroke-width=".055"><path d="M'+x+' '+y+'L'+u+' '+v+'"/><circle cx="'+x+'" cy="'+y+'" r=".065"/><circle cx="'+u+'" cy="'+v+'" r=".065"/><text x="'+(x+u)/2+'" y="'+((y+v)/2-0.12)+'" fill="#852a42" stroke="#fff" paint-order="stroke" stroke-width=".081" font-size=".29" font-weight="bold">'+length(Math.hypot(x-u,y-v),a.prefs)+'</text></g>'
 }
+export function floorPreview(scope,name,prefs) {
+  return layout({scope,name,prefs:{...prefs,grid:false}},true).replace('id="drawing"','id="proposal-drawing"').replaceAll('id="plan-grid"','id="proposal-grid"')
+}
 export function downloadPlan(a){
   download(new Blob([layout(a,true)],{type:'image/svg+xml'}),a.name+' - plan.svg')
 }

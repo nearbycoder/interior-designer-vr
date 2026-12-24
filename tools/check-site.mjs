@@ -9,7 +9,7 @@ const html=readFileSync('dist/index.html','utf8')
 assert.ok(!html.includes('<!--symbols-->')&&html.includes('id="i-mark"'))
 for(const name of ['app.js','app.css','maison.wasm'])check(name,500)
 check('icon.svg',120)
-check('assets/art/prints.webp',5000)
+for(const name of ['prints','clients','clients-2'])check('assets/art/'+name+'.webp',5000)
 for(const p of properties){
   check('assets/rooms/'+p.id+'.webp',5000)
   check('assets/art/'+p.view+'.webp',5000)

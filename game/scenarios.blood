@@ -1,0 +1,93 @@
+/// Generated from content/world.mjs and content/commissions.mjs by tools/catalog.mjs.
+namespace maison
+
+const CLIENT_COUNT: u32 = 24
+const THEME_COUNT: u32 = 8
+
+@derive(Copy)
+struct Commission {
+    tags: [u32; 4]
+    amounts: [u32; 4]
+    first: u32
+    second: u32
+    distance: f32
+    count: u32
+    low: u32
+    high: u32
+    cap: u32
+}
+
+fn commission(id: u32) -> Commission {
+    match id {
+        0 => Commission { tags: [1u32, 6, 9, 3], amounts: [1u32, 1, 1, 1], first: 1, second: 6, distance: 2.40, count: 1, low: 1800, high: 7000, cap: 0 }
+        1 => Commission { tags: [2u32, 16, 3, 4], amounts: [1u32, 2, 1, 1], first: 2, second: 16, distance: 1.60, count: 2, low: 1800, high: 7000, cap: 0 }
+        2 => Commission { tags: [7u32, 3, 9, 4], amounts: [1u32, 1, 1, 1], first: 7, second: 3, distance: 1.70, count: 1, low: 1800, high: 7000, cap: 0 }
+        3 => Commission { tags: [2u32, 16, 3, 4], amounts: [1u32, 2, 1, 1], first: 2, second: 16, distance: 1.65, count: 2, low: 1800, high: 7000, cap: 0 }
+        4 => Commission { tags: [8u32, 6, 3, 5], amounts: [1u32, 1, 1, 1], first: 8, second: 3, distance: 1.50, count: 1, low: 1800, high: 7000, cap: 0 }
+        5 => Commission { tags: [4u32, 1, 2, 9], amounts: [1u32, 1, 1, 1], first: 1, second: 2, distance: 1.55, count: 1, low: 1800, high: 7000, cap: 0 }
+        6 => Commission { tags: [5u32, 3, 1, 4], amounts: [2u32, 1, 1, 1], first: 5, second: 3, distance: 1.65, count: 1, low: 1800, high: 7000, cap: 0 }
+        7 => Commission { tags: [4u32, 1, 9, 5], amounts: [2u32, 1, 1, 1], first: 1, second: 4, distance: 1.65, count: 1, low: 1800, high: 7000, cap: 4400 }
+        8 => Commission { tags: [8u32, 1, 3, 4], amounts: [1u32, 1, 1, 1], first: 8, second: 3, distance: 1.70, count: 1, low: 1800, high: 7000, cap: 0 }
+        9 => Commission { tags: [6u32, 8, 3, 13], amounts: [1u32, 1, 1, 1], first: 6, second: 13, distance: 0.90, count: 1, low: 1800, high: 7000, cap: 0 }
+        10 => Commission { tags: [10u32, 11, 3, 13], amounts: [1u32, 1, 1, 1], first: 10, second: 11, distance: 1.35, count: 1, low: 1800, high: 7000, cap: 0 }
+        11 => Commission { tags: [12u32, 5, 3, 9], amounts: [1u32, 1, 1, 1], first: 12, second: 5, distance: 1.70, count: 1, low: 1800, high: 7000, cap: 0 }
+        12 => Commission { tags: [8u32, 6, 5, 3], amounts: [1u32, 1, 1, 1], first: 8, second: 6, distance: 1.90, count: 1, low: 1800, high: 7000, cap: 0 }
+        13 => Commission { tags: [1u32, 2, 3, 13], amounts: [2u32, 1, 1, 1], first: 2, second: 1, distance: 1.90, count: 2, low: 1800, high: 7000, cap: 0 }
+        14 => Commission { tags: [12u32, 9, 2, 4], amounts: [1u32, 1, 1, 1], first: 12, second: 9, distance: 1.40, count: 1, low: 1800, high: 7000, cap: 0 }
+        15 => Commission { tags: [6u32, 3, 13, 8], amounts: [1u32, 1, 1, 1], first: 6, second: 3, distance: 1.60, count: 1, low: 1800, high: 7000, cap: 0 }
+        16 => Commission { tags: [2u32, 16, 3, 13], amounts: [1u32, 2, 1, 1], first: 2, second: 3, distance: 1.30, count: 1, low: 1800, high: 7000, cap: 0 }
+        17 => Commission { tags: [7u32, 3, 9, 6], amounts: [1u32, 2, 1, 1], first: 7, second: 3, distance: 1.90, count: 1, low: 1800, high: 3000, cap: 0 }
+        18 => Commission { tags: [1u32, 3, 6, 9], amounts: [1u32, 1, 1, 1], first: 1, second: 3, distance: 1.35, count: 1, low: 1800, high: 7000, cap: 0 }
+        19 => Commission { tags: [10u32, 3, 11, 4], amounts: [1u32, 1, 1, 1], first: 10, second: 3, distance: 1.35, count: 1, low: 1800, high: 7000, cap: 0 }
+        20 => Commission { tags: [5u32, 1, 3, 13], amounts: [2u32, 1, 1, 1], first: 1, second: 5, distance: 2.80, count: 2, low: 1800, high: 7000, cap: 0 }
+        21 => Commission { tags: [1u32, 2, 8, 3], amounts: [1u32, 1, 1, 1], first: 1, second: 2, distance: 1.50, count: 1, low: 1800, high: 7000, cap: 0 }
+        22 => Commission { tags: [8u32, 3, 5, 6], amounts: [1u32, 1, 1, 1], first: 8, second: 3, distance: 1.40, count: 1, low: 3500, high: 7000, cap: 0 }
+        23 => Commission { tags: [15u32, 2, 4, 3], amounts: [1u32, 1, 1, 1], first: 15, second: 2, distance: 1.80, count: 1, low: 1800, high: 7000, cap: 0 }
+        _ => commission(0)
+    }
+}
+
+fn client_for(role: u32, commercial: bool, roll: u32) -> u32 {
+    match role*2+(if commercial {1u32} else {0u32}) {
+        0 => [0u32, 5, 6, 7, 13, 18][(roll%6).to_u64()]
+        1 => [0u32, 5, 6, 7, 13, 18][(roll%6).to_u64()]
+        2 => [10u32, 19][(roll%2).to_u64()]
+        3 => [10u32, 19][(roll%2).to_u64()]
+        4 => [2u32, 17, 22][(roll%3).to_u64()]
+        5 => [2u32, 17, 22][(roll%3).to_u64()]
+        6 => [11u32, 14][(roll%2).to_u64()]
+        7 => [11u32, 14][(roll%2).to_u64()]
+        8 => [4u32, 12, 18, 22][(roll%4).to_u64()]
+        9 => [4u32, 12, 18, 22][(roll%4).to_u64()]
+        10 => 1
+        11 => [3u32, 16][(roll%2).to_u64()]
+        12 => 23
+        13 => 23
+        14 => [9u32, 15][(roll%2).to_u64()]
+        15 => [9u32, 15][(roll%2).to_u64()]
+        16 => [8u32, 21][(roll%2).to_u64()]
+        17 => [8u32, 21][(roll%2).to_u64()]
+        18 => [6u32, 20][(roll%2).to_u64()]
+        19 => [6u32, 20][(roll%2).to_u64()]
+        20 => [7u32, 23][(roll%2).to_u64()]
+        21 => [7u32, 23][(roll%2).to_u64()]
+        _ => 0
+    }
+}
+
+@derive(Copy)
+struct Condition { metric: u32, target: u32 }
+
+fn condition(id: u32) -> Condition {
+    match id {
+        0 => Condition { metric: 0, target: 2 }
+        1 => Condition { metric: 1, target: 1 }
+        2 => Condition { metric: 2, target: 2 }
+        3 => Condition { metric: 3, target: 3 }
+        4 => Condition { metric: 4, target: 3 }
+        5 => Condition { metric: 5, target: 15 }
+        6 => Condition { metric: 6, target: 3 }
+        7 => Condition { metric: 7, target: 12 }
+        _ => condition(0)
+    }
+}

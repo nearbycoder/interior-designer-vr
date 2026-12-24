@@ -107,4 +107,13 @@ struct Report {
     value: u32 = 0
     rep: u32 = 0
     award: u32 = 0
+    personal: u32 = 0
+    circulation: u32 = 0
+    coordination: u32 = 0
+    surfaces: u32 = 0
+    coverage: u32 = 0
+    theme: u32 = 0
+    condition: u32 = 0
+    progress: u32 = 0
+    target: u32 = 0
 }

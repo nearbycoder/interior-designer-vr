@@ -3,8 +3,8 @@ import { Experience } from '../../host/core.js'
 export const OP = Object.freeze({
   status:0, begin:1, select:2, room:3, undo:4, redo:5, before:6, view:7, sample:8, info:9,
   buy:10, move:11, remove:12, copy:13, finish:14, lock:15, substitute:16,
-  paint:20, opening:21, resize:22, extend:23, demolish:24, clear:25, role:26, link:27, unlink:28,
-  preview:30, cancel:31, drop:32, hit:33, present:40, invest:41, withdraw:42, walk:50, teleport:51, arrival:52, comfort:60, xr:61
+  paint:20, opening:21, resize:22, extend:23, demolish:24, clear:25, role:26, link:27, unlink:28, quote:29,
+  preview:30, cancel:31, drop:32, hit:33, offer:34, present:40, invest:41, withdraw:42, walk:50, teleport:51, arrival:52, comfort:60, xr:61
 })
 
 export const messages = [
@@ -40,6 +40,13 @@ export class Studio {
     x.refresh()
     this.args.set(new Float32Array(x.e.memory.buffer,io,32))
     return status
+  }
+  offer({mode,property,seed,style,use=99}){
+    const code=this.command('offer',mode,property,seed,style,use)
+    if(code)throw Error(messages[code])
+    const [client,budget,days,acquisition,theme,count]=this.args
+    const needs=Array.from({length:count},(_,i)=>({tag:this.args[6+2*i],count:this.args[7+2*i]}))
+    return {client,budget,days,acquisition,theme,needs}
   }
   info(sku) {
     this.command('info',sku)

@@ -1,0 +1,65 @@
+namespace maison
+
+/// The centre-to-centre test projects ceiling lights onto the floor plane. A pair only
+/// counts in the client's main space, and at least one of the pieces needs restoration
+/// or a new purchase. Existing furniture is useful even when a client wants to keep it.
+fn Plan.personal(p: Plan) -> u32 {
+    let goal=commission(p.client)
+    let best=0u32
+    for a in p.pieces {
+        if a.room!=0 || a.tag()!=goal.first { continue }
+        let found=0u32
+        for b in p.pieces {
+            if b.room!=0 || b.id==a.id || b.tag()!=goal.second || (b.original && a.original) { continue }
+            if b.tag()==3 && (b.power==0 || b.kelvin<goal.low || b.kelvin>goal.high) {continue}
+            let dx=b.x-a.x
+            let dz=b.z-a.z
+            if dx*dx+dz*dz <= goal.distance*goal.distance+0.0002 { found+=1 }
+        }
+        best=std.num.max(found,best)
+        if best>=goal.count {return 100}
+    }
+    percent(best,goal.count)
+}
+
+fn Plan.theme(p: Plan) -> u32 { mix_seed(p.seed ^ 0xca35e102)%THEME_COUNT }
+
+fn Plan.theme_result(p: Plan,mut r: Report) {
+    r.theme=p.theme()
+    let c=condition(r.theme)
+    r.target=c.target
+    let styles=0u32
+    let materials=0u64
+    let progress=0u32
+    for v in p.pieces {
+        if v.original { continue }
+        styles=styles | (1u32<<v.style())
+        materials=materials | (1u64<<v.finish)
+        if c.metric==0 && v.price<piece(v.sku).price { progress+=1 }
+        if c.metric==2 && v.tag()==3 && v.power>0 && v.kelvin<=3000 { progress+=1 }
+        if c.metric==6 && v.tag()==4 { progress+=1 }
+    }
+    for i in 0..6u64 {
+        let a=p.rooms[0].sides[i]
+        if a.cost==0 {continue}
+        materials=materials | (1u64<<a.finish)
+        if c.metric==1 && i<4 {
+            for j in 0..i {
+                let b=p.rooms[0].sides[j]
+                if b.cost!=0 && (a.finish!=b.finish || color_gap(a.color,b.color)>=24) {progress=1}
+            }
+        }
+    }
+    if c.metric==3 {progress=styles.popcount()}
+    if c.metric==4 {progress=materials.popcount().to_u32()}
+    if c.metric==5 {
+        progress=if r.requirements<100 {0} else {percent(p.budget-std.num.min(p.budget,r.cost),p.budget)}
+    }
+    if c.metric==7 {
+        progress=r.hours
+        r.condition=if p.changes<4 {0} else if progress<=c.target {100} else {0}
+    } else {
+        r.condition=percent(progress,c.target)
+    }
+    r.progress=progress
+}

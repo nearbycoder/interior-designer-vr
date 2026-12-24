@@ -1,5 +1,6 @@
 import {families,categories,styles,forms,finishes,roles,sku,unpack} from '../../content/catalog.mjs'
 import {clients} from '../../content/world.mjs'
+import {portrait,challenge,suggestion} from './advice.js'
 import {escape as esc,icon,ib,photo,productName,money,color,dots,options,moneyDelta} from './ui.js'
 import {button,menuList} from './chrome.js'
 import {length,angle,facts,typeOf,clock,walls,openings,trims,awards,teams,studioNames,expansionCosts} from './workspace.js'
@@ -97,7 +98,7 @@ function inspect(a){
     </fieldset>`
 }
 function surface(a) {
-  const b=a.brush
+  const b=a.brush,quote=a.brushQuote
   const samples=[0,28,4,5,6,7,12,13,14,15,16,17,18,19,26,29,31,32,33,34,35,36,37,38,39,44,45,46,47,40,41,42,43]
   return `<div class="panel-inset">
     ${choose('wall','Surface',walls,a.wall)}
@@ -106,7 +107,8 @@ function surface(a) {
     ${palettes(a,b.color)}
     ${pair(choose('material','Material',finishes,b.finish),a.wall<4||a.wall===6?choose('trim','Trim',trims,b.trim):'')}
     <div class="material-grid">${samples.map(n=>'<button data-action="material" data-id="'+n+'" title="'+finishes[n]+'" aria-label="'+finishes[n]+'" aria-pressed="'+(b.finish===n)+'" class="mat-'+n+'" style="--c:'+color(defaultFinish(n,a.plan.style))+'"></button>').join('')}</div>
-    ${a.priced?cost('Budget change',moneyDelta(a.brushCost)):''}
+    ${cost('Surface area',a.prefs.units==='ft'?(quote.area*10.76391).toFixed(1)+' ft²':quote.area.toFixed(2)+' m²')}
+    ${a.priced?cost('Budget change',moneyDelta(quote.cost)):''}
     <div class="apply-row">${button('paint','Apply finish','check','btn wine')}${button('paint-mode','Roller','paint-roller','btn secondary','aria-pressed="'+(a.tool==='paint')+'"')}</div>
     ${info(a.tool==='paint'?'Select a surface or a piece in the scene to apply the sample.':'Select a wall in the scene or choose a surface above.')}
   </div>`
@@ -146,17 +148,22 @@ function board(a){
 export function ratings(r) {
   return [['Brief',r.requirements],['Function',r.function],['Aesthetics',r.beauty],['Budget & time',r.economy],['Client satisfaction',r.delight]].map(([name,value])=>'<div class="rating"><span>'+name+'</span><i><b style="width:'+value+'%"></b></i><strong>'+value+'</strong></div>').join('')
 }
+function checkDetail(done,copy){
+  return '<div class="client-detail '+(done?'satisfied':'')+'">'+icon(done?'circle-check':'circle-small')+'<span>'+esc(copy)+'</span></div>'
+}
 function brief(a) {
   const p=a.plan,r=a.report,c=clients[p.client]
-  const needs=facts(p)
+  const needs=facts(p),condition=challenge(p,r)
   const net=r.value-p.acquisition-r.cost
-  return `<div class="client"><small>${esc(c.role)}</small><h3>${esc(c.name)}</h3><p>“${esc(c.brief)}”</p></div>
-    ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}`)}
+  return `<div class="client"><div class="client-face">${portrait(c.id)}<div><small>${esc(c.role)}</small><h3>${esc(c.name)}</h3></div></div><p>“${esc(c.brief)}”</p></div>
     ${section('Client requests',needs.map(n=>`<button class="goal ${n.have>=n.count?'satisfied':''}" data-action="need" data-id="${n.tag}">${icon(n.have>=n.count?'circle-check':'circle-small')}${categories[n.tag]}<small>${n.have} / ${n.count}</small>${icon('chevron-right')}</button>`).join('')+info('New purchases and refinished items count. Switch on lights to count them.'))}
+    ${section('Personal touch',checkDetail(r.personal===100,c.detail)+info(roles[p.rooms[0].use_id]+' · Measure center to center. Use at least one new or refinished piece.'))}
+    ${condition?section(esc(condition.title),checkDetail(condition.done,condition.detail)+cost('Challenge · 15% of score',esc(condition.progress))):''}
+    ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}`)}
     ${section('Project ledger',cost('Budget remaining',money(p.budget-r.cost))+cost('Spent',money(r.cost))+cost('Work time',r.hours+' / '+(p.days*8)+' h')+
       (p.mode===2?cost('Purchase price',money(p.acquisition))+cost('Valuation',money(r.value))+cost('Potential profit',moneyDelta(net)):
       r.fee?cost('Estimated fee',money(r.fee)):'')+info('Each workday allows eight hours. Finishing late reduces your score.'))}
-    ${section('Design review · '+r.score+'/100',ratings(r)+button('present',p.mode===2?'Review sale':'Present design','presentation','btn wine wide',''+(p.complete?'disabled':'')))}
+    ${section('Design review · '+r.score+'/100',ratings(r)+info(esc(suggestion(p,r)))+button('present',p.mode===2?'Review sale':'Present design','presentation','btn wine wide',''+(p.complete?'disabled':'')))}
     ${p.mode===2&&!p.complete?'<div class="panel-inset">'+button('withdraw','Cancel purchase','log-out','row-btn wide danger')+'</div>':''}
   `
 }

@@ -6,6 +6,7 @@ import { Camera } from './camera.js'
 import { awards } from './workspace.js'
 import { downloadPlan } from './plan.js'
 import { ratings } from './panels.js'
+import { portrait, response } from './advice.js'
 
 const photoFormat='image/jpeg'
 const aspect=[16/9,3/2,1,4/5,9/16]
@@ -200,8 +201,8 @@ export async function reveal(a,finished=false){
     a.record.cover=capture(a,{mode,size:560,quality:0.83})
     a.save(false)
   }
-  const verdict=r.score>=90?'Every detail feels like us.':r.score>=75?'I can see myself here.':r.score>=50?'There’s so much to like.':'We had a different vision.'
-  const result=finished?'<div class="verdict"><div><div class="kicker">'+(r.award?awards[r.award]:'Project complete')+'</div><h2 id="dialog-heading">“'+verdict+'”</h2>'+
+  const verdict=escape(response(plan,r))
+  const result=finished?'<div class="verdict"><div>'+portrait(c.id)+'<div class="kicker">'+(r.award?awards[r.award]:'Project complete')+'</div><h2 id="dialog-heading">“'+verdict+'”</h2>'+
     '<p>'+escape(c.name)+' · '+(flip?'Net '+moneyDelta(r.value-plan.acquisition-r.cost):r.fee?'Fee '+money(r.fee):modes[plan.mode].name)+(r.rep?' · +'+r.rep+' reputation':'')+'</p></div>'+
     '<div class="summary-score"><strong>'+r.score+'<small>/100</small></strong><div>'+ratings(r)+'</div></div></div>':
     '<div><div class="kicker">Before &amp; after</div><h2 id="dialog-heading">'+escape(a.name)+'</h2></div>'
