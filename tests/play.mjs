@@ -140,11 +140,16 @@ try{
     assert.match(svg.toString('utf8'),/Bedroom/)
     await action('close')
     const piece=pick('#drawing [data-piece]')
+    // Wait for the SVG footprint to become stable and hit-testable as the
+    // drawer closes. A stale box here would pan the plan instead of the chair.
+    await piece.hover()
+    const origin=await piece.getAttribute('transform')
     const box=await piece.boundingBox()
     const from=[box.x+box.width/2,box.y+box.height/2]
     await page.mouse.move(...from);await page.mouse.down()
     await page.mouse.move(from[0]+16,from[1],{steps:5});await page.mouse.up()
     await pick('.inspect').waitFor()
+    assert.notEqual(await piece.getAttribute('transform'),origin)
     const before=await sheet()
     assert.equal(before.value.rooms.length,2)
     assert.equal(before.value.rooms[0].sides[1].finish,17)
