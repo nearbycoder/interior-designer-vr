@@ -77,7 +77,7 @@ async function start(a,ar,lesson=false){
     if(issue)a.alert(issue.message,'error')
   }
   try{
-    xr=await openSession({mode:ar?'immersive-ar':'immersive-vr',wants:x.wants,renderer,targetHz:90,onEnd:leave,onVisibility:visible=>a.sound.update(visible&&a.active)})
+    xr=await openSession({mode:ar?'immersive-ar':'immersive-vr',wants:x.wants,renderer,targetHz:90,onEnd:leave,onVisibility:visible=>{a.sound.update(visible&&a.active);foley.hush(!visible)}})
     if(ended||!a.active){await xr.end();return}
     const {session,space}=xr
     const input=createXRInput(session,space,xr)

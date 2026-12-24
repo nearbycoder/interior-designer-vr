@@ -77,7 +77,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
         let .Some(v)=g.plan.find_piece(id) else { return }
         let _=g.select_id(id)
         let brush=g.xr.brush
-        let args=[brush.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),brush.finish.to_f32(),v.kelvin.to_f32(),v.power.to_f32()]
+        let args=[brush.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),brush.finish.to_f32(),v.kelvin.to_f32(),v.power.to_f32(),0.0]
         let status=g.edit(14,args)
         g.xr.message(8,k,status)
         return

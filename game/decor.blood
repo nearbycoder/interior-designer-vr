@@ -90,7 +90,7 @@ fn Drawing.opening(mut d: Drawing, mut w: bxr.World, f: u32, c: u32,
             let dx = shift+radius*std.f32.cos(angle)
             let dy = radius*std.f32.sin(angle)
             let thick = radius*PI/steps.to_f32()+0.003
-            d.box(mut w,f,c,dx,height-(radius-dy)*0.5,0.0,thick*std.f32.sin(angle)+0.003,radius-dy+0.016,depth)
+            d.box(mut w,f,c,dx,height-(radius-dy)*0.5,0.0,thick*std.f32.sin(angle)+0.003,radius-dy+0.016,depth-(k%2).to_f32()*0.0012)
             d.box(mut w,28,pale(c),dx,height-radius+dy,0.0,thick,0.089,depth+0.022,0.003,0.0,0.0,degrees(angle)-90.0)
         }
     } else if trim!=0 {

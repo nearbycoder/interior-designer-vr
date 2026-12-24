@@ -374,7 +374,7 @@ fn Figure.bones(mut f: Figure,dt: f32) -> Stance {
         let at=if near && a.at.y>1.3 {a.at.add(s.head.pos.sub(NECK.add(HEAD_UP)))} else {a.at.add(hips)}
         let one=ELBOW_AT.sub(SHOULDER)
         let two=WRIST_AT.sub(ELBOW_AT)
-        let pole=if a.at.y>1.3 {xyz(side*0.8,-0.75,-0.1)} else {xyz(side*0.5,-0.2,-1.0)}
+        let pole=if a.at.y>1.3 {xyz(side*0.5,-1.0,0.05)} else {xyz(side*0.5,-0.2,-1.0)}
         let (elbow,wrist)=reach_joint(shoulder,at,one.length(),two.length(),pole)
         let q1=math.Quat.from_rotation_arc(spine.mul_vec3(sided(one,side)),elbow.sub(shoulder)).mul(spine)
         let q2=math.Quat.from_rotation_arc(q1.mul_vec3(sided(two,side)),wrist.sub(elbow)).mul(q1)
@@ -405,6 +405,8 @@ const MOUTH: u64 = 18
 const LENS: u64 = 21
 const EARRING: u64 = 26
 const UNDER: u64 = 28
+const PUPIL: u64 = 29
+const LASH: u64 = 31
 
 /// Sculpts one part a frame, so putting on a new face never stalls for long. True once it is all there.
 fn Figure.sculpt(mut f: Figure,mut w: bxr.World,slot: u32,glove: Skin) -> bool {
@@ -458,17 +460,19 @@ fn Figure.spawn(mut f: Figure,mut w: bxr.World,slot: u32) {
     for _ in 0..2u64 {f.bit(mut w,SHELL,PROP+3,shoe)}
     for _ in 0..2u64 {f.bit(mut w,SHELL,PROP+28,0xd8cbb4)}
     for _ in 0..2u64 {f.bit(mut w,BALL,EYE,0xf3ece2)}
-    for _ in 0..2u64 {f.bit(mut w,BALL,EYE,0x2a1a12)}
+    for _ in 0..2u64 {f.bit(mut w,BALL,EYE,eye_color(f.who))}
     for _ in 0..2u64 {f.bit(mut w,BALL,MARK,0xffffff)}
     for _ in 0..2u64 {f.bit(mut w,SEGMENT,HAIR_TONE,if k.style==0 {k.hair} else {dark(k.hair)})}
-    f.bit(mut w,SMILE,SKIN_TONE,lerp_color(k.skin,0x7c2a26,0.62))
+    f.bit(mut w,SMILE,SKIN_TONE,lerp_color(k.skin,0x8a2c2a,0.52))
     f.bit(mut w,BALL,SKIN_TONE,0x3c1413)
-    f.bit(mut w,BALL,EYE,0xf5efe4)
+    f.bit(mut w,GRIN+1,EYE,0xf5efe4)
     for _ in 0..2u64 {f.bit(mut w,HOOP,PROP+8,k.glasses)}
     f.bit(mut w,STEM,PROP+8,k.glasses)
     for _ in 0..2u64 {f.bit(mut w,STEM,PROP+8,k.glasses)}
     for _ in 0..2u64 {f.bit(mut w,HOOP,PROP+8,0xd9ab5f)}
     f.bit(mut w,QUAD,CONTACT,0x1d0f09)
+    for _ in 0..2u64 {f.bit(mut w,BALL,EYE,0x120b08)}
+    for _ in 0..2u64 {f.bit(mut w,SEGMENT,HAIR_TONE,lerp_color(0x1c120e,k.skin,if k.soft>0.6 {0.05} else {0.35}))}
 }
 
 fn Figure.set(f: Figure,mut w: bxr.World,i: u64,root: bxr.input.Pose,at: math.Vec3,rot: math.Quat,size: math.Vec3) {
@@ -521,16 +525,20 @@ fn Figure.eye(f: Figure,mut w: bxr.World,k: u64,side: f32,root: bxr.input.Pose,h
     let blink=if f.blink<0.0 {1.0-(f.blink+0.07).abs()/0.07} else {0.0f32}
     let lid=std.f32.max(0.0,1.0-std.f32.max(blink,g.shut))
     // Smiling eyes narrow a little.
-    let tall=(0.0225+0.0045*g.wide-0.0035*std.f32.max(0.0,g.smile-0.5))*(0.09+0.91*lid)
+    let tall=(0.0268+0.0045*g.wide-0.005*std.f32.max(0.0,g.smile-0.5))*(0.09+0.91*lid)
     let c=xyz(side*0.0362,0.0155-0.0035*(1.0-lid),0.0735)
-    f.set(mut w,EYES+k,root,head.point(c),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0325,tall,0.021))
+    f.set(mut w,EYES+k,root,head.point(c),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0372,tall,0.0215))
     // The eyes get there before the neck does.
     let look=head.rot.conjugate().mul_vec3(math.Quat.from_rotation_y(-f.yaw).mul_vec3(f.look_at.sub(f.pos)).scale(1.0/f.look.tall).sub(head.pos)).normalize_or_zero()
-    let slide=xyz(clamp(look.x,-0.5,0.5)*0.0105,clamp(look.y,-0.4,0.4)*0.007*lid,0.0)
+    let slide=xyz(clamp(look.x,-0.5,0.5)*0.0105,clamp(look.y,-0.4,0.4)*0.0065*lid,0.0)
     let iris=c.add(xyz(side*0.0014,0.0,0.0092)).add(slide)
-    f.set(mut w,IRIS+k,root,head.point(iris),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0172,std.f32.min(0.0182,tall*0.93),0.0072))
-    if lid>0.4 {f.set(mut w,GLINT+k,root,head.point(iris.add(xyz(0.0032,0.004,0.0034))),still_turn(),math.Vec3.splat(0.0036))} else {w.set_shown(f.bits[GLINT+k],false)}
-    let up=0.0405+0.0085*g.brow-0.003*g.knit
+    f.set(mut w,IRIS+k,root,head.point(iris),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0202,std.f32.min(0.0208,tall*0.94),0.0074))
+    f.set(mut w,PUPIL+k,root,head.point(iris.add(xyz(0.0,0.0,0.0016))),head.rot.mul(math.Quat.from_rotation_y(side*0.3)),xyz(0.0112,std.f32.min(0.0116,tall*0.9),0.0062))
+    // The upper lid carries the lashes down when the eye shuts.
+    let lash=if f.look.soft>0.6 {0.0092f32} else {0.0062}
+    f.set(mut w,LASH+k,root,head.point(c.add(xyz(side*0.0012,tall*0.47,0.0078-0.0045*lid))),head.rot.mul(math.Quat.from_rotation_y(side*0.42)).mul(math.Quat.from_rotation_z(PI*0.5-side*(0.05-0.16*(1.0-lid)))),xyz(lash,0.0385,lash))
+    if lid>0.4 {f.set(mut w,GLINT+k,root,head.point(iris.add(xyz(0.0036,0.0044,0.0046))),still_turn(),math.Vec3.splat(0.0046))} else {w.set_shown(f.bits[GLINT+k],false)}
+    let up=0.0435+0.0085*g.brow-0.003*g.knit
     let slant=side*(0.1-0.2*g.knit-0.1*g.brow)
     f.set(mut w,BROWS+k,root,head.point(xyz(side*(0.0385-0.003*g.knit),up,0.0862-0.0035*g.brow)),head.rot.mul(math.Quat.from_rotation_y(side*0.42)).mul(math.Quat.from_rotation_z(PI*0.5-slant)),xyz(if f.look.soft>0.7 {0.0125} else {0.0175},0.036,0.011))
     if f.look.glasses!=0 {
@@ -548,15 +556,25 @@ fn still_turn() -> math.Quat {math.Quat.IDENTITY}
 fn Figure.mouth(f: Figure,mut w: bxr.World,root: bxr.input.Pose,head: bxr.input.Pose) {
     let g=f.face
     let open=std.f32.max(g.open,f.jaw*0.6)
-    let wide=0.038+0.013*std.f32.max(0.0,g.smile)-0.012*open*(1.0-g.smile)
-    let at=xyz(0.0,-0.0505,0.0895)
-    let bend=0.0135*g.smile
-    f.set(mut w,MOUTH,root,head.point(at.add(xyz(0.0,bend*0.35,0.0))),head.rot,xyz(wide,if bend.abs()<0.0012 {0.0012} else {bend},0.04))
-    if open>0.04 {
-        let high=0.024*open
-        f.set(mut w,MOUTH+1,root,head.point(at.add(xyz(0.0,-high*0.3,-0.002))),head.rot,xyz(wide*0.8,high,0.013))
-        if open>0.2 && g.smile>0.2 {f.set(mut w,MOUTH+2,root,head.point(at.add(xyz(0.0,high*0.02,-0.0012))),head.rot,xyz(wide*0.62,high*0.36,0.0126))} else {w.set_shown(f.bits[MOUTH+2],false)}
-    } else {for i in 1..3u64 {w.set_shown(f.bits[MOUTH+i],false)}}
+    let wide=0.043+0.015*std.f32.max(0.0,g.smile)-0.012*open*(1.0-g.smile)
+    let at=xyz(0.0,-0.0505+0.004*g.smile,0.099)
+    let ajar=open>0.04
+    let grinning=ajar && g.smile>0.2
+    let mood=(clamp((g.smile+0.32)/0.33,0.0,4.0)+0.5).to_u32()
+    w.set_mesh(f.bits[MOUTH],bxr.MeshId {raw:if grinning {GRIN} else if mood>=4 {SMILE} else {QUIET+mood}})
+    w.set_mesh(f.bits[MOUTH+1],bxr.MeshId {raw:if grinning {GRIN} else {BALL}})
+    if grinning {
+        // Lips around a dark mouth, with the upper teeth showing.
+        let high=0.007+0.02*open
+        f.set(mut w,MOUTH,root,head.point(at.add(xyz(0.0,0.0019,0.0))),head.rot,xyz(wide*1.06,high+0.0046,0.036))
+        f.set(mut w,MOUTH+1,root,head.point(at.add(xyz(0.0,0.0,0.001))),head.rot,xyz(wide*0.96,high,0.036))
+        f.set(mut w,MOUTH+2,root,head.point(at.add(xyz(0.0,-0.0002,0.0018))),head.rot,xyz(wide*0.96,high,0.036))
+        return
+    }
+    w.set_shown(f.bits[MOUTH+2],false)
+    let high=0.024*open
+    f.set(mut w,MOUTH,root,head.point(at),head.rot,xyz(wide,0.0142+(if ajar {high*0.9} else {0.0}),0.04))
+    if ajar {f.set(mut w,MOUTH+1,root,head.point(at.add(xyz(0.0,0.0,-0.001))),head.rot,xyz(wide*0.72,high*0.9,0.016))} else {w.set_shown(f.bits[MOUTH+1],false)}
 }
 
 test "a client's clothes are closed skins that follow the bones" {

@@ -5,6 +5,7 @@ const castsShadow = id => id < finishes.length*2 && id%finishes.length!==10 && i
 // Indoor light transport extension for Blood XR. Shadow and occlusion targets change with
 // the model, independent of the number of eyes or how often the player turns their head.
 import { pointInstances } from './meshes.js'
+import { Daylight } from './daylight.js'
 import { ENV_ROOMS, OUT_DRAWS, DRAW_STRIDE, INSTANCE_STRIDE } from '../abi.js'
 
 const depthVertex = `#version 300 es
@@ -73,7 +74,7 @@ const clamp=(v,n)=>Math.max(0,Math.min(n,v))
 
 // Stamps a coarse, conservative volume of the larger objects. Its mips soften the contacts.
 // This runs once per material/layout change, outside the render loop for static views.
-function fillVolume(bytes,x) {
+export function fillVolume(bytes,x) {
   const {env,inst,draws}=x
   const x0=env[ENV_ROOMS], y0=env[ENV_ROOMS+1], z0=env[ENV_ROOMS+2]
   const sx=W/(2*env[ENV_ROOMS+4]),sy=H/(2*env[ENV_ROOMS+5]),sz=D/(2*env[ENV_ROOMS+6])
@@ -118,6 +119,7 @@ export class InteriorLight {
     this.params(gl.TEXTURE_2D,gl.CLAMP_TO_EDGE,gl.CLAMP_TO_EDGE,gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
+    this.daylight=new Daylight(gl)
     this.fbo=gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo)
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.solar,0)
@@ -192,8 +194,10 @@ export class InteriorLight {
     gl.bindTexture(gl.TEXTURE_3D,this.volume)
     gl.activeTexture(gl.TEXTURE5)
     gl.bindTexture(gl.TEXTURE_2D,this.timber)
+    this.daylight.bind()
   }
-  update(renderer,x,slot) {
+  update(renderer,x,slot,steady=false) {
+    if(this.daylight.field)this.daylight.step()
     const rev=x.out[18],mode=x.env[ENV_ROOMS+57]
     if(rev===this.revision||mode===5||mode===4||x.blank)return
     if(x.env[ENV_ROOMS+61]===1 && this.revision>0)return
@@ -206,6 +210,7 @@ export class InteriorLight {
       gl.bindTexture(gl.TEXTURE_3D,this.volume)
       gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,W,H,D,gl.RED,gl.UNSIGNED_BYTE,this.field)
       gl.generateMipmap(gl.TEXTURE_3D)
+      this.daylight.start(x,this.field,[W,H,D],!steady)
     }
     if(env[4]===0)return
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo)

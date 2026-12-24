@@ -35,6 +35,10 @@ const make={
   81:(f,t)=>{f.noise(t,.035,1350,.9,.9);f.noise(t+.006,.07,2500,1.3,.35)},
   82:(f,t)=>{[784,1568,2352].forEach((n,i)=>f.tone(t,n,n,1.1/(i+1),.3/(i+1)));f.noise(t,.05,5200,1,.12)}
 }
+// The mix. Measured at the ear, talk leads, tools follow, feet and paper sit under them and the garden is last.
+const trim={1:2.4,3:1.9,5:.9,11:3.6,64:6,70:4.2,69:2,72:4.4,75:2.2,76:1.4,77:1.3,78:4.6,79:1.2,81:5.4}
+// Things that happen over and over never sound twice the same.
+const loose=new Set([1,3,4,5,64,70,71,72,73,79,81])
 export class Foley {
   constructor(prefs){
     this.prefs=prefs
@@ -64,10 +68,18 @@ export class Foley {
         }
         this.echo=new ConvolverNode(c,{buffer:tail})
         this.wet=new GainNode(c,{gain:.2})
-        this.echo.connect(this.wet).connect(c.destination)
+        // Everything meets in one limiter, so a wall coming down is loud and never crackles.
+        this.limit=new DynamicsCompressorNode(c,{threshold:-8,knee:5,ratio:16,attack:.002,release:.14})
+        this.bus=new GainNode(c,{gain:.6})
+        this.limit.connect(this.bus).connect(c.destination)
+        this.air=new GainNode(c,{gain:1})
+        this.air.connect(this.limit)
+        this.echo.connect(this.wet).connect(this.limit)
       }
     }catch{this.context=null}
   }
+  /** Silent while the headset is off or its own menu is open. */
+  hush(quiet){const c=this.context;(quiet?c?.suspend?.():c?.resume?.())?.catch?.(()=>{})}
   close(){this.context?.close?.().catch(()=>{});this.context=null;this.hiss=null}
   envelope(at,length,gain){
     const g=this.context.createGain()
@@ -127,14 +139,20 @@ export class Foley {
     const c=this.context
     if(!c||!this.prefs.sound||!make[id]||id>=74&&id<=77&&this.prefs.air===false)return
     const volume=c.createGain()
-    volume.gain.value=Math.min(1,gain)*.62
+    volume.gain.value=Math.min(1,gain)*.62*(trim[id]??1)
+    const outside=id>=74&&id<=77,to=outside?this.air:this.limit
+    if(id===78){
+      // The garden steps back while someone is talking.
+      const g=this.air.gain,t=c.currentTime
+      g.cancelScheduledValues(t);g.setTargetAtTime(.35,t,.08);g.setTargetAtTime(1,t+.9,.7)
+    }
     if(Number.isFinite(x+y+z)){
       const p=new PannerNode(c,{panningModel:'HRTF',distanceModel:'inverse',refDistance:.8,rolloffFactor:.7,positionX:x,positionY:y,positionZ:z})
-      volume.connect(p).connect(c.destination)
-    }else volume.connect(c.destination)
-    if(this.echo&&(id<74||id>77))volume.connect(this.echo)
+      volume.connect(p).connect(to)
+    }else volume.connect(to)
+    if(!outside)volume.connect(this.echo)
     this.out=volume
-    this.pitch=pitch||1
+    this.pitch=(pitch||1)*(loose.has(id)?.96+.08*Math.random():1)
     make[id](this,c.currentTime+.002)
   }
 }

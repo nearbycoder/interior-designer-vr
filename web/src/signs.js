@@ -121,12 +121,15 @@ export class Signs {
     if(said)return this.part('card',['said',id,said.text,loaded].join(),0,0,1024,420,c=>{
       this.plate(6,6,1012,408,34,paper,'#d8bd92')
       this.portrait(id,158,196,122)
-      this.text(name,320,66,30,wine,560,{weight:750})
-      const n=said.text.length,size=n>150?37:n>80?44:52,rows=this.lines(said.text,size,646,sans,600),step=size*1.24
-      const top=210-(Math.min(rows.length,6)-1)*step/2
-      rows.slice(0,6).forEach((s,i)=>this.text(s,320,top+i*step,size,ink,664,{weight:600}))
-      for(let i=0;i<lines.length;i++){c.beginPath();c.arc(326+i*30,372,i===line?9:6,0,7);c.fillStyle=i<=line?wine:'#dccbb2';c.fill()}
-      this.text(state.hands?'Pinch to go on':'Trigger to go on',984,372,25,grey,300,{align:'right',weight:650})
+      this.text(name,320,58,33,wine,560,{weight:750})
+      // The largest letters that leave room for the name above and the dots below.
+      let size=54,rows
+      do rows=this.lines(said.text,size-=2,656)
+      while(size>34&&rows.length*size*1.22>258)
+      const step=size*1.22,top=215-(rows.length-1)*step/2
+      rows.slice(0,6).forEach((s,i)=>this.text(s,320,top+i*step,size,ink,670,{weight:600}))
+      for(let i=0;i<lines.length;i++){c.beginPath();c.arc(326+i*30,376,i===line?9:6,0,7);c.fillStyle=i<=line?wine:'#dccbb2';c.fill()}
+      this.text(state.hands?'Pinch to go on':'Trigger to go on',984,376,31,grey,340,{align:'right',weight:650})
     })
     if(scene===SCENE.before||scene===SCENE.cover)return this.part('card',['stage',scene,id,state.hands,loaded].join(),0,0,1024,420,()=>{
       this.plate(6,6,1012,408,34,scene===SCENE.before?paper:deep,'#d8bd92')
@@ -142,7 +145,7 @@ export class Signs {
         this.portrait(id,146,150,96)
         this.text(name,146,282,28,wine,250,{align:'center',weight:750})
         this.text(r.score,290,128,130,ink,240,{font:serif,weight:400})
-        this.text('out of 100',292,218,27,grey,200)
+        this.text('out of 100',292,218,30,grey,200)
         const rows=[r.fee?['Fee',money(r.fee)]:null,r.tip?['Tip for the '+visits.dear.name,'+'+money(r.tip)]:null,r.rep?['Reputation','+'+r.rep]:null,r.award?[awards[r.award],'Award']:null].filter(Boolean)
         if(!rows.length)rows.push(['Saved to your portfolio',''])
         rows.forEach(([k,v],i)=>{
@@ -151,7 +154,7 @@ export class Signs {
         })
         if(r.rep||r.after<175){
           const top=r.after>=175&&a.firm.studio?'Every collection is open to you':r.after>=goal?'New furniture unlocked!':goal-r.after+' reputation to the next level'
-          this.text(top,44,342,27,r.after>=goal?'#476249':grey,700,{weight:700})
+          this.text(top,44,340,31,r.after>=goal?'#476249':grey,700,{weight:700})
           this.plate(44,366,936,17,8,'#e8dcc8')
           this.plate(44,366,Math.max(17,936*Math.min(1,r.after/goal)),17,8,gold)
           this.plate(44,366,Math.max(17,936*Math.min(1,r.before/goal)),17,8,wine)
@@ -165,12 +168,12 @@ export class Signs {
         c.fillStyle=wine;c.fillRect(x,0,341,58)
         this.text(o.tag,x+170,31,27,'#fff4e2',310,{align:'center',weight:750})
         this.portrait(o.client.id,x+170,134,62)
-        this.text(d.name,x+170,226,28,wine,310,{align:'center',weight:750})
+        this.text(d.name,x+170,224,31,wine,310,{align:'center',weight:750})
         this.text(d.title,x+170,270,43,ink,316,{align:'center',font:serif,weight:400})
-        this.text(d.place,x+170,312,24,grey,310,{align:'center'})
+        this.text(d.place,x+170,312,27,grey,310,{align:'center'})
         c.fillStyle='#e2d2b8';c.fillRect(x+28,336,285,2)
-        this.text(o.fee?'Up to '+money(o.fee):d.mode,x+170,362,29,ink,300,{align:'center',weight:750})
-        this.text(money(o.deal.budget)+' budget  ·  '+o.deal.days+' days',x+170,395,22,grey,310,{align:'center'})
+        this.text(o.fee?'Up to '+money(o.fee):d.mode,x+170,361,32,ink,300,{align:'center',weight:750})
+        this.text(money(o.deal.budget)+' budget  ·  '+o.deal.days+' days',x+170,396,26,grey,316,{align:'center'})
       })
     })
     if(scene!==SCENE.work||!visits.job)return

@@ -66,7 +66,7 @@ export class Programs {
         if (index !== gl.INVALID_INDEX) gl.uniformBlockBinding(program, index, binding);
       }
       gl.useProgram(program);
-      for (const [unit, name] of ['u_texture', 'u_noise', 'u_landscape', 'u_solar', 'u_occlusion', 'u_timber', 'u_probe', 'u_prints'].entries()) {
+      for (const [unit, name] of ['u_texture', 'u_noise', 'u_landscape', 'u_solar', 'u_occlusion', 'u_timber', 'u_probe', 'u_prints', 'u_daylight'].entries()) {
         const location = gl.getUniformLocation(program, name);
         if (location) gl.uniform1i(location, unit);
       }

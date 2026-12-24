@@ -646,8 +646,10 @@ fn Game.lay_visit(mut g: Game) {
             let to=xyz(c.x-head.x,0.0,c.z-head.z)
             let yaw=bxr.input.heading_of(to)
             let turn=math.Quat.from_rotation_y(yaw)
-            card=bxr.input.Pose {pos:xyz(head.x,head.y-0.04,head.z).add(turn.mul_vec3(xyz(0.62,0.0,-std.f32.max(1.15,to.length()-0.12)))),rot:turn.mul(orientation(-22.0,0.0,0.0))}
-            size=0.98
+            // Its letters stay as easy to read from across the room as from up close.
+            let away=std.f32.max(1.15,to.length()-0.12)
+            size=clamp(away*0.72,0.98,1.5)
+            card=bxr.input.Pose {pos:xyz(head.x,head.y-0.04,head.z).add(turn.mul_vec3(xyz(0.2+0.43*size,0.0,-away))),rot:turn.mul(orientation(-22.0,0.0,0.0))}
         }
         if s==VERDICT {card=g.xr.ahead(xyz(0.28,-0.02,-1.24),-9.0,0.0);size=0.95}
         g.xr.drift(CARD_SIGN,card,size,0.12)

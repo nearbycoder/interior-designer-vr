@@ -73,7 +73,8 @@ dialog textarea{width:100%;resize:vertical}
 :is(#notice,.notice).visible{opacity:1;transform:translate(-50%,0)}
 :is(#notice,.notice).error{background:var(--dark-wine)}
 :is(#notice,.notice).ok .icon{color:#bcdfa4}
-#progress{position:fixed;z-index:2000;inset:0;display:flex;gap:17px;flex-direction:column;align-items:center;justify-content:center;background:#221411e8;backdrop-filter:blur(16px);color:var(--paper);font:34px var(--serif)}
+#progress{position:fixed;z-index:2000;inset:0;display:flex;gap:17px;flex-direction:column;align-items:center;justify-content:center;background:#221411e8;backdrop-filter:blur(16px);color:var(--paper);font:34px var(--serif);transition:opacity .4s ease-out,display .4s allow-discrete}
+#progress[hidden]{display:none;opacity:0;pointer-events:none}
 #progress .icon{width:49px;height:56px;color:var(--gold)}
 #progress i{position:relative;width:130px;height:1px;background:#ede6d425;overflow:hidden}
 #progress i:after{content:'';height:100%;width:54%;background:var(--gold);position:absolute;animation:loading 1.3s ease-in-out infinite}

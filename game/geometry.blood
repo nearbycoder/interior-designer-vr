@@ -56,6 +56,13 @@ const COTTON: u32 = CLOTHES+4
 const COAT: u32 = SHEETS+8
 const WET_COAT: u32 = COTTON+1
 const CRACK: u32 = COAT+1
+/// The same ball and rod with more sides, for the big ones.
+const GLOBE: u32 = CRACK+1
+const DRUM: u32 = CRACK+2
+/// Four quieter mouths, from doubtful to pleased.
+const QUIET: u32 = CRACK+3
+/// An open smile, then its teeth.
+const GRIN: u32 = QUIET+4
 const DUST: u32 = WET_COAT+1
 const MARK: u32 = FINISH_COUNT*2
 const PANEL: u32 = MARK+1
@@ -72,9 +79,36 @@ fn orientation(yaw: f32, pitch: f32, roll: f32) -> math.Quat {
     q
 }
 
+/// A smooth curve from `a` to `b`, given the points before and after them.
+fn through(p: f32,a: f32,b: f32,q: f32,t: f32) -> f32 {
+    0.5*(2.0*a+(b-p)*t+(2.0*p-5.0*a+4.0*b-q)*t*t+(3.0*a-p-3.0*b+q)*t*t*t)
+}
+
 /// A closed radial profile, including the lip and inside where a vessel is open.
-fn pottery(profile: [f32], steps: u64) -> bxr.geo.Mesh {
+/// Its long stretches are drawn as curves through the points given.
+fn pottery(marks: [f32], steps: u64) -> bxr.geo.Mesh {
     let mesh = bxr.geo.Mesh.new()
+    let profile: Vec<f32> = []
+    let last=marks.len()/2-1
+    for i in 0..=last {
+        let ax=marks[2*i]
+        let ay=marks[2*i+1]
+        profile.push(ax)
+        profile.push(ay)
+        if i==last {continue}
+        let bx=marks[2*i+2]
+        let by=marks[2*i+3]
+        let long=std.f32.sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay))
+        // The axis and straight sides need nothing in between.
+        if long<0.09 || long>0.6 || ax==0.0 || bx==0.0 {continue}
+        let h=if i==0 {0u64} else {i-1}
+        let k=std.num.min(i+2,last)
+        for part in 1..3u64 {
+            let t=part.to_f32()/3.0
+            profile.push(std.f32.max(0.0,through(marks[2*h],ax,bx,marks[2*k],t)))
+            profile.push(clamp(through(marks[2*h+1],ay,by,marks[2*k+1],t),0.0,1.0))
+        }
+    }
     let rows = profile.len()/2
     for i in 0..rows {
         let radius = profile[2*i]
@@ -167,8 +201,8 @@ fn materials(mut w: bxr.World) {
     let _ = w.mesh(bxr.geo.sphere(0.5,20,12))
     let _ = w.mesh(bxr.geo.torus(0.475,0.025,32,7))
     let _ = w.mesh(cushion())
-    let _ = w.mesh(pottery([0.0f32,0.0,0.27,0.0,0.35,0.035,0.46,0.18,0.5,0.39,0.48,0.52,0.41,0.62,0.24,0.73,0.18,0.81,0.18,0.95,0.2,1.0,0.16,1.0,0.14,0.92,0.15,0.76,0.0,0.65],32))
-    let _ = w.mesh(pottery([0.0f32,0.0,0.16,0.0,0.17,0.08,0.28,0.19,0.38,0.36,0.46,0.65,0.5,0.96,0.49,1.0,0.462,0.94,0.427,0.67,0.34,0.41,0.24,0.29,0.0,0.21],36))
+    let _ = w.mesh(pottery([0.0f32,0.0,0.27,0.0,0.35,0.035,0.46,0.18,0.5,0.39,0.48,0.52,0.41,0.62,0.24,0.73,0.18,0.81,0.18,0.95,0.2,1.0,0.16,1.0,0.14,0.92,0.15,0.76,0.0,0.65],44))
+    let _ = w.mesh(pottery([0.0f32,0.0,0.16,0.0,0.17,0.08,0.28,0.19,0.38,0.36,0.46,0.65,0.5,0.96,0.49,1.0,0.462,0.94,0.427,0.67,0.34,0.41,0.24,0.29,0.0,0.21],52))
     let _ = w.mesh(pottery([0.49f32,0.0,0.5,0.017,0.345,0.972,0.34,1.0,0.325,0.99,0.325,0.96,0.475,0.035,0.49,0.0],32))
     let _ = w.mesh(pottery([0.0f32,0.0,0.32,0.0,0.39,0.028,0.44,0.2,0.495,0.91,0.5,0.98,0.46,1.0,0.444,0.89,0.0,0.85],28))
     let _ = w.mesh(leaf(false))
@@ -200,12 +234,17 @@ fn materials(mut w: bxr.World) {
         let _ = w.stream_mesh(LEGS_VERTS,FIGURE_WORDS,1.4)
         for _ in 0..2u64 { let _ = w.mesh(bxr.geo.quad(0.01,0.01)) }
     }
-    let _ = w.mesh(smile())
+    let _ = w.mesh(lips(1.0))
     let _ = w.mesh(star())
     for i in 0..3u64 { let _ = w.mesh(printed(i.to_f32()*342.0,0.0,340.0,420.0)) }
     for _ in 0..MAX_SHEETS { let _ = w.stream_mesh(THREADS,SHEET_WORDS,3.2) }
     let _ = w.stream_mesh(COAT_POINTS,COAT_WORDS,9.0)
     let _ = w.mesh(crack())
+    let _ = w.mesh(bxr.geo.sphere(0.5,40,22))
+    let _ = w.mesh(bxr.geo.soft_rod(64,3))
+    for i in 0..4u64 {let _ = w.mesh(lips(-0.32+0.33*i.to_f32()))}
+    let _ = w.mesh(grin(1.0,1.0))
+    let _ = w.mesh(grin(0.9,0.34))
     finishes(mut w,0.0)
     let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(2.0) })
     let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
@@ -263,19 +302,41 @@ fn crack() -> bxr.geo.Mesh {
 }
 
 /// A thin line that curves up at both ends. Its height is the bend, so a flat one is a straight mouth.
-fn smile() -> bxr.geo.Mesh {
+/// Lips. `curve` runs from -0.35, a doubtful mouth, to 1, a wide smile.
+fn lips(curve: f32) -> bxr.geo.Mesh {
     let m=bxr.geo.Mesh.new()
     for i in 0..=14u64 {
         let u=i.to_f32()/7.0-1.0
-        let thin=0.05*std.f32.sqrt(1.0-0.94*u*u)
+        let thin=0.075*std.f32.sqrt(1.0-0.94*u*u)
+        // Fuller in the middle of the lower lip.
+        let full=0.19*std.f32.sqrt(1.0-0.9*u*u)
         for j in 0..=8u64 {
             let a=j.to_f32()*PI/4.0
             let n=xyz(0.0,std.f32.cos(a),std.f32.sin(a))
-            // The normal's length is a fixed one, since the height changes with the mood.
-            let b=m.vertex(xyz(u*0.5,u*u-0.5,0.0).add(xyz(0.0,0.0,n.z*thin-0.2*u*u)),n,n.y*thin,0.0)
+            let b=m.vertex(xyz(u*0.5,curve*(u*u-0.5)+n.y*full*(if n.y<0.0 {1.15} else {0.85}),n.z*thin-0.2*u*u),n,0.0,0.0)
             if i>0 && j>0 {
                 m.triangle(b-10,b-1,b)
                 m.triangle(b-10,b,b-9)
+            }
+        }
+    }
+    m
+}
+
+/// An open, smiling mouth: a gentle curve above and a deep one below. `span` and `deep` make the teeth fit inside.
+fn grin(span: f32,deep: f32) -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=16u64 {
+        let t=i.to_f32()/8.0-1.0
+        let u=t*span
+        let top=0.24*u*u
+        let fall=deep*std.f32.sqrt(std.f32.max(0.0,1.0-t*t))
+        for j in 0..3u64 {
+            let v=j.to_f32()*0.5
+            let b=m.vertex(xyz(u*0.5,top-fall*v,-0.2*u*u),math.Vec3.Z,0.0,0.0)
+            if i>0 && j>0 {
+                m.triangle(b-4,b,b-1)
+                m.triangle(b-4,b-3,b)
             }
         }
     }

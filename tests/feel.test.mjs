@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 import { Player, ITEM } from './player.mjs'
 import * as abi from '../host/abi.js'
 const module=await WebAssembly.compile(readFileSync(new URL('../.build/maison.wasm',import.meta.url)))
-const load=async()=>{
+const load=async(tray=false)=>{
   const p=await Player.load(module)
   p.g.command('begin',1,5,0,4,1,99);p.g.command('xr',1);p.frame(80)
-  p.g.command('xr',25,0);p.frame(30)
+  if(!tray){p.g.command('xr',25,0);p.frame(30)}
   return p
 }
 /** The nearest loose piece of the room, and a way to look it up again. */
@@ -68,4 +68,34 @@ test('changing the view while something is in the air leaves nothing behind',asy
   assert.deepEqual([now().x,now().z],[v.x,v.z])
   // The model has arrived, and the player's frame is where it belongs.
   assert.ok(Math.abs(p.head()[1]-p.height)<1e-4)
+})
+
+test('a loaded roller recolors the furniture it is pressed on',async()=>{
+  const p=await load(true),{at,now}=pick(p),before=now()
+  p.grab(1,ITEM.roller)
+  assert.equal(p.out[26]>>8&15,1)
+  p.set(1,{x:.32,y:1.5,z:-.3});p.aim(1,at);p.aim(1,at);p.press(1)
+  assert.notEqual(now().color,before.color)
+  assert.deepEqual([now().x,now().z,now().w],[before.x,before.z,before.w])
+})
+
+test('no tool, used on anything, ever ends a visit',async()=>{
+  for(const view of [0,3])for(const tool of ['hammer','roller','tape',0,1,2,3,4,6]){
+    const p=await load(true)
+    if(view)p.g.command('xr',4),p.frame(40)
+    const plan=p.g.read(),r=plan.rooms[0]
+    const spots=plan.pieces.filter(v=>v.room===0).map(v=>[r.x+v.x,v.y+v.h*.6,r.z+v.z]).filter((_,i)=>i%3===0).slice(0,9)
+    spots.push([r.x,0,r.z],[r.x,r.h,r.z],[r.x,1.5,r.z-r.d/2],[r.x-r.w/2,1.5,r.z],p.where(ITEM.sun).at,p.where(ITEM.bell).at,p.where(ITEM.tape).at)
+    // Picked up from the tray, or chosen on the tablet.
+    if(typeof tool==='string'){p.grab(1,ITEM[tool]);assert.equal(p.out[26]>>8&15,{hammer:7,roller:1,tape:2}[tool])}
+    else{
+      p.g.command('select',plan.pieces[0].id)
+      p.g.command('comfort',12,30,0,0,0.05,1,tool,0x123456,0,1,1)
+      if(tool===4)p.g.command('xr',16)
+    }
+    for(const at of spots)for(const side of [1,0]){
+      p.rest(side);p.set(side,{x:side?.32:-.32,y:1.5,z:-.3});p.aim(side,at);p.press(side);p.press(side,'squeeze')
+      assert.ok(Number.isFinite(p.out[0]),tool+' at '+at)
+    }
+  }
 })

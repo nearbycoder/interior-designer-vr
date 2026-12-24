@@ -25,6 +25,10 @@ struct Look {
     voice: f32 = 1.0
 }
 
+fn eye_color(who: u32) -> u32 {
+    match who {1 | 14 | 19 => 0x5e7f92, 7 | 15 => 0x5f7f57, 11 | 16 | 21 => 0x587a8c, 4 | 6 | 18 | 10 => 0x43291a, 2 | 9 => 0x6d5a34, _ => 0x5d3b22}
+}
+
 /// The person `who` of a commission. Three of them are couples.
 fn partner(client: u32) -> u32 {match client {0=>24,1=>25,13=>26,_=>99}}
 
@@ -64,9 +68,9 @@ fn mirror_x(p: math.Vec3) -> math.Vec3 {xyz(p.x.abs(),p.y,p.z)}
 /// A smooth intersection.
 fn blend_max(a: f32,b: f32,k: f32) -> f32 {-blend_min(-a,-b,k)}
 
-const SHOULDER: math.Vec3 = math.Vec3 {x:0.163,y:1.335,z:-0.006}
-const ELBOW_AT: math.Vec3 = math.Vec3 {x:0.283,y:1.112,z:0.0}
-const WRIST_AT: math.Vec3 = math.Vec3 {x:0.383,y:0.887,z:0.03}
+const SHOULDER: math.Vec3 = math.Vec3 {x:0.15,y:1.312,z:-0.006}
+const ELBOW_AT: math.Vec3 = math.Vec3 {x:0.262,y:1.084,z:0.0}
+const WRIST_AT: math.Vec3 = math.Vec3 {x:0.356,y:0.856,z:0.03}
 const HIP: math.Vec3 = math.Vec3 {x:0.088,y:0.86,z:0.0}
 const KNEE: math.Vec3 = math.Vec3 {x:0.1,y:0.48,z:0.012}
 const ANKLE: math.Vec3 = math.Vec3 {x:0.102,y:0.1,z:-0.012}
@@ -81,12 +85,12 @@ fn Look.top_field(k: Look,p: math.Vec3) -> f32 {
     let m=mirror_x(p)
     let wide=0.6+0.4*k.broad
     let d=bone(q,xyz(0.0,0.955,0.0),xyz(0.0,1.235,0.0),0.137*k.broad-0.011*k.soft,0.139*wide-0.008*k.soft)
-    d=blend_min(d,bone(p,xyz(0.0,1.327,-0.01),xyz(0.137-0.02*k.soft,1.327,-0.01),0.066,0.06*wide),0.1)
+    d=blend_min(d,bone(m,xyz(0.0,1.336,-0.012),xyz(0.132-0.016*k.soft,1.306,-0.01),0.064,0.052*wide),0.085)
     d=blend_min(d,bone(m,xyz(0.0,1.215,0.052),xyz(0.056,1.21,0.055),0.05*wide,0.053*wide),0.09)
-    let arm=bone(m,SHOULDER,ELBOW_AT,0.059*wide,0.049*wide)
-    arm=blend_min(arm,bone(m,ELBOW_AT,WRIST_AT,0.049*wide,0.0415),0.03)
+    let arm=bone(m,SHOULDER,ELBOW_AT,(0.054-0.005*k.soft)*wide,(0.046-0.004*k.soft)*wide)
+    arm=blend_min(arm,bone(m,ELBOW_AT,WRIST_AT,(0.046-0.004*k.soft)*wide,0.037),0.03)
     // A little cloth gathers at the elbow and the cuff.
-    arm-=0.0032*std.f32.sin(p.y*88.0+p.z*31.0)*std.f32.smoothstep(0.19,0.27,m.x)
+    arm-=0.0019*std.f32.sin(p.y*88.0+p.z*31.0)*std.f32.smoothstep(0.19,0.27,m.x)
     d=blend_min(d,arm,0.045)
     d=blend_min(d,bone(p,xyz(0.0,1.345,-0.016),xyz(0.0,1.405,-0.02),0.067,if k.cloth==11 {0.063} else {0.055}),0.036)
     d+=0.0026*std.f32.sin(p.x*57.0+p.y*19.0)*std.f32.sin(p.y*31.0+1.3)*(1.0-std.f32.smoothstep(1.05,1.2,p.y))

@@ -60,7 +60,10 @@ fn Drawing.part(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u
         return
     }
     let offset = if shape == ROUND || shape == ROD { FINISH_COUNT } else { 0u32 }
-    let e = w.spawn(bxr.MeshId {raw: shape},bxr.MaterialId {raw: mat+offset}, d.local.point(p.scale(d.scale)))
+    // Nobody sees the corners of a drawer knob, but they show on a lamp globe or a round table.
+    let broad=if d.simple {0.0} else {std.f32.max(size.x,size.z)}
+    let mesh=if shape==BALL && broad>0.15 {GLOBE} else if shape==ROD && broad>0.32 {DRUM} else {shape}
+    let e = w.spawn(bxr.MeshId {raw: mesh},bxr.MaterialId {raw: mat+offset}, d.local.point(p.scale(d.scale)))
     w.set_scale(e,size.scale(d.scale))
     w.set_rot(e,d.local.rot.mul(q))
     w.set_color(e,tint(if d.invalid { lerp_color(color,0xd63a32,0.7) } else { color }))

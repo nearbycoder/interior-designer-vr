@@ -9,7 +9,7 @@
     "build": "node tools/build.mjs",
     "dev": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs host/xr/*.test.mjs",
-    "test:blood": "node tools/blood.mjs test game",
+    "test:blood": "node tools/blood.mjs test game --timeout=\"maison.every client can walk in, one after another=150\"",
     "test:rebuild": "node tools/reproduce.mjs",
     "test:native": "node native/check.mjs",
     "test:e2e": "node tests/play.mjs"

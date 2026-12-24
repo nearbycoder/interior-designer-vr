@@ -336,7 +336,7 @@ export class GLRenderer {
       gl.bufferData(gl.ARRAY_BUFFER, x.inst.byteLength, gl.DYNAMIC_DRAW);
     }
     if (used > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, x.inst, 0, used);
-    this.light.update(this, x, slot);
+    this.light.update(this, x, slot, !!this.#session);
     if (!this.#session && this.reflections.needed(x)) {
       this.reflections.capture(x, (camera) => {
         this.#upload(x, 1, false, camera);
@@ -424,6 +424,7 @@ export class GLRenderer {
       frameData.set(this.reflections.origin, probe);
       frameData[probe + 3] = 1;
     } else frameData[probe + 3] = 0;
+    frameData.set(this.light.daylight.panes, ENV_AT / 4 + 100);
     const h = abi.ENV_SKY_HORIZON;
     for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
     const buffer = this.frames[this.#slot];

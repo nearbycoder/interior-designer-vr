@@ -23,11 +23,14 @@ in mediump vec3 design_normal;
 uniform mediump sampler2D u_noise;
 uniform highp sampler2DShadow u_solar;
 uniform mediump sampler3D u_occlusion;
+uniform mediump sampler3D u_daylight;
 uniform mediump sampler2D u_timber;
 uniform mediump samplerCube u_probe;
 uniform mediump sampler2D u_prints;
 ${LANDSCAPE}
 
+#define DAY_SKY 1.75
+#define DAY_BASE 0.27
 highp float randomCell(highp vec2 p) {
   highp vec3 a = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
   a += dot(a,a.yzx+33.33);
@@ -57,9 +60,12 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   highp vec2 uv=an.y>max(an.z,an.x) ? design_unit.xz : an.x>an.z ? design_unit.zy : design_unit.xy;
   if(k==50 || m_params.z>1.5)st=design_local.xy;
   highp vec2 p=st;
+  // How closely the surface is being looked at: whole at arm's length, gone from across the room.
+  float footprint=length(fwidth(st));
+  float close=1.-smoothstep(0.0005,0.0017,footprint);
   vec4 noise=texture(u_noise,p*0.84);
   float fine=texture(u_noise,p*12.0).g-0.5;
-  float far=1.0-smoothstep(0.002,0.03,length(fwidth(st)));
+  float far=1.0-smoothstep(0.002,0.03,footprint);
   float bump=0.0;
   if(k==4 || k==5 || k==12 || k==13 || k==18 || k==31 || k==37) {
     float join=0.;
@@ -98,6 +104,12 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
     color*=mix(vec3(0.96,0.907,0.825),vec3(1.05,1.1,1.14),grain.g);
     roughness+=0.21*(grain.r-0.5)+join*0.23;
     bump=0.018;
+    if(close>0.) {
+      // Open pores, drawn out along the grain.
+      vec4 pores=textureLod(u_noise,st*vec2(5.3,83.),max(0.,log2(footprint*21000.)-0.5));
+      color*=1.-close*(0.42*smoothstep(0.54,0.72,pores.g)-0.05);
+      roughness+=0.12*close*(pores.g-0.5);
+    }
   } else if(k==6 || k==7) {
     highp vec2 warp=(noise.ba-0.5)*0.052;
     vec4 clouds=texture(u_noise,p*0.45+warp);
@@ -109,6 +121,12 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
     } else {
       color*=0.823+0.28*texture(u_noise,st*vec2(0.3,3.2)).g+0.126*noise.g+0.105*fine;
       bump=0.023;
+    }
+    if(close>0.) {
+      // Crystals in the stone.
+      vec4 salt=textureLod(u_noise,p*31.,max(0.,log2(footprint*7900.)));
+      color*=1.+close*0.34*(salt.g-0.5);
+      roughness+=close*0.2*(salt.r-0.5);
     }
   } else if(k==14 || k==15 || k==29 || k==26) {
     highp vec2 a=st/(k==15 ? vec2(0.135,0.245) : k==14 ? vec2(0.433) : vec2(0.615));
@@ -255,6 +273,10 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   } else if(k==51) {
     // Pores and a little unevenness. Anything bolder reads as dirt at arm's length.
     color*=1.+0.06*(noise.g-0.5)+0.05*fine*far;
+    // Cheeks and the tip of the nose have a little more blood in them.
+    highp vec3 q=vec3(abs(design_local.x),design_local.yz);
+    float glow=exp(-dot(q-vec3(0.05,-0.017,0.068),q-vec3(0.05,-0.017,0.068))*1700.)+0.7*exp(-dot(q-vec3(0.,-0.018,0.108),q-vec3(0.,-0.018,0.108))*5200.);
+    color*=mix(vec3(1.),vec3(1.05,0.79,0.75),min(glow,1.)*0.62);
     bump=0.012;
   } else if(k==52) {
     // Strands fall from the crown.
@@ -266,12 +288,24 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   } else if(k==0 || k==19) {
     color*=(1.0+(noise.g-0.5)*(k==19?0.29:0.067)+fine*0.041);
     bump=0.018;
+    if(close>0. && m_params.z<=1.5) {
+      // The soft stipple a paint roller leaves.
+      vec3 nap=textureLod(u_noise,p*21.,max(0.,log2(footprint*5400.))).bga-0.5;
+      n=normalize(n+(nap-n*dot(nap,n))*0.24*close);
+      color*=1.+0.15*nap.y*close;
+    }
   } else if(k==1 || k==2 || k==3 || k==11 || k==25 || k==27 || k==30) {
     highp vec2 grid=p*vec2(k==27?81.:235.,k==27?61.:309.);
     float weave=sin(grid.x*3.14159)*sin(grid.y*3.14159);
     float grain=randomCell(floor(p*589.))-0.5;
     float fluff=texture(u_noise,p*28.31).g-0.5;
     float hair=(k==11||k==30)?0.3:0.182;
+    if(m_params.z>1.5) {
+      // Clothes: fine ribs in a sweater, a quiet weave in a shirt.
+      hair*=0.3;
+      float rib=k==11?sin(st.x*930.):0.5*sin(st.x*1700.)*sin(st.y*1700.);
+      color*=1.+0.1*rib*(1.-smoothstep(0.0005,0.0014,footprint));
+    }
     color*=1.+hair*(grain+fluff)*far+0.04*weave*far+0.08*fine;
     if(k==25) {
       highp vec2 tile=abs(fract(st*2.23)-0.5);
@@ -288,6 +322,8 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   return max(color,vec3(0.0004));
 }
 
+bool mode_day(){return e_rooms[14].y<2. || e_rooms[14].y==6.;}
+
 // A box-projected probe of the window bays. Its solid angle shrinks properly with distance.
 vec3 reflectionProbe(highp vec3 p,vec3 dir,float r,vec3 ambient) {
   highp vec3 box=e_rooms[1].xyz;
@@ -301,14 +337,26 @@ vec3 reflectionProbe(highp vec3 p,vec3 dir,float r,vec3 ambient) {
     result=pow(result,vec3(2.2));
     return result*(0.64+0.54/(1.135-result));
   }
-  float window=0.;
-  if(closest==t.x) window=dir.x>0.?e_rooms[15].z:e_rooms[12].z;
-  else if(closest==t.z) window=dir.z<0.?e_rooms[12].x:e_rooms[12].y;
-  float top=1.-smoothstep(0.77-r*0.34,0.95+r*0.4,abs(where.y));
-  float openSky=(window==2. || window==5.)?top:0.;
+  // The two windows this ray could leave by, as soft rectangles. The rougher the surface and the farther
+  // the glass, the softer.
+  highp vec4 a=dir.x>0.?e_panes[1]:e_panes[0];
+  highp vec4 b=dir.z>0.?e_panes[3]:e_panes[2];
+  float openSky=0.;
+  if(mode_day()) {
+    highp vec3 q=pos+dir*t.x;
+    float blur=(0.012+r*r*0.75)*t.x;
+    vec2 in_a=clamp((a.zw-abs(q.zy-a.xy))/blur+0.5,0.,1.)*step(0.001,a.z);
+    q=pos+dir*t.z;
+    blur=(0.012+r*r*0.75)*t.z;
+    vec2 in_b=clamp((b.zw-abs(q.xy-b.xy))/blur+0.5,0.,1.)*step(0.001,b.z);
+    openSky=max(in_a.x*in_a.y,in_b.x*in_b.y);
+  }
   vec3 soft=ambient*(0.34+0.13*dir.y);
   soft+=vec3(0.74,0.59,0.43)*smoothstep(0.87-r*0.4,1.05,dir.y)*0.4;
-  return mix(soft,landscape(dir,r*8.)*1.16,openSky*(1.-r*0.73));
+  // What shows in a polish is the brightness outside far more than its color.
+  vec3 out_there=landscape(dir,r*8.)*1.16;
+  out_there=mix(vec3(dot(out_there,vec3(0.21,0.72,0.07)))*vec3(1.03,1.,0.95),out_there,0.18+0.6*(1.-smoothstep(0.1,0.3,r)));
+  return mix(soft,out_there,openSky*(1.-r*0.6));
 }
 
 #ifdef BLEND
@@ -359,14 +407,20 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   float ndv=clamp(dot(v,n),0.001,1.0);
   vec3 sun=e_sun.xyz;
   float direct=max(0.,dot(sun,n));
-  float visibility=mode==5.?0.63:mode==4.?0.43:sunExposure(p,n);
-  float focus=1.0-step(1.04,max(abs(local.x),abs(local.z)));
+  float visibility=mode==5.?0.63:mode==4.?0.43:0.;
+  // Nothing that faces away from the sun, and nothing at night, looks for its shadow.
+  if(mode!=5. && mode!=4. && (direct>0. || k==51) && e_sun_color.r>0.) visibility=sunExposure(p,n);
+  // Where two boards of a wall meet, a hairline of their sides shows through. It is lit as the wall's face.
+  highp vec3 beyond=abs(local)*bounds-bounds;
+  vec2 skin=(1.-smoothstep(vec2(0.012),vec2(0.016),vec2(abs(beyond.xz))/scale))*step(abs(n.y),0.5);
+  n=normalize(mix(mix(n,vec3(-sign(local.x),0.,0.),skin.x),vec3(0.,0.,-sign(local.z)),skin.y*(1.-skin.x)));
+  float focus=1.-smoothstep(0.044,0.058,max(beyond.x,beyond.z)/scale);
   highp vec3 edge=max((vec3(1.)-abs(local))*bounds/scale,vec3(0.));
   vec3 wall=1.-abs(n);
   vec3 corner=exp(-edge*6.5)*clamp(wall,0.,1.);
   float occlusion=1.0;
   if(mode<2. || mode==6.) {
-    vec3 uvw=local*0.5+0.5+n*(0.079*scale)/bounds;
+    vec3 uvw=local*0.5+0.5+n*(0.115*scale)/bounds;
     float near=textureLod(u_occlusion,uvw,0.45).r;
     float around=textureLod(u_occlusion,uvw+n*0.036,1.6).r;
     occlusion=1.-focus*clamp(near*0.87+around*0.44,0.,0.69);
@@ -376,10 +430,21 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   float window=0.29+sky*0.358*(local.x+1.)+0.29*max(0.,dot(n,vec3(0.96,0.17,0.02)));
   if(e_rooms[12].x==2. || e_rooms[12].x==5.) window+=0.17*(1.-local.z);
   window=clamp(window,0.42,1.32);
+  vec3 day_light=vec3(0.);
+  if(mode<2. || mode==6.) {
+    // Sky light from the windows, and sunshine thrown back up by the floor. See daylight.js.
+    vec4 flow=texture(u_daylight,clamp(local*0.5+0.5,0.,1.)+n*(0.17*scale)/bounds*0.5);
+    float lit=max(0.,flow.w*0.3+dot(flow.xyz,n)*0.7);
+    float under=smoothstep(0.35,-0.8,flow.y/(flow.w+0.0001));
+    day_light=lit*mix(e_above.rgb*vec3(1.04,1.,0.95)*DAY_SKY,vec3(1.5,1.2,0.9),under)*mix(0.35,1.,day);
+    window=mix(window,DAY_BASE,focus);
+    day_light*=focus;
+  }
   if(mode==5. || mode==4.) window=0.93;
   if(mode>0. && mode<4.) window=1.01;
   vec3 indirect=mix(e_below.rgb,e_above.rgb,0.5+n.y*0.44)*window*0.808;
-  indirect+=vec3(0.209,0.117,0.066)*day*max(0.,0.62-n.y*0.28);
+  indirect+=vec3(0.209,0.117,0.066)*day*max(0.,0.62-n.y*0.28)*(mode<2. || mode==6. ? 1.-0.5*focus : 1.);
+  indirect+=day_light;
   // Things in the player's hands, and a model on the table, never disappear into the dark.
   if(m_params.y>0.) indirect=max(indirect,vec3(0.47,0.42,0.37)*m_params.y);
   // The glove carries the shade between its fingers in the length of its normal, and is lit from above
@@ -423,6 +488,9 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     brdf=0.02+albedo*0.55;
   }
   result+=(albedo*diffuse+brdf*spec)*direct*visibility*e_sun_color.rgb;
+  // Plaster, cloth and carpet mirror nothing anyone can see, and they cover most of a room.
+  float polish=max(1.-smoothstep(0.76,0.86,rough),step(0.1,metal));
+  if(k==10 || k==24 || k==46) polish=1.;
   for(int i=1;i<=5;i++){
     vec3 lamp=e_rooms[i*2+1].xyz;
     if(lamp.r<=0.) continue;
@@ -430,11 +498,12 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
     highp float l2=max(dot(dist,dist),0.0001);
     vec3 l=dist*inversesqrt(l2);
     vec3 e=lamp*(1.0-0.73*day)/(l2+0.295*scale*scale);
-    float glint=pow(max(0.,dot(n,normalize(l+v))),max(2.,83.*(1.-rough)));
-    result+=e*(albedo*diffuse*warm*(max(0.,dot(n,l))+0.18)+brdf*glint*1.56)*occlusion;
+    vec3 shine=vec3(0.);
+    if(polish>0.) shine=brdf*(pow(max(0.,dot(n,normalize(l+v))),max(2.,83.*(1.-rough)))*1.56*polish);
+    result+=e*(albedo*diffuse*warm*(max(0.,dot(n,l))+0.18)+shine)*occlusion;
   }
-  vec3 ray=reflect(-v,n);
-  vec3 mirror=reflectionProbe(p,ray,rough,indirect);
+  vec3 mirror=indirect*0.36;
+  if(polish>0.) mirror=mix(mirror,reflectionProbe(p,reflect(-v,n),rough,indirect),polish);
   vec3 fresnel=brdf+(1.-brdf)*pow(1.-ndv,5.);
   if(k==24) {
     fresnel=vec3(0.93)*mix(vec3(1.),inputColor,0.137);
