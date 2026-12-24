@@ -160,3 +160,30 @@ dialog.compare-modal{width:min(1000px,95vw)}
 .verdict .portrait{width:42px;margin-bottom:9px}
 .verdict h2{font-size:clamp(25px,2.2vw,32px);line-height:1.09}
 @media(max-width:510px){.offer .portrait{width:35px}.offer .client-face{gap:7px}.offer strong{font-size:13px}.offer small{font-size:10px}.plan-toggle{font-size:11px}.verdict .portrait{display:none}}
+
+/* Equirectangular viewer controls travel with the offline HTML export. */
+dialog.orbit-modal{width:min(1550px,94vw);height:min(970px,91dvh);overflow:hidden}
+dialog.orbit-modal[open]{display:flex;flex-direction:column}
+.orbit-modal .orbit{flex:1;min-height:0}
+.orbit-bar,.orbit-bar>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.orbit-bar{flex:none;padding:14px 20px}
+.orbit-bar .btn{font-size:13px;min-height:43px;padding:0 20px;gap:9px}
+.orbit-bar>span{font-weight:640;font-size:14px;margin-left:10px}
+.sphere-dialog fieldset{border:none;padding:0;display:grid;gap:16px;margin:25px 0 0;min-width:0}
+.sphere-dialog .field{margin:0}
+.sphere-state{margin-top:22px}
+.sphere-state progress{width:100%;height:8px;accent-color:var(--wine)}
+.sphere-state p{font-size:13px}
+.sphere-dialog .actions{display:flex;justify-content:space-between}
+@media(max-width:780px){
+  dialog.orbit-modal{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}
+  .orbit-bar{padding:10px 11px calc(env(safe-area-inset-bottom) + 10px);gap:7px;justify-content:center;flex-wrap:wrap}
+  .orbit-bar>div{gap:6px;justify-content:center;flex-wrap:wrap}
+  .orbit-bar .btn{min-height:41px;font-size:12px;gap:6px;padding:0 12px}
+  .orbit-bar>div .btn .icon{display:none}
+  .orbit-bar>span{font-size:11px;margin:0}
+}
+@media(max-height:520px){
+  dialog.orbit-modal{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}
+  .orbit-bar{padding-block:5px}.orbit-bar .btn{min-height:38px}
+}

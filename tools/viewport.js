@@ -1,3 +1,4 @@
+import {sphericalPhoto} from '../web/src/sphere-capture.js'
 import {tourFrame} from '../web/src/tour.js'
 // Build-time viewport. The catalog photographs are rendered from the actual game geometry.
 import { Studio } from '../web/src/studio.js'
@@ -54,4 +55,18 @@ async function home(property,variant=1,room=0,time=15.5,style) {
   return image(scene.canvas,0.897)
 }
 
-window.bake={tourFrame,catalog,home,scene,g,prepare,image}
+const poses=new Map()
+async function panorama(property,room=0,time=15.5,size=2560,variant=1){
+  const {plan}=await prepare(property,variant,room,time)
+  const key=property+"-"+room
+  const pose=poses.get(key)||{}
+  const photo=await sphericalPhoto(g,scene,{room,layout:plan,pose,size,quality:.925})
+  poses.set(key,pose)
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onerror=()=>reject(reader.error)
+    reader.onload=()=>resolve(reader.result.split(',')[1])
+    reader.readAsDataURL(photo)
+  })
+}
+window.bake={panorama,tourFrame,catalog,home,scene,g,prepare,image}

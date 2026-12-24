@@ -95,6 +95,7 @@ async function gallery(a){
     if(t.dataset.action==='get')download(p.blob,filename(p))
     if(t.dataset.action==='delete')confirmAction({title:'Delete photo or film?',copy:'This removes the file from your photo library on this device.',yes:'Delete',danger:true,action:async()=>{await a.vault.forgetPhoto(p.id);gallery(a)}})
     if(t.hasAttribute('data-zoom')){
+      if(p.kind==='panorama')return import('./panorama.js').then(({openSphere})=>openSphere(p,()=>gallery(a)))
       const url=URL.createObjectURL(p.blob)
       const preview=modal('<img class="full-art" src="'+url+'" alt="'+escape(p.name)+'"><div class="photo-controls"><button class="btn secondary" data-gallery>'+icon('images')+'Library</button><button class="btn wine" data-get>'+icon('download')+'Download</button></div>','full-preview',()=>URL.revokeObjectURL(url))
       $('[data-gallery]',preview).onclick=()=>gallery(a)
@@ -143,6 +144,7 @@ export function photos(a) {
     '<label class="field"><span>Long edge</span><select id="photo-size">'+options([{id:1920,name:'1,920 px · JPEG'},{id:2560,name:'2,560 px · JPEG'},{id:3840,name:'3,840 px · PNG'}],1920)+'</select></label>'+
     '<div class="photo-save"><button class="btn wine" data-take>'+icon('camera')+'Capture</button>'+ib('download','direct','Save to device')+'</div>'+
     '<div class="menu-list"><button data-gallery>'+icon('images')+'Photo library</button><button data-compare>'+icon('columns-2')+'Before &amp; after</button>'+
+    '<button data-sphere>'+icon('globe')+'360° photography &amp; offline tour</button>'+
     '<button data-tour>'+icon('circle-play')+'Guided tour</button><button data-record '+(canRecord?'':'disabled')+'>'+icon('video')+'Record 16 s tour</button>'+
     '<button data-plan>'+icon('layout-dashboard')+'Download floor plan</button><button data-portfolio>'+icon('file-down')+'Export portfolio</button></div></div></div>','photo-modal')
   const opts=()=>({mode:$('#photo-mode',el).value,ratio:aspect[+$('#photo-format',el).value]})
@@ -161,6 +163,11 @@ export function photos(a) {
   $('[data-take]',el).onclick=()=>take(false)
   $('[data-action=direct]',el).onclick=()=>take(true)
   $('[data-gallery]',el).onclick=()=>gallery(a)
+  $('[data-sphere]',el).onclick=async()=>{
+    const {signal}=el.session
+    const {panoramaStudio}=await import('./panorama.js')
+    if(!signal.aborted)panoramaStudio(a,()=>photos(a),(blob,name)=>savePicture(a,blob,'panorama',name))
+  }
   $('[data-compare]',el).onclick=()=>reveal(a)
   $('[data-tour]',el).onclick=()=>a.action('tour')
   $('[data-record]',el).onclick=()=>record(a)

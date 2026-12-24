@@ -41,6 +41,13 @@ for(const p of projects){
   check('assets/art/'+p.art+'.webp',5000)
   check('assets/rooms/before-'+p.property+'.webp',5000)
 }
+for(let i=0;i<properties[5].count;i++)for(const v of ['day','dusk','before']){
+  const path='assets/tour/'+i+'-'+v+'.jpg'
+  check(path,30000)
+  const data=readFileSync('dist/'+path)
+  assert.equal(data.readUInt32BE(0),0xffd8ffe1)
+  assert.ok(data.subarray(0,1100).includes('GPano:ProjectionType="equirectangular"'))
+}
 for(const track of ['paint','place','select','ambience','reveal'])check('assets/audio/'+track+'.mp3',1000)
 for(const size of ['','-mobile'])check('assets/film/rooms'+size+'.mp4',500000)
 for(let i=0;i<styles.length;i++)for(let j=0;j<forms.length;j++)check('assets/catalog/'+i+'-'+j+'.webp',2000)

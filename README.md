@@ -14,7 +14,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
 - Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.
-- IndexedDB saves, editable layout links, import and export, before-and-after photography, guided tours and offline portfolio export.
+- IndexedDB saves, editable layout links, import and export, before-and-after photography, guided films, offline 360° tours and portfolio export.
 
 The target devices are Meta Quest 3, Quest 3S and Android XR through their WebXR browsers. The automated headset suite uses IWER. Physical hardware validation is still needed, including sustained frame rate, tracking comfort and real-world room mapping. The [native portability check](docs/PLATFORMS.md) covers desktop replay and an Android ARM64 library. Installable store packages are outside the current distribution.
 

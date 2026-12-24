@@ -275,3 +275,9 @@ dialog.site-detail[open]{display:grid;grid-template-columns:1.14fr 1fr}
   .theme-link span{width:100%;font-size:11px}
   .theme-link strong{font-size:29px}
 }
+
+.reveal-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.reveal-actions [data-panorama]{color:#fff8eb;border-color:#fff8eb99}
+.reveal-actions [data-panorama]:hover{background:#fff8eb1c}
+@media(max-width:950px){.reveal-actions{justify-content:flex-start}}
+@media(max-width:520px){.reveal-actions .btn{font-size:12px;min-height:44px;padding-inline:14px;gap:7px}.reveal-actions{gap:8px}}

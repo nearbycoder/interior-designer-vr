@@ -70,7 +70,7 @@ function sections(){
         <input aria-label="Reveal the renovation" type="range" min="0" max="100" value="42">
       </div>
       <div class="reveal-caption"><div><div class="kicker">Before &amp; after · Concept study</div><h2>A new life for <em>Villa Aurelia.</em></h2></div>
-        <button class="btn ivory" data-study="5">Renovate this home ${arrow}</button></div>
+        <div class="reveal-actions"><button class="btn" data-panorama>${icon('globe')}Explore in 360°</button><button class="btn ivory" data-study="5">Renovate this home ${arrow}</button></div></div>
     </section>
     <section class="paper section collections" id="collections">
       <div class="section-heading"><div><div class="kicker">The design library</div><h2>Find your <em>signature.</em></h2></div>
@@ -197,6 +197,7 @@ export function mount(launch){
     if('range'in d)showCollection(collection+Number(d.range))
     if('product'in d)inspect(Number(d.product))
     if('watch'in d)watch()
+    if('panorama'in d)import('./panorama.js').then(({villaTour})=>{if(!root.hidden)villaTour(launch)}).catch(()=>toast('The tour could not load. Check your connection.','error'))
     if('play'in d)launch(featured?{property:projects[featured].property,mode:1,variant:1}:{})
     if('start'in d)launch({choose:Number(d.start)})
     if('tour'in d)launch({mode:10,property:Number(d.tour),variant:1,tour:true})

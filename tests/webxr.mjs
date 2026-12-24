@@ -87,6 +87,34 @@ async function syntheticFloor(page){
 const stereoSize={width:456,height:244}
 const desktopSize={width:1400,height:738}
 export async function emulation(run,url,fast){
+  await run('Stereo panoramic visits switch rooms and lighting with Quest input in IWER',async({page,pick,shot,close})=>{
+    await headsetPage(page,quest,false)
+    await page.goto(url)
+    await pick('[data-panorama]').click()
+    await pick('.orbit[data-ready="1"]').waitFor()
+    await pick('.ov-vr').click()
+    await frames(page,5)
+    async function press(side,name){
+      for(const value of [1,0]){
+        await page.evaluate(([side,name,value])=>headset.controllers[side].updateButtonValue(name,value),[side,name,value])
+        await frames(page,3)
+      }
+    }
+    await press('right','trigger')
+    await pick('.orbit[data-ready="2"]').waitFor()
+    assert.equal(await pick('.ov-title').innerText(),'Kitchen')
+    await press('left','squeeze')
+    await pick('.orbit[data-ready="3"]').waitFor()
+    assert.equal(await pick('.orbit').getAttribute('data-variant'),'1')
+    await press('left','trigger')
+    await pick('.orbit[data-ready="4"]').waitFor()
+    await frames(page,2)
+    assert.equal(await pick('.ov-title').innerText(),'Living room')
+    await page.evaluate(()=>session.end())
+    await shot('panoramic-xr-end')
+    await close()
+  },{viewport:fast?desktopSize:{width:770,height:564}})
+
   for(const [device,spec,mode,hands] of [['Quest 3',quest,'vr',false],['Quest 3S-like',questS,'ar',false],['Android XR-like',android,'vr',true]]){
     await run(device+' in IWER, '+mode+', '+(hands?'tracked hands':'controllers'),async({page,pick,ready,action,shot,sheet})=>{
       await headsetPage(page,spec,hands)

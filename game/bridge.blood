@@ -278,6 +278,7 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
     if op==43 {g.distances=a[0]>0.0;g.dirty=true;return 0}
     if op==44 {return g.frame_info(mut a)}
     if op==45 {return g.preview_opening(mut a)}
+    if op==53 { return g.tripod(mut a) }
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
     if op==61 { return g.xr_action(mut w,mut a) }

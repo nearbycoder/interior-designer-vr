@@ -1,0 +1,61 @@
+/// Find a tripod position valid in both moments of a renovation. Placement
+/// and navigation share the same analytic footprints, including arches.
+namespace maison
+
+fn Game.clear_viewpoint(g: Game,room: u32,x: f32,z: f32,plans: u32) -> bool {
+    if plans!=1 && g.plan.walkable(x,z,0.12)!=room+1 {return false}
+    if plans!=0 && g.start.walkable(x,z,0.12)!=room+1 {return false}
+    true
+}
+
+fn Game.tripod(g: Game,mut a: [f32]) -> u32 {
+    // 0 is the design, 1 is the starting property, 2 requires both.
+    let plans=uint(a[2],2)
+    let room=g.room
+    if room.to_u64()>=g.plan.rooms.len() || (plans!=0 && room.to_u64()>=g.start.rooms.len()) {return INVALID}
+    let r=g.plan.rooms[room.to_u64()]
+    if plans==2 {
+        let b=g.start.rooms[room.to_u64()]
+        if (r.x-b.x).abs()>0.01 || (r.z-b.z).abs()>0.01 {return INVALID}
+    }
+    let x=a[0]
+    let z=a[1]
+    a[3]=0.0
+    if g.clear_viewpoint(room,x,z,plans) {return 0}
+    // Sample in concentric rings to preserve the intended camera composition.
+    for ring in 1..=30u64 {
+        let step=ring.to_f32()*0.164
+        let n=ring*6
+        for i in 0..n {
+            let angle=i.to_f32()*2.0*PI/n.to_f32()
+            let nx=x+std.f32.cos(angle)*step
+            let nz=z+std.f32.sin(angle)*step
+            if g.clear_viewpoint(room,nx,nz,plans) {
+                a[0]=nx
+                a[1]=nz
+                a[3]=step
+                return 0
+            }
+        }
+    }
+    NO_SPACE
+}
+
+test "the panoramic camera cannot intersect furniture in either revision" {
+    let g=Game {}
+    g.plan.rooms.push(Room {})
+    g.start.rooms.push(Room {})
+    let v=piece(0)
+    v.x=0.0
+    v.z=0.0
+    g.start.pieces.push(move v)
+    let a=[0.0f32,0.0,0.0,0.0]
+    assert g.tripod(mut a)==0
+    assert a[3]==0.0
+    a[2]=2.0
+    assert g.tripod(mut a)==0
+    assert a[3]>0.0
+    assert g.clear_viewpoint(0,a[0],a[1],2)
+    g.start.rooms.clear()
+    assert g.tripod(mut a)==INVALID
+}
