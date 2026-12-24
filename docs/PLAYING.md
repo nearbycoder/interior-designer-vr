@@ -68,6 +68,10 @@ Use **Find space** to suggest a clear stretch. The offset is relative to the cen
 
 Wall objects align to the nearest wall. Small accessories can rest on supported furniture and travel with it. Kitchen modules use flush edge alignment. You can switch off alignment and grid snapping independently. Enter numeric values for precise work. Use locks to protect pieces during a clear or rearrangement.
 
+## Make your own furniture
+
+Choose **Design board → Design a piece**, or **Studio → Board → Workshop** in XR. Start with a template or one block. Choose the parts, finish, dimensions and lamp settings. Save to the board, export a JSON file or install the piece. The [workshop guide](WORKSHOP.md) explains the tools, file format and eight sample designs.
+
 ## Your firm
 
 Open **Studio** to check cash, awards and hiring. The starting balance is $18,000. A designer reduces hours, a contractor reduces costs and a stylist improves aesthetics on professional jobs. Each studio expansion adds another staff slot. Register a signature piece from Edit piece after your first expansion to increase commission fees.

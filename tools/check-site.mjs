@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,statSync,readdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,posix} from 'node:path'
 import {families,styles,forms} from '../content/catalog.mjs'
 import {properties,projects} from '../content/world.mjs'
 
@@ -14,8 +14,21 @@ for(const [path,{size,sha256}] of Object.entries(files)){
   assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256,path)
 }
 for(const path of ['app.js','app.css'])assert.ok(html.includes(path+'?v='+files[path].sha256.slice(0,16)))
-const editor=Object.keys(files).find(k=>k.startsWith('lib/editor-')&&k.endsWith('.js'))
-assert.ok(readFileSync('dist/'+editor,'utf8').includes('maison.wasm?v='+files['maison.wasm'].sha256.slice(0,16)))
+// esbuild can move the Wasm loader into a shared chunk. Walk every static
+// and lazy import from the entry point, including the optional workshop.
+const graph=new Map()
+function visit(file){
+  if(graph.has(file))return
+  assert.ok(files[file],file+' missing from build inventory')
+  const source=readFileSync('dist/'+file,'utf8')
+  graph.set(file,source)
+  for(const [,path] of source.matchAll(/(?:from|import\(?)[\s]*["'](\.\.?\/[^"']+\.js)["']/g)){
+    visit(posix.join(posix.dirname(file),path))
+  }
+}
+visit('app.js')
+for(const file of Object.keys(files))if(file.startsWith('lib/')&&file.endsWith('.js'))assert.ok(graph.has(file),'Unused chunk '+file)
+assert.ok([...graph.values()].some(script=>script.includes('maison.wasm?v='+files['maison.wasm'].sha256.slice(0,16))))
 assert.ok(!html.includes('<!--symbols-->')&&html.includes('id="i-mark"'))
 for(const name of ['app.js','app.css','maison.wasm'])check(name,500)
 check('icon.svg',120)

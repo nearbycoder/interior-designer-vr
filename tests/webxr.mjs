@@ -112,12 +112,21 @@ export async function emulation(run,url,fast){
       assert.match(await input(139,315),/Precision/)
       assert.match(await input(98,676),/Dollhouse/)
       assert.match(await input(362,240),/Model tools/)
+      if(mode==='ar'){
+        assert.match(await input(641,410),/Workshop/)
+        assert.match(await input(841,217),/Starting design/)
+        assert.match(await input(385,136),/Edge radius/)
+        await input(469,307)
+        await shot('xr-workshop')
+        assert.match(await input(836,574),/Edit parts/)
+      }
       await page.evaluate(()=>session.end())
       await pick('#game:not([data-immersive])').waitFor()
       if(!fast)await page.setViewportSize(desktopSize)
       const plan=(await sheet()).value
       if(mode==='ar'){
-        assert.equal(plan.pieces.length,1)
+        assert.equal(plan.pieces.length,2)
+        assert.equal(plan.models[0].parts[0].w,0.73)
         assert.equal(plan.rooms.length,1)
         assert.ok(Math.abs(plan.rooms[0].w-4.31)<0.005)
         assert.ok(Math.abs(plan.rooms[0].d-3.5)<0.005)

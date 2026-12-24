@@ -1,0 +1,248 @@
+/// A contributor's model is an assembly of shared, instanced primitives.
+/// X/Z are horizontal and +Y is up. All dimensions are in metres.
+namespace maison
+
+const MAX_MODELS: u64 = 12
+const MAX_PARTS: u64 = 48
+const MAX_CUSTOM_PARTS: u64 = 1200
+
+@derive(Copy, Eq, std.Json)
+struct Part {
+    shape: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    z: f32 = 0.0
+    w: f32 = 0.2
+    h: f32 = 0.2
+    d: f32 = 0.2
+    yaw: f32 = 0.0
+    pitch: f32 = 0.0
+    roll: f32 = 0.0
+    radius: f32 = 0.0
+    channel: u32 = 0
+    color: u32 = 0xe4dbca
+    finish: u32 = 99
+}
+
+@derive(std.Json)
+struct Model {
+    name: str = "Custom piece"
+    parts: Vec<Part> = []
+}
+
+@derive(Copy)
+struct ModelBox {
+    lower: math.Vec3 = math.Vec3.splat(100.0)
+    upper: math.Vec3 = math.Vec3.splat(-100.0)
+}
+
+fn absolute(p: math.Vec3) -> math.Vec3 {xyz(p.x.abs(),p.y.abs(),p.z.abs())}
+fn multiply(a: math.Vec3,b: math.Vec3) -> math.Vec3 { xyz(a.x*b.x,a.y*b.y,a.z*b.z) }
+
+fn envelope(q: math.Quat,v: math.Vec3) -> math.Vec3 {
+    let x=absolute(q.mul_vec3(xyz(v.x,0.0,0.0)))
+    let y=absolute(q.mul_vec3(xyz(0.0,v.y,0.0)))
+    let z=absolute(q.mul_vec3(xyz(0.0,0.0,v.z)))
+    x.add(y).add(z)
+}
+
+fn Model.bounds(model: Model) -> ModelBox {
+    let b=ModelBox {}
+    for p in model.parts {
+        let q=orientation(p.yaw,p.pitch,p.roll)
+        let size=envelope(q,xyz(p.w,p.h,p.d)).scale(0.5)
+        let center=xyz(p.x,p.y,p.z)
+        let lo=center.sub(size)
+        let hi=center.add(size)
+        b.lower=xyz(std.f32.min(lo.x,b.lower.x),std.f32.min(lo.y,b.lower.y),std.f32.min(lo.z,b.lower.z))
+        b.upper=xyz(std.f32.max(hi.x,b.upper.x),std.f32.max(hi.y,b.upper.y),std.f32.max(hi.z,b.upper.z))
+    }
+    b
+}
+
+fn Model.sane(model: Model) -> bool {
+    if model.name.len()==0 || model.name.len()>96 || model.parts.len()==0 || model.parts.len()>MAX_PARTS {return false}
+    for p in model.parts {
+        if p.shape>11 || p.channel>4 || p.color>0xffffff || (p.finish!=99 && p.finish>=FINISH_COUNT) {return false}
+        if p.x.abs()>18.0 || p.y.abs()>12.0 || p.z.abs()>18.0 || p.yaw.abs()>360.0 || p.pitch.abs()>360.0 || p.roll.abs()>360.0 {return false}
+        if p.w<0.002 || p.h<0.002 || p.d<0.002 || p.w>16.0 || p.h>6.0 || p.d>16.0 || p.radius<0.0 || p.radius>2.0 {return false}
+    }
+    let b=model.bounds()
+    let s=b.upper.sub(b.lower)
+    s.x>=0.0199 && s.y>=0.0099 && s.z>=0.0099 && s.x<=16.001 && s.y<=6.001 && s.z<=16.001
+}
+
+fn Model.same(model: Model,other: Model) -> bool {
+    if model.parts.len()!=other.parts.len() || model.name!=other.name {return false}
+    for j in 0..model.parts.len() {if model.parts[j]!=other.parts[j] {return false}}
+    true
+}
+
+fn Plan.add_model(mut p: Plan, model: Model) -> u32 {
+    for i in 0..p.models.len() {
+        if model.same(p.models[i]) {return i.to_u32()+1}
+    }
+    if p.models.len()>=MAX_MODELS {return 0}
+    p.models.push(model.clone())
+    p.models.len().to_u32()
+}
+
+fn Plan.valid_models(p: Plan) -> bool {
+    if p.models.len()>MAX_MODELS { return false }
+    for m in p.models {if !m.sane() {return false}}
+    let cost=0u64
+    for v in p.pieces {
+        if v.model==0 {continue}
+        if v.model.to_u64()>p.models.len() {return false}
+        cost+=p.models[v.model.to_u64()-1].parts.len()
+    }
+    cost<=MAX_CUSTOM_PARTS
+}
+
+/// Reclaim unreferenced models when the last installed copy disappears.
+/// This happens only at commit, leaving history and other snapshots intact.
+fn Plan.compact(mut p: Plan) -> bool {
+    if p.models.len()==0 { return true }
+    let count=0u64
+    let used=[false;12]
+    for v in p.pieces {
+        if v.model==0 { continue }
+        let i=v.model.to_u64()-1
+        if i>=p.models.len() || i>=MAX_MODELS {return false}
+        used[i]=true
+        count+=p.models[i].parts.len()
+    }
+    if count>MAX_CUSTOM_PARTS {return false}
+    let remap=[0u32;12]
+    let models: Vec<Model>=[]
+    for i in 0..p.models.len() {
+        if used[i] {
+            models.push(p.models[i].clone())
+            remap[i]=models.len().to_u32()
+        }
+    }
+    if p.models.len()!=models.len() {
+        for i in 0..p.pieces.len() {
+            let n=p.pieces[i].model
+            if n>0 { p.pieces[i].model=remap[n.to_u64()-1] }
+        }
+        p.models=move models
+    }
+    true
+}
+
+fn Drawing.custom(mut d: Drawing, mut w: bxr.World, v: Piece, model: Model, workshop: bool, highlight: u32) {
+    let bounds=model.bounds()
+    let s=bounds.upper.sub(bounds.lower)
+    let scale=xyz(v.w/s.x,v.h/s.y,v.d/s.z)
+    let mid=bounds.lower.add(bounds.upper).scale(0.5)
+    mid.y=bounds.lower.y
+    let lit=false
+    for i in 0..model.parts.len() {
+        let p=model.parts[i]
+        let q=orientation(p.yaw,p.pitch,p.roll)
+        let local=xyz(p.w,p.h,p.d)
+        let size=multiply(local,scale)
+        // Preserve the collision volume after nonuniform scaling of a rotated part.
+        if p.yaw!=0.0 || p.pitch!=0.0 || p.roll!=0.0 {
+            let limit=multiply(envelope(q,local),scale)
+            let actual=envelope(q,size)
+            let factor=std.f32.min(limit.x/actual.x,std.f32.min(limit.y/actual.y,limit.z/actual.z))
+            size=size.scale(std.f32.min(factor,1.0))
+        }
+        let point=multiply(xyz(p.x,p.y,p.z).sub(mid),scale)
+        let color=match p.channel {
+            0 => v.color, 1 => v.accent, 2 => v.metal,
+            4 => if v.power>0 {warmth(v.kelvin)} else {0xb2aba3u32},
+            _ => p.color
+        }
+        let finish=if p.channel==4 {if v.power>0 {21u32} else {9u32}} else if p.finish==99 {v.finish} else {p.finish}
+        if p.channel==4 && !lit && v.tag()==3 {d.source(mut w,v,point,0.82);lit=true}
+        if workshop {
+            d.owner=i.to_u32()+1
+            if d.owner==highlight {color=lerp_color(color,0xffb345,0.52)}
+        }
+        if !workshop && d.owner==d.editing && d.component==i.to_u32()+1 {
+            color=lerp_color(color,0xffb345,0.68)
+        }
+        let shape=match p.shape {
+            1 => if p.radius>0.0 {ROUND} else {BLOCK}
+            2 => ROD, 3 => BALL, 4 => RING, 5 => PILLOW, 6 => URN, 7 => DISH, 8 => SHADE,
+            9 => POT, 10 => SHELL, 11 => TUB
+            _ => BLOCK
+        }
+        let radius=p.radius*std.f32.min(scale.x,std.f32.min(scale.y,scale.z))
+        d.part(mut w,shape,finish,color,point,size,q,if shape is ROUND | ROD {radius} else {0.0})
+    }
+    if v.tag()==3 && !lit {d.source(mut w,v,xyz(0.0,v.h*0.72,0.0),0.66)}
+}
+
+fn Game.workshop(mut g: Game,source: str,kind: u32) -> u32 {
+    let project=std.json.decode<Arrangement>(source) catch { _ => return INVALID }
+    if project.version!=1 || project.pieces.len()!=1 || project.models.len()!=1 || !project.models[0].sane() {return INVALID}
+    let v=project.pieces[0]
+    if !sane_piece(v) || v.model!=1 {return INVALID}
+    if project.auto_size {
+        let b=project.models[0].bounds()
+        let s=b.upper.sub(b.lower)
+        v.w=clamp(s.x,0.02,16.0)
+        v.h=clamp(s.y,0.01,6.0)
+        v.d=clamp(s.z,0.01,16.0)
+    }
+    if kind==8 || kind==10 {return g.refit(mut v,project.models[0],kind==10,project.selected)}
+    g.sample=v
+    if kind==7 {return 0}
+    g.sample_model=project.models[0].clone()
+    g.highlight=project.selected
+    g.inspecting=true
+    g.dirty=true
+    0
+}
+
+/// Edit one installed instance. Other copies keep their model and finish.
+/// Use the same support, grouping and validation rules as ordinary movement.
+fn Game.refit(mut g: Game,mut v: Piece,model: Model,preview: bool,selected: u32) -> u32 {
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    let p=g.plan.clone()
+    let i=p.index(g.selected)
+    if i==p.pieces.len() {return NO_PIECE}
+    let prev=p.pieces[i]
+    if prev.model==0 || prev.kind()!=v.kind() {return INVALID}
+    if prev.locked || !p.tier_ok(g.firm,v.sku) {return LOCKED}
+    // A last copy can be redesigned even with twelve distinct models in use.
+    p.pieces[i].model=0
+    if !p.compact() {return CAPACITY}
+    v.model=p.add_model(model)
+    if v.model==0 {return CAPACITY}
+    v.id=prev.id
+    v.room=prev.room
+    v.group=prev.group
+    v.locked=false
+    v.original=false
+    v.price=piece(v.sku).price
+    v.x=prev.x
+    v.y=prev.y
+    v.z=prev.z
+    v.angle=prev.angle
+    let r=p.rooms[v.room.to_u64()]
+    if v.mount()==2 {v.on_wall(r,r.nearest(v.x,v.z))}
+    if v.mount()==3 {v.y=r.h-v.h}
+    let error=p.replace(i,v)
+    if error!=0 {return error}
+    if preview {return g.try_model(move p,v.id,selected)}
+    g.commit(move p,v.id,v.room,1)
+}
+
+/// Headsets preview a real assembly in its final position. Like fitted units,
+/// the draft is temporary and never enters the project ledger or undo history.
+fn Game.try_model(mut g: Game,move p: Plan,id: u32,selected: u32) -> u32 {
+    if !p.compact() {return CAPACITY}
+    let over=p.budget>0 && p.cost(g.firm)>p.budget
+    g.drawing.editing=id
+    g.drawing.component=selected
+    g.draft=move p
+    g.showing_draft=true
+    g.dirty=true
+    g.preview=false
+    if over {OVER_BUDGET} else {0}
+}

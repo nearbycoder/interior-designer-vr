@@ -23,6 +23,8 @@ struct Game {
     grid: bool = false
     guides: bool = true
     sample: Piece = Piece {}
+    sample_model: Model = Model {}
+    highlight: u32 = 0
     drawing: Drawing = Drawing {}
     anchor: bxr.input.Pose = bxr.input.Pose.IDENTITY
     mini: f32 = 0.105

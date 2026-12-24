@@ -6,6 +6,10 @@ namespace maison
 struct Arrangement {
     version: u32
     pieces: Vec<Piece>
+    models: Vec<Model> = []
+    find: bool = false
+    selected: u32 = 0
+    auto_size: bool = false
     replace: bool = false
     x: f32 = 0.0
     z: f32 = 0.0
@@ -20,9 +24,11 @@ fn sane_piece(v: Piece) -> bool {
     v.kelvin >= 1800 && v.kelvin <= 7000 && v.power <= 100
 }
 
-fn Game.arrange(mut g: Game, source: str) -> u32 {
+fn Game.arrange(mut g: Game, source: str, preview: bool) -> u32 {
     if g.before || g.plan.complete || g.plan.mode==SHOWCASE { return SEALED }
     let group=std.json.decode<Arrangement>(source) catch { _ => return INVALID }
+    if group.models.len()>MAX_MODELS || (group.find && group.pieces.len()!=1) {return INVALID}
+    for m in group.models {if !m.sane() {return INVALID}}
     if group.version!=1 || group.pieces.len()==0 || group.pieces.len()>MAX_PIECES ||
        group.angle.abs()>360.0 || group.x.abs()>18.0 || group.z.abs()>18.0 { return INVALID }
     let p=g.plan.clone()
@@ -34,6 +40,7 @@ fn Game.arrange(mut g: Game, source: str) -> u32 {
             else if v.original { gone+=1 }
         }
         p.pieces=move keep
+        if !p.compact() {return CAPACITY}
     }
     if group.pieces.len()+p.pieces.len()>MAX_PIECES { return CAPACITY }
     let r=p.rooms[g.room.to_u64()]
@@ -43,6 +50,11 @@ fn Game.arrange(mut g: Game, source: str) -> u32 {
         if !sane_piece(incoming) { return INVALID }
         let v=incoming
         if !p.tier_ok(g.firm,v.sku) { return LOCKED }
+        if v.model>0 {
+            if v.model.to_u64()>group.models.len() {return INVALID}
+            v.model=p.add_model(group.models[v.model.to_u64()-1])
+            if v.model==0 {return CAPACITY}
+        }
         v.id=0
         v.locked=false
         v.original=false
@@ -52,7 +64,12 @@ fn Game.arrange(mut g: Game, source: str) -> u32 {
         v.x=group.x+incoming.x*std.f32.cos(t)+incoming.z*std.f32.sin(t)
         v.z=group.z-incoming.x*std.f32.sin(t)+incoming.z*std.f32.cos(t)
         v.angle=std.f32.rem_euclid(v.angle+group.angle+180.0,360.0)-180.0
-        if v.mount()==2 { v.on_wall(r,r.nearest(v.x,v.z)) }
+        if group.find {
+            let x=v.x
+            let z=v.z
+            if !p.available(mut v,x,z) {return NO_SPACE}
+        }
+        else if v.mount()==2 { v.on_wall(r,r.nearest(v.x,v.z)) }
         else if v.mount()==3 { v.y=r.h-v.h }
         else if v.mount()!=4 { v.y=0.0 }
         p.place(mut v)
@@ -63,6 +80,7 @@ fn Game.arrange(mut g: Game, source: str) -> u32 {
     }
     let status=p.check_room(g.room)
     if status!=0 { return status }
+    if preview {return g.try_model(move p,first,group.selected)}
     g.commit(move p,first,g.room,group.pieces.len().to_u32()+gone)
 }
 

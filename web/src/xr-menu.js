@@ -2,7 +2,7 @@ import { categories, families, roles, styles, forms, finishes, sku, unpack } fro
 import { modes, clients, properties } from '../../content/world.mjs'
 import { competition } from '../../content/spotlight.mjs'
 import { challenges } from '../../content/commissions.mjs'
-import { money, moneyDelta, productName, color } from './ui.js'
+import { money, moneyDelta, productName, pieceName, color } from './ui.js'
 import { newSeed, daily, documentFor } from './storage.js'
 import { teams, studioNames, expansionCosts, propertiesFor, canStart, facts, typeOf, awards, clock, length, walls, trims, openings } from './workspace.js'
 import { defaultFinish } from './panels.js'
@@ -10,6 +10,7 @@ import { messages } from './studio.js'
 import { runs, appliances, topChoices, hasWorktop, openRun, prepareRun, updateRun, installRun, closeRun, seekRun } from './fitted.js'
 import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
+import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
 const wrap=(n,count)=>(n%count+count)%count
@@ -83,7 +84,16 @@ export class XRMenu {
     this.expires=performance.now()+3300
     this.refresh()
   }
+  beginWorkshop(installed=false){
+    closeRun(this.a)
+    this.bench=new ImmersiveWorkshop(this.a,installed)
+    this.go('workshop')
+  }
   go(page){
+    if(!page.startsWith('work')&&this.bench){
+      this.bench.close()
+      this.bench=null
+    }
     if(!page.startsWith('fit'))closeRun(this.a)
     this.page=page
     this.refresh()
@@ -239,15 +249,16 @@ export class XRMenu {
       this.box(0,0,1024,92,ink,0)
       this.text(a.name,31,37,43,paper,'left',465,'Instrument, serif',400)
       this.text(views[this.view]+'    ·    '+roles[r.use_id]+'    ·    '+area(r),33,72,20,gold,'left',480)
-      this.button(520,14,135,63,'Undo',()=>a.op('undo'),false,!a.status.undo||!a.editable)
-      this.button(665,14,135,63,'Redo',()=>a.op('redo'),false,!a.status.redo||!a.editable)
+      this.button(520,14,135,63,'Undo',()=>this.bench?this.bench.history():a.op('undo'),false,this.bench?!this.bench.past.length:!a.status.undo||!a.editable)
+      this.button(665,14,135,63,'Redo',()=>this.bench?this.bench.history(true):a.op('redo'),false,this.bench?!this.bench.future.length:!a.status.redo||!a.editable)
       this.button(810,14,182,63,'Hide menu',()=>this.call(2,0),true)
       if(this.page==='confirm'){
         const {title,detail,yes,action}=this.dialog
         this.text(title,32,167,45,wine)
         this.paragraph(detail,246)
         this.row(445,[['Cancel',()=>this.go(this.returnPage)],[yes,()=>{this.go(this.returnPage);return action()},true]],96)
-      }else if(typeof this['page_'+this.page]==='function')this['page_'+this.page]()
+      }else if(this.bench)workshopPanel(this,this.page)
+      else if(typeof this['page_'+this.page]==='function')this['page_'+this.page]()
       else this.page_home()
       this.box(0,628,1024,92,'#e3dace',0)
       const nav=[['home','Studio'],['catalog','Furnish'],['inspect','Piece'],['surface','Finish'],['build','Build'],['projects','Projects']]
@@ -267,7 +278,7 @@ export class XRMenu {
     this.row(291,[['Pointer',()=>this.use(0,false),this.tool===0],['Measure',()=>this.use(2),this.tool===2],this.ar?['Room scan',()=>this.go('mixed')]:['Teleport',()=>this.use(3),this.tool===3],['Photo',()=>{this.call(15,1);this.shutter=true}]])
     this.row(375,[[a.priced?'Client brief':'New project',()=>this.go(a.priced?'brief':'modes'),true],['Your firm',()=>this.go('firm')],['Board',()=>this.go('board')],['Comfort',()=>this.go('comfort')]])
     this.row(459,[[this.view===3?'Model tools':'Inventory',()=>this.go(this.view===3?'model':'inventory')],['Help',()=>this.go('help')],['Save',async()=>this.notice(await a.save()?'Project saved':'In memory only')],['Exit XR',()=>this.xr.end()]])
-    this.text(a.priced?money(a.report.cost)+' of '+money(a.plan.budget)+'    ·    '+a.report.hours+' h    ·    '+a.mode.name:a.mode.name+'    ·    '+(a.selected?productName(a.selected.sku):'Select a piece to edit'),34,575,28,wine)
+    this.text(a.priced?money(a.report.cost)+' of '+money(a.plan.budget)+'    ·    '+a.report.hours+' h    ·    '+a.mode.name:a.mode.name+'    ·    '+(a.selected?pieceName(a.plan,a.selected):'Select a piece to edit'),34,575,28,wine)
   }
   page_model(){
     this.text('Dollhouse',32,151,44,wine)
@@ -323,7 +334,7 @@ export class XRMenu {
     this.text('In this room  ·  '+pieces.length,32,141,36,wine)
     const list=this.paginate('inventory',pieces,10,544,'Furniture')
     if(!list.length)this.text('Furnish this room from the catalog.',32,298)
-    list.forEach((p,i)=>this.button(32+(i%2)*486,180+Math.floor(i/2)*71,474,61,productName(p.sku)+(p.locked?' · Locked':''),()=>{
+    list.forEach((p,i)=>this.button(32+(i%2)*486,180+Math.floor(i/2)*71,474,61,pieceName(a.plan,p)+(p.locked?' · Locked':''),()=>{
       a.pick(p.id)
       this.go('inspect')
     },a.selected?.id===p.id))
@@ -337,7 +348,7 @@ export class XRMenu {
       return
     }
     const blocked=!a.editable||v.locked
-    this.text(productName(v.sku),32,144,38,wine,'left',640)
+    this.text(pieceName(a.plan,v),32,144,38,wine,'left',640)
     this.text(a.priced?(v.original?'On site':money(v.price)):length(v.w,a.prefs)+' wide',990,144,26,grey,'right',284)
     this.row(190,[['Place',()=>this.use(4),true,blocked],['Rotate −15°',()=>a.move({angle:v.angle-15}),false,blocked],['Rotate +15°',()=>a.move({angle:v.angle+15}),false,blocked],[v.locked?'Unlock':'Lock',()=>a.op('lock'),false,!a.editable]])
     this.row(276,[['Materials',()=>this.go('materials'),false,blocked],['Precision',()=>this.go('dimensions'),false,blocked],['Duplicate',()=>a.op('copy'),false,blocked],['Remove',()=>{if(a.op('remove'))this.go('inventory')},false,blocked]])
@@ -345,7 +356,7 @@ export class XRMenu {
     if((typeOf(v).tag===3||['fireplace','stove'].includes(typeOf(v).model))&&!blocked){
       this.pair(451,['Light',v.power+'%',k=>a.finish({power:range(v.power,k,10,0,100)})],['Temperature',v.kelvin+' K',k=>a.finish({kelvin:range(v.kelvin,k,250,1800,7000)})])
     }else this.text('Grip to drag. Use both hands to resize.',32,492,27,grey)
-    this.row(548,[['Inventory',()=>this.go('inventory')],['Design board',()=>this.go('board')]],63)
+    this.row(548,[['Inventory',()=>this.go('inventory')],['Design board',()=>this.go('board')],...(v.model?[['Edit parts',()=>this.beginWorkshop(true),false,blocked]]:[])],63)
   }
   page_link(){
     const {a}=this
@@ -353,7 +364,7 @@ export class XRMenu {
     const pieces=a.plan.pieces.filter(p=>p.id!==a.status.selected&&p.room===a.status.room&&!p.locked)
     const list=this.paginate('link',pieces,10,542,'Room')
     if(!list.length)this.text('Place a second unlocked piece in this room.',32,271)
-    list.forEach((p,i)=>this.button(32+(i%2)*486,181+Math.floor(i/2)*70,474,60,productName(p.sku),()=>{if(a.op('link',p.id))this.go('inspect')}))
+    list.forEach((p,i)=>this.button(32+(i%2)*486,181+Math.floor(i/2)*70,474,60,pieceName(a.plan,p),()=>{if(a.op('link',p.id))this.go('inspect')}))
   }
   page_dimensions(){
     const {a}=this,v=a.selected
@@ -374,7 +385,7 @@ export class XRMenu {
     if(!v)return this.page_inspect()
     const id=unpack(v.sku)
     this.pair(112,['Collection',styles[id.style].name,k=>a.op('substitute',sku(id.family,wrap(id.style+k,styles.length),id.form))],
-      ['Form',forms[id.form],k=>a.op('substitute',sku(id.family,id.style,wrap(id.form+k,4)))])
+      v.model?['Custom parts',a.plan.models[v.model-1].parts.length,()=>this.beginWorkshop(true)]:['Form',forms[id.form],k=>a.op('substitute',sku(id.family,id.style,wrap(id.form+k,4)))])
     const material=['Finish',finishes[v.finish],k=>a.finish({finish:wrap(v.finish+k,finishes.length)})]
     if(hasWorktop(v))this.pair(208,material,['Worktop',finishes[(v.worktop||7)-1],this.choose(v.worktop||7,topChoices,n=>a.finish({worktop:n}))])
     else this.step(32,208,960,...material)
@@ -626,12 +637,12 @@ export class XRMenu {
   }
   keep(kind){
     const {a}=this,all=kind==='all',v=a.selected
-    const pieces=a.collectPieces(all)
+    const layout=a.collectLayout(all),{pieces}=layout
     if(!pieces.length)return this.notice('No pieces to save','error')
     const group=pieces.length>1||all
-    const name=group?a.name+' grouping':productName(v.sku)
+    const name=group?a.name+' grouping':pieceName(a.plan,v)
     const save=()=>{
-      a.library[group?'arrangements':'signatures'].push(documentFor(group?'arrangement':'piece',name,{pieces,link:!all&&group}))
+      a.library[group?'arrangements':'signatures'].push(documentFor(group?'arrangement':'piece',name,{...layout,link:!all&&group}))
       a.savePrefs()
       this.notice('Saved on your design board')
     }
@@ -644,7 +655,8 @@ export class XRMenu {
   page_board(){
     const {a}=this,l=a.library
     this.row(109,[['Save arrangement',()=>this.keep('all')],['Saved pieces',()=>this.go('recipes')],['Inventory',()=>this.go('inventory')]])
-    this.text('Inspiration    ·    '+styles[a.plan.style].name,32,228,31,wine)
+    this.text('Inspiration    ·    '+styles[a.plan.style].name,32,228,31,wine,'left',620)
+    this.button(678,195,314,63,'Workshop',()=>this.beginWorkshop(),true,!a.editable)
     this.colors(272,a.brush.color,c=>{a.brush.color=c;this.preferences();if(a.editable)this.go('surface')})
     this.text('Material samples',32,387,27,ink)
     const samples=this.paginate('samples',l.samples,4,546,'Board')

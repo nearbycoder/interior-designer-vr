@@ -5,7 +5,7 @@ import { messages } from './studio.js'
 export const runs=['Kitchen','Bookcases','Wardrobes','Built-ins','Wall shelves','Display cases']
 export const appliances=['Cabinet','Sink','Range','Dishwasher','Fridge']
 export const topChoices=[7,8,27,5,6,10,15,24,34,37,38,46]
-export const hasWorktop=v=>v&&[20,23,29].includes(Math.floor(v.sku/64))
+export const hasWorktop=v=>v&&!v.model&&[20,23,29].includes(Math.floor(v.sku/64))
 
 // Width and offset are measured from the viewer's left when facing the wall.
 export function wallSize(room,side){return side%2?room.d:room.w}

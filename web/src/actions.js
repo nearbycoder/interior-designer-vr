@@ -1,5 +1,6 @@
+import { designOf, payload } from './models.js'
 import { families, sku, unpack } from '../../content/catalog.mjs'
-import { $, parseColor, confirmAction, money, closeModal, productName } from './ui.js'
+import { $, parseColor, confirmAction, money, closeModal, pieceName } from './ui.js'
 import { defaultFinish } from './panels.js'
 import { newProject, projects, present, help } from './projects.js'
 import { sharing, saveRecipe, exportRecipe, reuse, importDesign, community } from './sharing.js'
@@ -146,6 +147,13 @@ export async function action(a,name,d) {
       return a.move({w:v.w*scale,h:v.h*scale,d:v.d*scale})
     }
     case 'reset-size':{
+      if(v.model){
+        const design=designOf(v,a.plan.models[v.model-1])
+        const code=a.g.write({...payload(design),auto_size:true},7)
+        if(code)return a.fail(code)
+        const {w,h,d}=a.g.read(4)
+        return a.move({w,h,d})
+      }
       const {w,h,d}=a.g.info(v.sku)
       return a.move({w,h,d})
     }
@@ -185,7 +193,7 @@ export async function action(a,name,d) {
     case 'apply-sample':{
       const sample=l.samples[id]
       if(v&&a.editable&&!v.locked){
-        confirmAction({title:'Apply to this piece?',copy:'Use this material on the selected '+productName(v.sku)+'. To use the sample on a surface, deselect the piece first.',yes:'Apply material',action:()=>{a.tab='inspect';a.finish(sample)}})
+        confirmAction({title:'Apply to this piece?',copy:'Use this material on the selected '+pieceName(a.plan,v)+'. To use the sample on a surface, deselect the piece first.',yes:'Apply material',action:()=>{a.tab='inspect';a.finish(sample)}})
       }else{a.tab='surface';Object.assign(a.brush,sample);a.draw()}
       return
     }
@@ -193,6 +201,7 @@ export async function action(a,name,d) {
     case 'share-palette':case 'export-piece':case 'download-recipe':return exportRecipe(a,name,d.type,id)
     case 'delete-recipe':
       return confirmAction({title:'Remove from your board?',copy:'Saved projects won’t change.',yes:'Remove',danger:true,action:()=>{l[d.type].splice(id,1);saveLibrary()}})
+    case 'workshop':return (await import('./workshop.js')).workshop(a,d.type==='installed'?v:l.signatures[id])
     case 'reuse':return reuse(a,l[d.type][id])
     case 'invest':return confirmInvestment(a,id)
     case 'withdraw':

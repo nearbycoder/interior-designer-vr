@@ -19,6 +19,8 @@ fn Game.close_draft(mut g: Game) {
     if !g.showing_draft { return }
     g.draft=Plan {}
     g.showing_draft=false
+    g.drawing.editing=0
+    g.drawing.component=0
     g.dirty=true
 }
 
@@ -83,7 +85,7 @@ fn Game.history(mut g: Game, redo: bool) -> u32 {
 }
 
 fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u32, record_work: bool = true) -> u32 {
-    if next.pieces.len() > MAX_PIECES || next.next >= 16000000 { return CAPACITY }
+    if next.pieces.len() > MAX_PIECES || next.next >= 16000000 || !next.compact() { return CAPACITY }
     if next.budget > 0 && next.cost(g.firm) > next.budget { return OVER_BUDGET }
     if g.past.len() >= MAX_HISTORY { g.past = g.past.slice(1,g.past.len()) }
     g.past.push(g.plan.clone())
@@ -416,6 +418,13 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                 next.angle = v.angle
                 next.id = v.id
                 next.group = v.group
+                if v.model>0 {
+                    if next.kind()!=v.kind() {return INVALID}
+                    next.model=v.model
+                    next.w=v.w
+                    next.h=v.h
+                    next.d=v.d
+                }
                 next.y = next.default_height(p.rooms[room])
                 if next.mount() == 2 { next.on_wall(p.rooms[room],p.rooms[room].nearest(v.x,v.z)) }
                 if next.mount() == 4 { p.rest(mut next) }

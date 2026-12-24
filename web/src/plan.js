@@ -1,6 +1,6 @@
 import { roles } from '../../content/catalog.mjs'
 import { bounds, clamp } from './camera.js'
-import { $, icon, ib, escape, download, productName, color } from './ui.js'
+import { $, icon, ib, escape, download, pieceName, color } from './ui.js'
 import { length, typeOf, SURFACE } from './workspace.js'
 import { messages } from './studio.js'
 const precision=v=>+v.toFixed(4)
@@ -24,7 +24,7 @@ function object(a,v,download=false) {
   const ring=f.mount===3||f.tag===4
   const shape=ring?'<ellipse rx="'+w/2+'" ry="'+d/2+'"/>':'<rect x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" rx="'+Math.min(0.09,w/6,d/6)+'"/>'
   const lines=[1,7,16].includes(f.tag)?'<path d="M'+(-w/2)+' '+(-d*0.21)+'h'+w+'M'+(-w*0.35)+' '+(-d*0.21)+'V'+d/2+'M'+w*0.35+' '+(-d*0.21)+'V'+d/2+'" fill="none" stroke-width=".014"/>':''
-  return '<g data-piece="'+v.id+'" stroke="'+(sel?'#891c42':'#574237')+'" stroke-width="'+(sel?0.063:0.022)+'" fill="'+fill+'" fill-opacity="'+(f.mount===1?0.32:ring?0.62:0.86)+'" transform="translate('+(v.x+r.x)+' '+(v.z+r.z)+') rotate('+(-v.angle)+')"><title>'+escape(productName(v.sku))+'</title>'+shape+lines+'</g>'
+  return '<g data-piece="'+v.id+'" stroke="'+(sel?'#891c42':'#574237')+'" stroke-width="'+(sel?0.063:0.022)+'" fill="'+fill+'" fill-opacity="'+(f.mount===1?0.32:ring?0.62:0.86)+'" transform="translate('+(v.x+r.x)+' '+(v.z+r.z)+') rotate('+(-v.angle)+')"><title>'+escape(pieceName(a.scope,v))+'</title>'+shape+lines+'</g>'
 }
 function layout(a,exporting=false){
   const rooms=a.scope.rooms

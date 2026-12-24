@@ -4,6 +4,7 @@ import { messages } from './studio.js'
 import { daily, documentFor, localId } from './storage.js'
 import { clamp } from './camera.js'
 import { Sound } from './sound.js'
+import { packLayout } from './models.js'
 import { toast, productName } from './ui.js'
 
 export const SURFACE=16000000
@@ -346,18 +347,19 @@ export class Workspace {
   sheet(){
     return documentFor('plan',this.name,this.plan)
   }
-  collectPieces(all=false) {
+  collectLayout(all=false) {
     const v=this.selected
     const group=this.plan.pieces.filter(p=>p.room===this.status.room&&(all||p.id===v?.id||(v?.group&&p.group===v.group)))
-    return group.map(p=>({...p,x:all?p.x:p.x-v.x,z:all?p.z:p.z-v.z}))
+    return packLayout(this.plan,group.map(p=>({...p,x:all?p.x:p.x-v.x,z:all?p.z:p.z-v.z})))
   }
   applyLayout(doc,replace=false){
-    if(doc.kind==='piece')return this.buy(doc.value.pieces[0].sku,doc.value.pieces[0])
-    const result=this.g.write({version:1,pieces:doc.value.pieces,replace,link:!!doc.value.link},4)
+    const single=doc.kind==='piece'
+    if(single&&!doc.value.pieces[0].model)return this.buy(doc.value.pieces[0].sku,doc.value.pieces[0])
+    const result=this.g.write({version:1,pieces:doc.value.pieces,models:doc.value.models||[],find:single,replace,link:!!doc.value.link},4)
     if(result)return this.fail(result)
     this.sync('arrange')
     if(!this.xr)this.setView('room')
-    this.alert('Arrangement installed','ok')
+    this.alert(single?doc.name+' placed':'Arrangement installed','ok')
     return true
   }
   adjustTime(t){

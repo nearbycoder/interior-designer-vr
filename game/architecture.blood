@@ -141,10 +141,11 @@ fn Drawing.outline(mut d: Drawing,mut w: bxr.World,v: Piece, invalid: bool) {
     }
 }
 
-fn Drawing.item(mut d: Drawing,mut w: bxr.World, r: Room,v: Piece,highlight: bool, invalid: bool) {
+fn Drawing.item(mut d: Drawing,mut w: bxr.World, plan: Plan,r: Room,v: Piece,highlight: bool, invalid: bool) {
     d.at(xyz(r.x+v.x,v.y,r.z+v.z),v.angle,v.id)
     d.invalid = invalid
-    d.furniture(mut w,v)
+    if v.model>0 {d.custom(mut w,v,plan.models[v.model.to_u64()-1],false,0)}
+    else {d.furniture(mut w,v)}
     d.invalid = false
     if v.mount() != 1 && v.y<0.048 && !d.simple {
         d.shadow(mut w,0.0,0.0,v.w*1.37+0.2,v.d*1.37+0.2,0.026)
@@ -179,7 +180,7 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
                 let side=b.nearest(v.x,v.z)
                 if (d.cut & (1u32 << side))!=0 { continue }
             }
-            d.item(mut w,b,v,v.id==selected,bad && v.id==ghost.id)
+            d.item(mut w,plan,b,v,v.id==selected,bad && v.id==ghost.id)
         }
     }
 }
@@ -199,7 +200,8 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
         let v=g.sample
         w.env.rooms[0]=bxr.Room {center:xyz(0.0,v.h*0.5,0.0),half:xyz(v.w,v.h,v.d).scale(0.7)}
         w.env.rooms[7].half.x=1.0
-        g.drawing.furniture(mut w,v)
+        if v.model>0 {g.drawing.custom(mut w,v,g.sample_model,true,g.highlight)}
+        else {g.drawing.furniture(mut w,v)}
         g.drawing.shadow(mut w,0.0,0.0,v.w*1.5+0.1,v.d*1.5+0.1,0.002)
     } else {
         if view==3 || view==4 {

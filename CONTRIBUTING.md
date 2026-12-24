@@ -6,6 +6,10 @@ Thanks for helping shape the studio. The public repository accepts issues, playa
 
 Use **Import, export & share → Prepare a public submission**. Check the draft, add an image or a description and submit it on GitHub. Keep the `[Design]` title prefix and the link containing `#play=` for the in-game gallery. Posting is public and voluntary. Avoid personal information, unlicensed assets and identifiable real-world layouts. Save long projects as JSON if a link is too large for your browser.
 
+## Create original furniture
+
+Open the [workshop guide](docs/WORKSHOP.md) for in-game tools and the portable model format. [Example files](examples/furniture) include working lamps, upholstered pieces, storage and an accent mirror. Use **Design board → Import design or piece** to try a file.
+
 ## Propose a change
 
 1. Fork the repository, create a branch and follow the [build instructions](README.md#build-and-run).

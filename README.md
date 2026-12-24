@@ -10,6 +10,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 
 - Eleven modes, nineteen starting properties, seeded floor plans, twenty-four client profiles, eight challenge themes and daily briefs.
 - One hundred model families in sixteen style collections and four forms, yielding 6,400 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and forty-eight surface treatments.
+- A [furniture workshop](docs/WORKSHOP.md) with an in-room XR preview, editable assemblies, working lights and [portable furniture files](examples/furniture).
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
 - Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.

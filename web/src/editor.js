@@ -13,6 +13,7 @@ import { action, change } from './actions.js'
 import { acceptDocument, community } from './sharing.js'
 import { newProject } from './projects.js'
 import { clamp } from './camera.js'
+import { renderThumbnails } from './sample.js'
 import { requestCover } from './photography.js'
 
 export async function studioApp(exit) {
@@ -84,6 +85,7 @@ export async function studioApp(exit) {
     const scroller=$('[data-scroll]',ui)
     if(scroller&&scroller.scrollTop!==scroll)scroller.scrollTop=scroll
     if(plan)bindPlan(a)
+    renderThumbnails(a,ui)
     a.resize()
   }
   const invoke=fn=>{

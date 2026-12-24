@@ -48,6 +48,7 @@ async function start(a,ar){
     a.alert=alert
     a.scene.viewKey=''
     closeRun(a)
+    g.command('endFitting')
     g.command('xr',0)
     x.input.fill(0)
     a.read()

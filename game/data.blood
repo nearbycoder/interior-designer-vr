@@ -32,6 +32,7 @@ struct Room {
 struct Piece {
     id: u32 = 0
     sku: u32 = 0
+    model: u32 = 0
     room: u32 = 0
     x: f32 = 0.0
     y: f32 = 0.0
@@ -79,6 +80,7 @@ struct Plan {
     next: u32 = 1
     rooms: Vec<Room> = []
     pieces: Vec<Piece> = []
+    models: Vec<Model> = []
     needs: Vec<Need> = []
     complete: bool = false
 }

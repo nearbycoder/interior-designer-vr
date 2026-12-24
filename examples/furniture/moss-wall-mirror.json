@@ -1,0 +1,95 @@
+{
+  "format": "bloodxr/interior-designer",
+  "version": 1,
+  "kind": "piece",
+  "name": "Moss wall mirror",
+  "value": {
+    "models": [
+      {
+        "name": "Moss wall mirror",
+        "parts": [
+          {
+            "shape": 2,
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 0.94,
+            "h": 0.05,
+            "d": 0.94,
+            "radius": 0.02,
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "channel": 0,
+            "color": 14998474,
+            "finish": 99
+          },
+          {
+            "shape": 2,
+            "x": 0,
+            "y": 0,
+            "z": 0.025,
+            "w": 0.82,
+            "h": 0.02,
+            "d": 0.82,
+            "radius": 0.005,
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "channel": 3,
+            "color": 16316137,
+            "finish": 24
+          },
+          {
+            "shape": 4,
+            "x": 0,
+            "y": 0,
+            "z": 0.034,
+            "w": 0.84,
+            "h": 0.013,
+            "d": 0.84,
+            "radius": 0,
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "channel": 2,
+            "color": 14998474,
+            "finish": 8
+          },
+          {
+            "shape": 4,
+            "x": 0,
+            "y": 0,
+            "z": 0.018,
+            "w": 0.94,
+            "h": 0.01,
+            "d": 0.94,
+            "radius": 0,
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "channel": 1,
+            "color": 14998474,
+            "finish": 4
+          }
+        ]
+      }
+    ],
+    "pieces": [
+      {
+        "sku": 1244,
+        "w": 0.94,
+        "h": 0.93999994,
+        "d": 0.06550006,
+        "color": 7766642,
+        "accent": 15589068,
+        "metal": 12094544,
+        "finish": 28,
+        "power": 85,
+        "kelvin": 2800,
+        "angle": 0,
+        "model": 1
+      }
+    ]
+  }
+}

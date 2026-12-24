@@ -7,6 +7,7 @@ fn safe_project(p: Plan) -> bool {
        p.rooms.len() == 0 || p.rooms.len() > MAX_ROOMS || p.pieces.len() > MAX_PIECES || p.needs.len() > 12 ||
        p.budget > 2000000 || p.days > 1000 || p.hours > 2000000 || p.works > 5000000 || p.changes > 8000000 ||
        p.acquisition > 10000000 || p.next > 16000000 || p.next == 0 { return false }
+    if !p.valid_models() {return false}
     for r in p.rooms {
         if r.sides.len() != 6 || r.use_id > 10 || r.w < 2.0 || r.w > 18.0 || r.d < 2.0 || r.d > 18.0 ||
             r.h < 2.35 || r.h > 6.0 || r.x.abs() > 240.0 || r.z.abs() > 240.0 { return false }
@@ -54,7 +55,9 @@ fn Game.restore_json(mut g: Game, kind: u32, source: str) -> u32 {
         g.reset_session()
         return 0
     }
-    if kind==4 { return g.arrange(source) }
+    if kind==9 || kind==10 {g.close_draft()}
+    if (kind>=6 && kind<=8) || kind==10 {return g.workshop(source,kind)}
+    if kind==4 || kind==9 { return g.arrange(source,kind==9) }
     if kind>4 { return INVALID }
     if kind == 2 {
         let f = std.json.decode<Firm>(source) catch { _ => return INVALID }
@@ -93,6 +96,7 @@ pub fn bxr_read(h: u64, kind: u32, mut out: [u8]) -> u32 {
         1 => std.json.encode(s.game.start)
         2 => std.json.encode(s.game.firm)
         3 => std.json.encode(assess(s.game.plan,s.game.firm))
+        4 => std.json.encode(s.game.sample)
         _ => ""
     }
     let bytes: [u8] = json

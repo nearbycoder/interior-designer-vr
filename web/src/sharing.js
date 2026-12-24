@@ -1,8 +1,9 @@
 import { families, styles, finishes } from '../../content/catalog.mjs'
 import { properties } from '../../content/world.mjs'
 import { features, competition } from '../../content/spotlight.mjs'
-import { $, $$, modal, closeModal, confirmAction, clipboard, icon, ib, escape, productName, dots, color, photo, repository, saveJSON } from './ui.js'
+import { $, $$, modal, closeModal, confirmAction, clipboard, icon, ib, escape, pieceName, dots, color, piecePhoto, repository, saveJSON } from './ui.js'
 import { documentFor, parseDesign, decodeDesign, shareURL, maxPayload } from './storage.js'
+import { renderThumbnails } from './sample.js'
 import { askName } from './projects.js'
 
 const byKind={piece:'signatures',palette:'palettes',arrangement:'arrangements'}
@@ -10,10 +11,10 @@ const kindName={piece:'Furniture',palette:'Material palette',arrangement:'Arrang
 function recipe(a,action) {
   if(action==='store-palette'||action==='share-palette')return documentFor('palette',styles[a.plan.style].range+' palette',{samples:a.library.samples.map(({finish,color})=>({finish,color}))})
   const all=action==='save-arrangement'
-  const pieces=a.collectPieces(all)
+  const layout=a.collectLayout(all),{pieces}=layout
   if(!pieces.length)return null
   const group=pieces.length>1||all
-  return documentFor(group?'arrangement':'piece',group?a.name+' arrangement':productName(pieces[0].sku),{pieces,link:!all&&group})
+  return documentFor(group?'arrangement':'piece',group?a.name+' arrangement':pieceName(layout,pieces[0]),{...layout,link:!all&&group})
 }
 function install(a,doc){
   const key=byKind[doc.kind]
@@ -61,13 +62,14 @@ export function reuse(a,doc){
 function pic(doc) {
   if(doc.kind==='plan')return '<img class="share-photo" loading="lazy" src="assets/rooms/'+doc.value.property+'.webp" alt="Property reference">'
   if(doc.kind==='palette')return '<div class="share-samples">'+dots(doc.value.samples.map(s=>s.color),16)+'</div>'
-  return '<div class="share-samples">'+doc.value.pieces.slice(0,3).map(v=>photo(v.sku)).join('')+'</div>'
+  return '<div class="share-samples">'+doc.value.pieces.slice(0,3).map((v,i)=>piecePhoto(v,i)).join('')+'</div>'
 }
 export function acceptDocument(a,doc) {
   const project=doc.kind==='plan'
   const v=doc.value
-  const subtitle=project?escape(properties[v.property].name)+' · '+v.rooms.length+' rooms · '+v.pieces.length+' pieces':doc.kind==='palette'?v.samples.length+' material samples':doc.kind==='piece'?escape(productName(v.pieces[0].sku)):v.pieces.length+' pieces'
+  const subtitle=project?escape(properties[v.property].name)+' · '+v.rooms.length+' rooms · '+v.pieces.length+' pieces':doc.kind==='palette'?v.samples.length+' material samples':doc.kind==='piece'?escape(pieceName(v,v.pieces[0])):v.pieces.length+' pieces'
   const el=modal(pic(doc)+'<div class="share-body"><div class="kicker">Shared '+kindName[doc.kind].toLowerCase()+'</div><h2 id="dialog-heading">'+escape(doc.name)+'</h2><p>'+subtitle+'</p><p>'+(project?'This opens a new Creative project. Your studio balance and current work are kept separately.':'Save it on your design board to use with this or any future project.')+'</p><div class="actions"><button class="btn secondary" data-close>Cancel</button><button class="btn wine" data-remix>'+icon(project?'copy':'bookmark')+(project?'Open a copy':'Save to board')+'</button></div></div>','shared-project')
+  renderThumbnails(a,el,()=>doc)
   $('[data-remix]',el).onclick=async()=>{
     closeModal()
     if(project)await a.start({remix:v,name:doc.name})
@@ -155,6 +157,7 @@ export function community(a){
     const rows=submissions(await res.json()).sort((a,b)=>b.likes-a.likes)
     if(signal.aborted)return
     feed.innerHTML=rows.length?rows.map(({doc,author,id,likes},i)=>'<div class="entry"><button data-row="'+i+'">'+pic(doc)+'<span><strong>'+escape(doc.name)+'</strong><small>'+kindName[doc.kind]+' by '+escape(author)+'</small></span></button><a class="chip" href="'+repository+'/issues/'+id+'" target="_blank" rel="noopener noreferrer">'+icon('heart')+likes+' · Vote '+icon('arrow-up-right')+'</a></div>').join(''):'<p>No open submissions yet. Share a room, a piece or a palette to get the gallery started.</p>'
+    renderThumbnails(a,feed,node=>rows[Number(node.closest('[data-row]').dataset.row)].doc)
     for(const b of $$('[data-row]',feed))b.onclick=()=>acceptDocument(a,rows[+b.dataset.row].doc)
   }).catch(()=>{if(!signal.aborted)feed.innerHTML='<p>The public feed is unavailable. You can still play the featured rooms or import a link.</p>'})
 }

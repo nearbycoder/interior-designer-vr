@@ -19,6 +19,11 @@ export function productName(sku,full=false){
   const {family,style,form}=unpack(sku)
   return styles[style].range+' '+families[family].name.toLowerCase()+(full?' · '+forms[form]:'')
 }
+export function pieceName(p,v){return p.models?.[v.model-1]?.name||productName(v.sku)}
+export function piecePhoto(v,idx=-1) {
+  if(!v.model)return photo(v.sku)
+  return '<span class="product-photo handmade" data-model="'+v.model+'" data-library="'+idx+'" data-object="'+(Number(v.id)||0)+'">'+icon('cuboid')+'</span>'
+}
 export function photo(id) {
   const {family,style,form}=unpack(id)
   return '<span class="product-photo" style="--sheet:url(assets/catalog/'+style+'-'+form+'.webp);--cx:'+((family%10)*100/9)+'%;--cy:'+(Math.floor(family/10)*100/(Math.ceil(families.length/10)-1))+'%;--rows:'+Math.ceil(families.length/10)+'"></span>'

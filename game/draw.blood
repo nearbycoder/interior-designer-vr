@@ -13,6 +13,8 @@ struct Drawing {
     simple: bool = false
     lights: u64 = 0
     focus: u32 = 0
+    editing: u32 = 0
+    component: u32 = 0
     cut: u32 = 0
 }
 

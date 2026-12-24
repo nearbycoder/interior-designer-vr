@@ -4,6 +4,7 @@ import "./styles/studio.css"
 import "./styles/panels.css"
 import "./styles/modals.css"
 import "./styles/mobile.css"
+import "./styles/workshop.css"
 import { mount } from './magazine.js'
 import { $, closeModal, toast, modal, escape, icon } from './ui.js'
 

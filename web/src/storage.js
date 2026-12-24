@@ -9,16 +9,40 @@ const invalid=()=>new Error('That file is not a supported Interior Designer proj
 export function documentFor(kind,name,value){
   return {format:schema,version,kind,name:String(name||'Untitled').slice(0,72),value}
 }
+const within=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi
+const integer=(v,lo,hi)=>Number.isInteger(v)&&within(v,lo,hi)
+function validateModels(value){
+  const {pieces,models=[]}=value
+  if(!Array.isArray(models)||models.length>12)throw invalid()
+  for(const m of models){
+    if(!m||typeof m.name!=='string'||!m.name.trim()||strToU8(m.name).length>96||
+      !Array.isArray(m.parts)||!within(m.parts.length,1,48))throw invalid()
+    for(const part of m.parts){
+      if(!part||typeof part!=='object'||Array.isArray(part))throw invalid()
+      const {shape=0,channel=0,color=0,finish=99,x=0,y=0,z=0,w=0.2,h=0.2,d=0.2,radius=0,yaw=0,pitch=0,roll=0}=part
+      if(!integer(shape,0,11)||!integer(channel,0,4)||!integer(color,0,0xffffff)||
+        (finish!==99&&!integer(finish,0,finishes.length-1))||!within(radius,0,2)||
+        !within(x,-18,18)||!within(y,-12,12)||!within(z,-18,18)||
+        !within(w,0.002,16)||!within(h,0.002,6)||!within(d,0.002,16)||
+        ![yaw,pitch,roll].every(v=>within(v,-360,360)))throw invalid()
+    }
+  }
+  let count=0
+  for(const p of pieces){
+    if(!p||!integer(p.model===undefined?0:p.model,0,models.length))throw invalid()
+    if(p.model)count+=models[p.model-1].parts.length
+  }
+  if(count>1200)throw invalid()
+}
 function validatePiece(p){
   if(!p||typeof p!=='object'||Array.isArray(p))throw invalid()
-  const within=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi
   if(!Number.isInteger(p.sku)||p.sku<0||p.sku>=families.length*64||
     !Number.isInteger(p.finish)||p.finish<0||p.finish>=finishes.length||
     !Number.isInteger(p.worktop??0)||!within(p.worktop??0,0,finishes.length)||
     ![p.color,p.accent,p.metal].every(c=>Number.isInteger(c)&&within(c,0,0xffffff))||
     !within(p.w,0.02,16)||!within(p.h,0.01,6)||!within(p.d,0.01,16)||
     !within(p.angle??0,-7200,7200)||!within(p.x??0,-24,24)||!within(p.z??0,-24,24)||
-    !within(p.y??0,-0.001,6)||!within(p.power??80,0,100)||!within(p.kelvin??3000,1800,7000))throw invalid()
+    !within(p.y??0,-0.001,6)||!integer(p.power??80,0,100)||!integer(p.kelvin??3000,1800,7000))throw invalid()
 }
 export function parseDesign(json) {
   if(typeof json!=='string'||json.length>maxPayload)throw invalid()
@@ -36,6 +60,7 @@ export function parseDesign(json) {
   }else if(data.kind==='palette'){
     if(!Array.isArray(v.samples)||!v.samples.length||v.samples.length>36||v.samples.some(s=>!s||!Number.isInteger(s.color)||s.color<0||s.color>0xffffff||!Number.isInteger(s.finish)||s.finish<0||s.finish>=finishes.length))throw invalid()
   }else throw invalid()
+  if(data.kind!=='palette')validateModels(v)
   return documentFor(data.kind,data.name.trim(),v)
 }
 

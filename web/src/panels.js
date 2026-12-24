@@ -2,7 +2,7 @@ import {families,categories,styles,forms,finishes,roles,sku,unpack} from '../../
 import {clients} from '../../content/world.mjs'
 import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitted.js'
 import {portrait,challenge,suggestion} from './advice.js'
-import {escape as esc,icon,ib,photo,productName,money,color,dots,options,moneyDelta} from './ui.js'
+import {escape as esc,icon,ib,photo,piecePhoto,productName,pieceName,money,color,dots,options,moneyDelta} from './ui.js'
 import {button,menuList} from './chrome.js'
 import {length,angle,facts,typeOf,clock,walls,openings,trims,awards,teams,studioNames,expansionCosts} from './workspace.js'
 
@@ -81,14 +81,14 @@ function inspect(a){
     choose('finish','Finish',finishes,v.finish)+
     (hasWorktop(v)?choose('worktop','Worktop material',stoneOptions(v.worktop||7),v.worktop||7):'')+
     '<div class="tones">'+tone('color',f.tag===1||f.tag===7?'Fabric':'Main',v.color)+tone('accent',hasWorktop(v)?'Counter':'Accent',v.accent)+tone('metal','Hardware',v.metal)+'</div>'+
-    palettes(a,v.color)+pair(choose('variantStyle','Collection',styles,type.style),choose('variantForm','Form',forms,type.form)),
+    palettes(a,v.color)+(v.model?choose('variantStyle','Collection',styles,type.style):pair(choose('variantStyle','Collection',styles,type.style),choose('variantForm','Form',forms,type.form))),
     button('pin-finish','Save sample','bookmark','mini'))
   const lighting=f.tag===3||['fireplace','stove'].includes(f.model)?section('Lighting',
     range('power','Brightness',v.power,0,100,1,'%')+range('kelvin','Temperature',v.kelvin,1800,7000,100,' K')):''
   const dimension=section('Dimensions',pair(number('w','Width',v.w,0.04,16),number('h','Height',v.h,0.012,6),number('d','Depth',v.d,0.02,16))+
-    '<div class="scale-row">'+button('smaller','− 10%','','chip')+button('reset-size','Catalog size','','chip')+button('larger','+ 10%','','chip')+'</div>')
-  return `<div class="object-row">${photo(v.sku)}<div><strong>${productName(v.sku)}</strong><small>${style.name} · ${forms[type.form]}</small>
-      ${a.priced?'<small>'+(v.original?'On site':money(v.price))+'</small>':''}</div>${star(a,v.sku)}</div>
+    '<div class="scale-row">'+button('smaller','− 10%','','chip')+button('reset-size',v.model?'Original size':'Catalog size','','chip')+button('larger','+ 10%','','chip')+'</div>')
+  return `<div class="object-row">${piecePhoto(v)}<div><strong>${esc(pieceName(a.plan,v))}</strong><small>${style.name} · ${v.model?'Custom':forms[type.form]}</small>
+      ${a.priced?'<small>'+(v.original?'On site':money(v.price))+'</small>':''}</div>${v.model?ib('pencil','workshop','Edit in workshop','data-type="installed"'):star(a,v.sku)}</div>
     <div class="item-actions">
       ${ib('copy','copy','Duplicate (Ctrl D)',blocked?'disabled':'')}
       ${ib(v.locked?'lock':'lock-open','lock',v.locked?'Unlock':'Lock','aria-pressed="'+v.locked+'" '+(!a.editable?'disabled':''))}
@@ -130,7 +130,7 @@ function build(a) {
     ${section('Room dimensions',choose('role','Room use',roles,r.use_id)+pair(number('width','Width',r.w,2,18,0.1),number('height','Height',r.h,2.35,6,0.05),number('depth','Depth',r.d,2,18,0.1))+button('resize','Resize room','','row-btn wide'))}
     ${section('Architecture',choose('build-wall','Wall',walls.slice(0,4),side)+choose('opening','Opening',openings,s.opening)+button('surface','Paint & trim','paint-roller','row-btn wide'))}
     ${section('Add a connected room',pair(choose('extension','Use',roles,a.extension??2),number('extent','Depth',a.extent??4.5,2.5,12,0.1))+button('extend','Extend '+walls[side].split(' ')[0].toLowerCase(),'plus','btn dark wide',''+(a.plan.rooms.length>=12?'disabled':''))+info('A matching doorway connects the rooms. Shared walls resize together.'))}
-    ${section('In this room · '+rows.length,'<div class="inventory">'+rows.map(v=>'<button data-action="pick" data-id="'+v.id+'">'+photo(v.sku)+'<span>'+productName(v.sku)+'</span>'+icon(v.locked?'lock':'chevron-right')+'</button>').join('')+'</div>'+
+    ${section('In this room · '+rows.length,'<div class="inventory">'+rows.map(v=>'<button data-action="pick" data-id="'+v.id+'">'+piecePhoto(v)+'<span>'+esc(pieceName(a.plan,v))+'</span>'+icon(v.locked?'lock':'chevron-right')+'</button>').join('')+'</div>'+
     (rows.length?button('clear','Clear unlocked items','trash-2','row-btn wide danger'):'')+
     (a.status.room!==0?button('demolish','Remove room','house','row-btn wide danger'):''))}
   `
@@ -140,8 +140,9 @@ function board(a){
   const samples=lib.samples
   const pinned=samples.map((s,i)=>'<div class="pinned"><button data-action="apply-sample" data-id="'+i+'"><i class="mat-'+s.finish+'" style="--c:'+color(s.color)+'"></i><span>'+finishes[s.finish]+'<small>'+color(s.color).toUpperCase()+'</small></span></button>'+ib('x','remove-sample','Remove sample','data-id="'+i+'"')+'</div>').join('')
   const pieces=lib.favorites.map(id=>catalogCard(a,id)).join('')
-  const list=(items,type)=>items.map((p,i)=>'<div class="saved-row"><button data-action="reuse" data-type="'+type+'" data-id="'+i+'">'+(p.kind==='palette'?dots(p.value.samples.map(s=>s.color),3):photo(p.value.pieces[0].sku))+'<span>'+esc(p.name)+'</span></button>'+ib('download','download-recipe','Export','data-type="'+type+'" data-id="'+i+'"')+ib('x','delete-recipe','Remove from library','data-type="'+type+'" data-id="'+i+'"')+'</div>').join('')
+  const list=(items,type)=>items.map((p,i)=>'<div class="saved-row"><button data-action="reuse" data-type="'+type+'" data-id="'+i+'">'+(p.kind==='palette'?dots(p.value.samples.map(s=>s.color),3):piecePhoto(p.value.pieces[0],type==='signatures'?i:-i-2))+'<span>'+esc(p.name)+'</span></button>'+(p.kind==='piece'&&p.value.pieces[0].model?ib('pencil','workshop','Edit design','data-id="'+i+'"'):'')+ib('download','download-recipe','Export','data-type="'+type+'" data-id="'+i+'"')+ib('x','delete-recipe','Remove from library','data-type="'+type+'" data-id="'+i+'"')+'</div>').join('')
   return `<div class="board-hero"><img src="assets/art/${[4,9].includes(a.plan.style)?'hero':[5,0,6].includes(a.plan.style)?'paris':[3,2,11].includes(a.plan.style)?'kyoto':'newyork'}.webp" alt="Collection inspiration"><div><strong>${styles[a.plan.style].name}</strong>${dots(styles[a.plan.style].palette)}</div></div>
+    ${section('Furniture workshop',button('workshop','Design a piece','pencil-ruler','row-btn wide')+info('Build with individual parts, try finishes and save your own collection.'))}
     ${section('Material samples',(pinned||info('Save material samples from Finishes or from a piece you’ve customized.'))+
       (samples.length?pair(button('store-palette','Save palette','bookmark','row-btn'),button('share-palette','Share','share-2','row-btn')):'')+list(lib.palettes,'palettes'),button('surface','Explore','plus','mini'))}
     ${section('Room arrangements',info('Save the furniture in this room to reuse it in another project.')+button('save-arrangement','Save arrangement','layers','row-btn wide')+list(lib.arrangements,'arrangements'))}
