@@ -1,0 +1,93 @@
+namespace maison
+
+/// A community arrangement is inert data. Costs, IDs, placement and eligibility are
+/// always decided by the receiving project. The entire arrangement has one undo step.
+@derive(std.Json)
+struct Arrangement {
+    version: u32
+    pieces: Vec<Piece>
+    replace: bool = false
+    x: f32 = 0.0
+    z: f32 = 0.0
+    angle: f32 = 0.0
+    link: bool = false
+}
+
+fn sane_piece(v: Piece) -> bool {
+    v.sku < FAMILY_COUNT*64 && v.finish < FINISH_COUNT && v.color <= 0xffffff && v.accent <= 0xffffff &&
+    v.metal <= 0xffffff && v.w >= 0.02 && v.w <= 16.0 && v.d >= 0.01 && v.d <= 16.0 && v.h >= 0.01 && v.h <= 6.0 &&
+    v.angle.abs() <= 7200.0 && v.x.abs() <= 24.0 && v.z.abs() <= 24.0 && v.y >= -0.001 && v.y < 6.0 &&
+    v.kelvin >= 1800 && v.kelvin <= 7000 && v.power <= 100
+}
+
+fn Game.arrange(mut g: Game, source: str) -> u32 {
+    if g.before || g.plan.complete || g.plan.mode==SHOWCASE { return SEALED }
+    let group=std.json.decode<Arrangement>(source) catch { _ => return INVALID }
+    if group.version!=1 || group.pieces.len()==0 || group.pieces.len()>MAX_PIECES ||
+       group.angle.abs()>360.0 || group.x.abs()>18.0 || group.z.abs()>18.0 { return INVALID }
+    let p=g.plan.clone()
+    let gone=0u32
+    if group.replace {
+        let keep: Vec<Piece>=[]
+        for v in p.pieces {
+            if v.room!=g.room || v.locked { keep.push(v) }
+            else if v.original { gone+=1 }
+        }
+        p.pieces=move keep
+    }
+    if group.pieces.len()+p.pieces.len()>MAX_PIECES { return CAPACITY }
+    let r=p.rooms[g.room.to_u64()]
+    let first=p.next
+    let t=radians(group.angle)
+    for incoming in group.pieces {
+        if !sane_piece(incoming) { return INVALID }
+        let v=incoming
+        if !p.tier_ok(g.firm,v.sku) { return LOCKED }
+        v.id=0
+        v.locked=false
+        v.original=false
+        v.price=piece(v.sku).price
+        v.room=g.room
+        v.group=if group.link && group.pieces.len()>1 { first } else { 0 }
+        v.x=group.x+incoming.x*std.f32.cos(t)+incoming.z*std.f32.sin(t)
+        v.z=group.z-incoming.x*std.f32.sin(t)+incoming.z*std.f32.cos(t)
+        v.angle=std.f32.rem_euclid(v.angle+group.angle+180.0,360.0)-180.0
+        if v.mount()==2 { v.on_wall(r,r.nearest(v.x,v.z)) }
+        else if v.mount()==3 { v.y=r.h-v.h }
+        else if v.mount()!=4 { v.y=0.0 }
+        p.place(mut v)
+    }
+    for i in 0..p.pieces.len() {
+        let v=p.pieces[i]
+        if v.id>=first && v.mount()==4 { p.rest(mut v); p.pieces[i]=v }
+    }
+    let status=p.check_room(g.room)
+    if status!=0 { return status }
+    g.commit(move p,first,g.room,group.pieces.len().to_u32()+gone)
+}
+
+fn together(a: Piece,b: Piece) -> bool {
+    a.group!=0 && a.group==b.group && a.room==b.room && a.id!=b.id
+}
+
+/// Keep the local coordinates of an accessory on top of its support while turning or resizing.
+fn accompany(prev: Piece,v: Piece,b: Piece) -> Piece {
+    if !together(prev,b) && !carried(prev,b) { return b }
+    let moved=b
+    let t=radians(prev.angle)
+    let x=b.x-prev.x
+    let z=b.z-prev.z
+    let dx=x*std.f32.cos(t)-z*std.f32.sin(t)
+    let dz=x*std.f32.sin(t)+z*std.f32.cos(t)
+    if carried(prev,b) {
+        dx*=v.w/prev.w
+        dz*=v.d/prev.d
+        moved.y=v.y+v.h+0.002
+    }
+    let next=radians(v.angle)
+    moved.x=v.x+dx*std.f32.cos(next)+dz*std.f32.sin(next)
+    moved.z=v.z-dx*std.f32.sin(next)+dz*std.f32.cos(next)
+    moved.angle=std.f32.rem_euclid(b.angle+v.angle-prev.angle+180.0,360.0)-180.0
+    moved.room=v.room
+    moved
+}

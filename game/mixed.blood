@@ -1,0 +1,77 @@
+/// Use only planes the session exposes. Samples stay in memory and never enter a share.
+namespace maison
+
+fn Headset.map_room(mut h: Headset,f: bxr.input.Frame) {
+    if !h.ar { return }
+    h.mapped=f.plane_count.to_u32()
+    let best=0.0f32
+    let floor=PlaneSample {}
+    for i in 0..f.plane_count {
+        let plane=f.plane(i)
+        let n=plane.pose.rot.mul_vec3(math.Vec3.Y)
+        let area=plane.half.x*plane.half.y
+        if n.y>0.888 && (plane.label==1 || (plane.label==0 && plane.pose.pos.y.abs()<0.25)) && area>best {
+            best=area
+            floor=PlaneSample { id:plane.id,pose:plane.pose,half:plane.half }
+        }
+        for j in 0..h.surfaces.len() {
+            if h.surfaces[j].id!=plane.id { continue }
+            h.surfaces[j].pose=plane.pose
+            h.surfaces[j].half=plane.half
+        }
+    }
+    h.floor=floor
+}
+
+fn plane_intersection(plane: bxr.input.Plane,ray: bxr.input.Pose) -> f32 {
+    let local=plane.pose.relative(ray)
+    let v=local.forward()
+    if v.y.abs()<0.0001 {return -1.0}
+    let t= -local.pos.y/v.y
+    if t<0.01 {return -1.0}
+    let p=local.pos.add(v.scale(t))
+    if p.x.abs()>plane.half.x || p.z.abs()>plane.half.y { return -1.0 }
+    t
+}
+
+fn Headset.test_surface(mut h: Headset,f: bxr.input.Frame,k: u64,apply: bool) -> u32 {
+    let ray=h.actors[k].aim
+    let nearest=h.reach
+    let selected=f.plane_count
+    for i in 0..f.plane_count {
+        let plane=f.plane(i)
+        if plane.label>4 { continue }
+        let distance=plane_intersection(plane,ray)
+        if distance>0.0 && distance<nearest { nearest=distance;selected=i }
+    }
+    if selected==f.plane_count { return NO_SPACE }
+    h.cursor[k]=Cursor {target:ray.pos.add(ray.forward().scale(nearest)),length:nearest,id:SURFACE_ID}
+    if !apply { return 0 }
+    let plane=f.plane(selected)
+    let item=PlaneSample {id:plane.id,pose:plane.pose,half:plane.half,brush:h.brush}
+    for j in 0..h.surfaces.len() {
+        if h.surfaces[j].id==plane.id { h.surfaces[j]=item; return 0 }
+    }
+    if h.surfaces.len()>=32 { return CAPACITY }
+    h.surfaces.push(item)
+    0
+}
+
+fn Headset.paint_surfaces(h: Headset,mut w: bxr.World) {
+    for sample in h.surfaces {
+        if sample.half.x<0.01 || sample.half.y<0.01 { continue }
+        let e=w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:sample.brush.finish},sample.pose.pos)
+        w.set_rot(e,sample.pose.rot)
+        w.set_scale(e,xyz(sample.half.x*2.0,0.015,sample.half.y*2.0))
+        w.set_color(e,tint(sample.brush.color))
+        w.set_pickable(e,false)
+    }
+}
+
+test "room mapping intersects only inside the reported plane" {
+    let p=bxr.input.Plane {pose:bxr.input.Pose.IDENTITY,half:math.Vec2.new(2.5,1.4),id:1,label:1}
+    let ray=bxr.input.Pose {pos:xyz(0.0,1.7,0.0),rot:orientation(0.0,-90.0,0.0)}
+    assert (plane_intersection(p,ray)-1.7).abs()<0.001
+    ray.pos.z=2.6
+    assert plane_intersection(p,ray)<0.0
+}

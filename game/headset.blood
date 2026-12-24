@@ -1,0 +1,287 @@
+/// Seated-first XR interaction state. World and model positions are distinct in tabletop and AR.
+namespace maison
+
+const LASER: u32 = 68
+const STUDIO_W: f32 = 1.07
+const STUDIO_H: f32 = 0.75234375
+const NO_HAND: u64 = 2
+
+@derive(Copy)
+struct Hold {
+    hand: u64 = 2
+    near: bool = false
+    squeeze: bool = false
+    start: Piece = Piece {}
+    reach: f32 = 1.0
+    level: f32 = 0.0
+    point: math.Vec3 = math.Vec3.ZERO
+    heading: f32 = 0.0
+    turning: f32 = 0.0
+    both: bool = false
+    span: f32 = 0.0
+    bearing: f32 = 0.0
+    scale: f32 = 1.0
+    offset: f32 = 0.0
+    changed: bool = false
+}
+
+@derive(Copy)
+struct XRBrush {
+    color: u32 = 0x9ba889
+    finish: u32 = 0
+    trim: u32 = 1
+}
+
+@derive(Copy)
+struct XRPanel {
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    visible: bool = true
+    reset: bool = true
+    w: f32 = STUDIO_W
+    h: f32 = STUDIO_H
+    u: f32 = 0.0
+    v: f32 = 0.0
+    hand: u64 = 2
+    held: u64 = 2
+    relative: bxr.input.Pose = bxr.input.Pose.IDENTITY
+}
+
+@derive(Copy)
+struct Cursor {
+    id: u32 = 0
+    target: math.Vec3 = math.Vec3.ZERO
+    length: f32 = 0.0
+    panel: bool = false
+    u: f32 = 0.0
+    v: f32 = 0.0
+}
+
+@derive(Copy)
+struct PlaneSample {
+    id: u32 = 0
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    half: math.Vec2 = math.Vec2.ZERO
+    brush: XRBrush = XRBrush {}
+}
+
+struct Headset {
+    active: bool = false
+    ar: bool = false
+    reset: bool = false
+    tracker: bxr.input.Tracker = bxr.input.Tracker.new()
+    turn: bxr.interact.Turn = bxr.interact.Turn.new()
+    walk: bxr.interact.Walk = bxr.interact.Walk.new()
+    panel: XRPanel = XRPanel {}
+    lift: f32 = 0.23
+    reach: f32 = 10.0
+    snap: f32 = 0.05
+    align: bool = true
+    brush: XRBrush = XRBrush {}
+    tool: u32 = 0
+    scale: f32 = 1.0
+    hold: Hold = Hold {}
+    ruler: u32 = 0
+    a: math.Vec3 = math.Vec3.ZERO
+    b: math.Vec3 = math.Vec3.ZERO
+    pressed: [bool;2] = [false;2]
+    cursor: [Cursor;2] = [Cursor {};2]
+    actors: [bxr.interact.Actor;2] = [bxr.interact.Actor {};2]
+    entities: Vec<bxr.Entity> = []
+    event: u32 = 0
+    code: u32 = 0
+    action_hand: u32 = 0
+    floor: PlaneSample = PlaneSample {}
+    surfaces: Vec<PlaneSample> = []
+    mapped: u32 = 0
+    using_floor: bool = false
+    target: math.Vec3 = math.Vec3.ZERO
+    pivot: math.Vec3 = math.Vec3.ZERO
+    yaw: f32 = 0.0
+    zoom: f32 = 1.0
+    model_hand: u64 = 2
+    model_origin: math.Vec3 = math.Vec3.ZERO
+    model_rotate: f32 = 0.0
+    grip_origin: math.Vec3 = math.Vec3.ZERO
+    hidden: bool = false
+}
+
+fn Headset.message(mut h: Headset, event: u32, hand: u64, code: u32 = 0) {
+    h.event=event
+    h.code=code
+    h.action_hand=hand.to_u32()
+}
+
+fn Headset.menu(mut h: Headset, open: bool) {
+    h.panel.visible=open
+    h.panel.held=NO_HAND
+    h.panel.reset=true
+}
+
+fn Headset.settings(mut h: Headset,a: [f32]) {
+    h.reach=clamp(a[0],1.5,36.0)
+    h.turn.snap=radians(clamp(a[1],0.0,90.0))
+    h.walk.speed=clamp(a[2],0.0,3.0)
+    h.lift=clamp(a[3],-0.24,0.64)
+    h.snap=clamp(a[4],0.0,0.5)
+    h.align=a[5]>0.0
+    h.tool=uint(a[6],5)
+    h.brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],31),trim:uint(a[9],3)}
+    h.scale=clamp(a[10],0.72,1.35)
+    if h.tool!=2 { h.ruler=0 }
+}
+
+fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
+    let command=uint(a[0],20)
+    if command==0 {
+        g.xr=Headset {}
+        w.rig=bxr.input.Rig {}
+        g.view=0
+        g.preview=false
+        g.dirty=true
+        return 0
+    }
+    if command==1 { g.xr.reset=true }
+    if command==2 { g.xr.menu(a[1]!=0.0) }
+    if command is 3 | 4 | 5 {
+        if command==5 && !g.xr.ar { return INVALID }
+        g.view=if command==3 {0} else if command==4 {3} else {4}
+        g.xr.hold=Hold {}
+        g.xr.ruler=0
+        g.xr.hidden=false
+        g.xr.reset=true
+        g.preview=false
+    }
+    if command==6 && g.view==3 { g.xr.yaw+=radians(a[1]); g.anchor_model() }
+    if command==7 && g.view==3 {
+        g.mini=clamp(g.mini*a[1],0.018,0.27)
+        g.anchor_model()
+    }
+    if command==8 {
+        g.xr.surfaces.clear()
+        g.dirty=true
+    }
+    if command==9 { g.xr.panel.reset=true }
+    if command==10 { g.xr.ruler=0 }
+    if command==11 {
+        a[0]=g.xr.floor.half.x*2.0
+        a[1]=g.xr.floor.half.y*2.0
+        a[2]=g.xr.mapped.to_f32()
+        a[3]=g.xr.surfaces.len().to_f32()
+        if g.xr.floor.id==0 { return INVALID }
+    }
+    if command==12 {
+        if g.view!=4 || g.xr.floor.id==0 {return INVALID}
+        g.xr.using_floor=true
+        g.xr.reset=true
+    }
+    if command==13 { g.xr.using_floor=false; g.xr.reset=true }
+    if command==14 && g.view==3 {
+        g.xr.target.y=clamp(g.xr.target.y+a[1],0.18,1.68)
+        g.anchor_model()
+    }
+    if command==15 { g.xr.hidden=a[1]>0.0 }
+    if command==16 {
+        let v=g.plan.find_piece(g.selected)
+        if v is .None {return NO_PIECE}
+        g.xr.tool=4
+        g.xr.menu(false)
+    }
+    0
+}
+
+fn Game.anchor_model(mut g: Game) {
+    g.anchor.rot=math.Quat.from_rotation_y(g.xr.yaw)
+    let scale=if g.view==3 {g.mini} else {1.0f32}
+    g.anchor.pos=g.xr.target.sub(g.anchor.rot.mul_vec3(g.xr.pivot.scale(scale)))
+    if g.view==3 {
+        let v=g.anchor.rot.conjugate().mul_vec3(g.xr.model_origin.sub(g.xr.target))
+        g.cut=if v.x>0.18 {2u32} else if v.x< -0.18 {8} else {0}
+        g.cut=g.cut | if v.z>0.18 {4u32} else if v.z< -0.18 {1} else {0}
+    }
+    g.dirty=true
+}
+
+fn Game.center_model(mut g: Game,head: bxr.input.Pose) {
+    let h=bxr.input.heading(head)
+    let level=math.Quat.from_rotation_y(h)
+    g.xr.yaw=h
+    g.xr.model_origin=head.pos
+    let r=g.plan.rooms[g.room.to_u64()]
+    if g.view==3 {
+        let x0=r.x-r.w*0.5
+        let x1=r.x+r.w*0.5
+        let z0=r.z-r.d*0.5
+        let z1=r.z+r.d*0.5
+        for b in g.plan.rooms {
+            x0=std.f32.min(x0,b.x-b.w*0.5)
+            x1=std.f32.max(x1,b.x+b.w*0.5)
+            z0=std.f32.min(z0,b.z-b.d*0.5)
+            z1=std.f32.max(z1,b.z+b.d*0.5)
+        }
+        g.xr.yaw-=radians(19.0)
+        g.mini=clamp(1.04/std.f32.max(x1-x0,z1-z0),0.018,0.193)
+        g.xr.target=head.pos.add(level.mul_vec3(xyz(0.0,-0.51,-0.878)))
+        g.xr.pivot=xyz((x0+x1)*0.5,0.0,(z0+z1)*0.5)
+    } else if g.view==4 {
+        g.xr.pivot=xyz(r.x,0.0,r.z)
+        let floor=g.xr.floor
+        if g.xr.using_floor && floor.id!=0 {
+            g.xr.target=floor.pose.pos
+            g.xr.yaw=bxr.input.heading(floor.pose)
+        } else {
+            if g.plan.find_piece(g.selected) is .Some(v) { g.xr.pivot=xyz(r.x+v.x,0.0,r.z+v.z) }
+            g.xr.target=head.pos.add(level.mul_vec3(xyz(0.0,0.0,-1.86)))
+            g.xr.target.y=if floor.id!=0 {floor.pose.pos.y} else {0.0}
+        }
+    }
+    g.anchor_model()
+}
+
+fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    if f.mode==bxr.abi.MODE_FLAT {
+        if g.xr.active {
+            g.xr=Headset {}
+            w.rig=bxr.input.Rig {}
+            g.preview=false
+            g.dirty=true
+        }
+        return
+    }
+    if !g.xr.active {
+        g.xr.active=true
+        g.xr.ar=f.mode==bxr.abi.MODE_AR
+        g.xr.reset=true
+        g.view=if g.xr.ar {4} else {0}
+        g.grid=false
+        g.guides=true
+        g.inspecting=false
+    }
+    if !g.xr.reset { return }
+    g.xr.reset=false
+    g.xr.menu(g.xr.panel.visible)
+    g.xr.hold=Hold {}
+    g.xr.model_hand=2
+    g.preview=false
+    g.dirty=true
+    w.rig=bxr.input.Rig {}
+    if g.view is 3 | 4 {
+        g.center_model(f.head)
+    } else {
+        let r=g.plan.rooms[g.room.to_u64()]
+        let pos=g.plan.start_position(g.room)
+        let face=bxr.input.heading_of(xyz(r.x-pos.x,0.0,r.z-pos.z))
+        w.rig.stand(f.head,xyz(pos.x,g.xr.lift,pos.z),face)
+    }
+}
+
+fn Game.model_point(g: Game,world: math.Vec3) -> math.Vec3 {
+    if g.view!=3 && g.view!=4 { return world }
+    let p=g.anchor.rot.conjugate().mul_vec3(world.sub(g.anchor.pos))
+    if g.view==3 { p.scale(1.0/g.mini) } else { p }
+}
+
+fn Game.world_point(g: Game,model: math.Vec3) -> math.Vec3 {
+    if g.view==3 { return g.anchor.point(model.scale(g.mini)) }
+    if g.view==4 { return g.anchor.point(model) }
+    model
+}

@@ -49,6 +49,7 @@ pub fn bxr_frame(
     let (lease, s) = open(h)
     let f = bxr.input.Frame.decode(input)
     // The host draws and listens from the poses this puts back.
+    s.game.prepare_xr(mut s.world,f)
     s.world.rig.apply(mut f)
     bxr.input.write_views(f, mut input)
     s.world.begin()
@@ -59,6 +60,7 @@ pub fn bxr_frame(
     out[18] = s.game.draw_id
     out[19] = s.game.revision
     out[20] = s.world.dropped().to_u32()
+    if s.game.xr.active { s.game.xr.write(mut out,s.game.view,s.game.room,s.game.selected) }
     close(move lease, move s)
 }
 

@@ -1,0 +1,188 @@
+namespace maison
+
+fn Game.aim(g: Game,w: bxr.World,a: bxr.interact.Actor) -> Cursor {
+    let ray=a.aim
+    let dir=ray.forward()
+    let point=Cursor { length:std.f32.min(g.xr.reach,1.51) }
+    if w.pick(ray.pos,dir,g.xr.reach) is .Some(hit) {
+        let i=hit.entity.slot.to_u64()
+        if i<g.drawing.owners.len() {
+            point.id=g.drawing.owners[i]
+            point.length=hit.distance
+        }
+    } else if g.view==4 && dir.y< -0.05 {
+        let d=(g.anchor.pos.y-ray.pos.y)/dir.y
+        if d>0.0 && d<g.xr.reach { point.length=d; point.id=SURFACE_ID+g.room*8+4 }
+    }
+    point.target=ray.pos.add(dir.scale(point.length))
+    point
+}
+
+/// Direct grabs use the oriented box of the piece instead of individual decorative meshes.
+fn Game.near_piece(g: Game,p: math.Vec3) -> u32 {
+    let hand=g.model_point(p)
+    let radius=if g.view==3 {0.019/g.mini} else {0.087f32}
+    let best=radius
+    let found=0u32
+    for v in g.plan.pieces {
+        if g.view==4 && (v.room!=g.room || (v.original && v.id!=g.selected)) { continue }
+        let r=g.plan.rooms[v.room.to_u64()]
+        let t=radians(v.angle)
+        let x=hand.x-r.x-v.x
+        let z=hand.z-r.z-v.z
+        let dx=(x*std.f32.cos(t)-z*std.f32.sin(t)).abs()-v.w*0.5
+        let dz=(x*std.f32.sin(t)+z*std.f32.cos(t)).abs()-v.d*0.5
+        let dy=(hand.y-v.y-v.h*0.5).abs()-v.h*0.5
+        let margin=std.f32.max(dx,std.f32.max(dy,dz))
+        if margin<best { best=margin;found=v.id }
+    }
+    found
+}
+
+fn Game.take(mut g: Game,k: u64,id: u32,near: bool) {
+    if g.before { return }
+    let .Some(v)=g.plan.find_piece(id) else { return }
+    let a=g.xr.actors[k]
+    let cursor=g.xr.cursor[k]
+    let hit=if near {a.pinch} else {cursor.target}
+    let _=g.select_id(v.id)
+    g.xr.message(3,k)
+    if v.locked || g.plan.complete || g.plan.mode==SHOWCASE { return }
+    let heading=bxr.input.heading(a.grip)
+    g.xr.hold=Hold {
+        hand:k,near,squeeze:a.grab.down && !a.select.down,start:v,reach:cursor.length,
+        point:g.model_point(hit),level:hit.y,heading
+    }
+}
+
+fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    let hold=g.xr.hold
+    let k=hold.hand
+    let a=g.xr.actors[k]
+    let second=g.xr.actors[1-k]
+    let h=g.xr.tracker.hands[k]
+    let button=if hold.squeeze {h.grab} else {h.select}
+    if button.up || !button.held || !h.live {
+        let commit=hold.changed && !button.cancelled && h.live && g.preview
+        let args=[0.0f32;16]
+        let code=g.perform(mut w,if commit {32} else {31},mut args)
+        if commit { g.xr.message(2,k,code) }
+        g.xr.hold=Hold {}
+        return
+    }
+    if !a.active || button.unsure() { return }
+    let dt=clamp(f.dt,0.0,0.06)
+    let dest=a.pinch
+    if !hold.near {
+        let dir=a.aim.forward()
+        let distance=hold.reach
+        if dir.y< -0.115 && hold.level<a.aim.pos.y-0.03 {
+            distance=(hold.level-a.aim.pos.y)/dir.y
+        }
+        hold.offset=clamp(hold.offset+a.stick.y*dt*1.41,-g.xr.reach,g.xr.reach)
+        distance=clamp(distance+hold.offset,0.12,g.xr.reach)
+        dest=a.aim.pos.add(dir.scale(distance))
+        g.xr.cursor[k]=Cursor {id:hold.start.id,length:distance,target:dest}
+    }
+    let start=hold.start
+    let angle=start.angle
+    hold.turning+=a.stick.x*dt*91.0
+    if second.active && (second.grab.held || second.select.held) {
+        let across=second.pinch.sub(a.pinch)
+        if !hold.both {
+            hold.span=std.f32.max(0.11,across.length()/hold.scale)
+            hold.bearing=bxr.input.heading_of(across)
+            hold.both=true
+        }
+        let bearing=bxr.input.heading_of(across)
+        hold.turning+=degrees(bxr.input.wrap_angle(bearing-hold.bearing))
+        hold.bearing=bearing
+        hold.scale=clamp(across.length()/hold.span,0.38,2.9)
+    } else {
+        hold.both=false
+        let change=bxr.input.wrap_angle(bxr.input.heading(a.grip)-hold.heading)
+        if hold.near || hold.squeeze { angle+=degrees(change) }
+    }
+    angle+=hold.turning
+    if g.xr.snap>0.0 { angle=round_to(angle,5.0) }
+    angle=std.f32.rem_euclid(angle+180.0,360.0)-180.0
+    let delta=g.model_point(dest).sub(hold.point)
+    if !hold.changed && delta.length()<0.028 && (angle-start.angle).abs()<4.9 && (hold.scale-1.0).abs()<0.016 { return }
+    let elevation=if start.mount()==2 || start.mount()==3 {std.f32.max(0.0,start.y+delta.y)} else {-1.0f32}
+    let args=[start.x+delta.x,start.z+delta.z,angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},start.w*hold.scale,start.h*hold.scale,start.d*hold.scale,elevation,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    let was_bad=g.invalid
+    g.xr.code=g.perform(mut w,30,mut args)
+    if g.xr.code!=0 && was_bad==0 {w.haptic(k.to_u32(),0.235,19.0)}
+    hold.changed=true
+    g.xr.hold=hold
+}
+
+fn Game.move_model(mut g: Game,k: u64) {
+    let a=g.xr.actors[k]
+    if !a.active || !a.grab.held {
+        g.xr.model_hand=2
+        return
+    }
+    let yaw=bxr.input.heading(a.grip)
+    if g.xr.model_hand==2 {
+        g.xr.model_hand=k
+        g.xr.grip_origin=a.pinch
+        g.xr.model_rotate=yaw
+    }
+    let delta=a.pinch.sub(g.xr.grip_origin)
+    g.xr.target=g.xr.target.add(delta)
+    g.xr.yaw+=bxr.input.wrap_angle(yaw-g.xr.model_rotate)
+    g.xr.model_rotate=yaw
+    g.xr.grip_origin=a.pinch
+    g.anchor_model()
+}
+
+fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    if g.xr.hold.hand<2 || g.xr.panel.held<2 || g.xr.model_hand<2 { return }
+    let left=g.xr.actors[0]
+    let right=g.xr.actors[1]
+    let dt=clamp(f.dt,0.0,0.05)
+    if g.view==3 {
+        if left.stick.length()>0.2 || right.stick.length()>0.2 {
+            g.xr.yaw+=right.stick.x*dt*1.529
+            g.xr.target.y=clamp(g.xr.target.y+left.stick.y*dt*0.5,0.19,1.6)
+            g.mini=clamp(g.mini*(1.0+right.stick.y*dt),0.018,0.27)
+            g.xr.model_origin=f.head.pos
+            g.anchor_model()
+        }
+        return
+    }
+    if g.view==4 || g.xr.ar {return}
+    let turn=g.xr.turn.step(mut w.rig,right.stick.x,f.head.pos,dt)
+    if turn.abs()>0.005 { g.xr.panel.reset=true }
+    if g.xr.walk.speed<=0.0 { return }
+    let initial=w.rig.pos
+    let speed=g.xr.walk.step(mut w.rig,left.stick,f.head,dt)
+    if speed<0.0001 { return }
+    let shift=w.rig.pos.sub(initial)
+    let at=g.plan.advance(f.head.pos,shift.x,shift.z)
+    w.rig.pos=initial.add(at.sub(f.head.pos))
+    let room=g.plan.walkable(at.x,at.z)
+    let before=g.room
+    g.enter_room(room)
+    if g.room!=before {g.xr.message(9,0)}
+}
+
+fn Game.jump(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,target: math.Vec3) {
+    if g.xr.ar {
+        g.xr.message(7,k,SEALED)
+        return
+    }
+    let room=g.plan.walkable(target.x,target.z)
+    if room==0 {g.xr.message(7,k,COLLISION); return}
+    g.enter_room(room)
+    g.view=0
+    g.xr.ruler=0
+    let speed=g.xr.walk.speed
+    g.xr.walk=bxr.interact.Walk.new()
+    g.xr.walk.speed=speed
+    w.rig.stand(f.head,xyz(target.x,g.xr.lift,target.z),bxr.input.heading(f.head))
+    g.xr.panel.reset=true
+    g.xr.message(7,k)
+    g.dirty=true
+}

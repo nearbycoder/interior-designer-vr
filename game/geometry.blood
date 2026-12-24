@@ -159,4 +159,5 @@ fn materials(mut w: bxr.World) {
     let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
     let _ = w.material(bxr.Material { shade: 4, params: math.Vec4.new(0.25,0.009,6.0,15.0), opacity: 0.48 })
     let _ = w.material(bxr.Material { shade: 0, texture: 3, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, opacity: 0.52 })
+    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(3.1), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 12, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
 }

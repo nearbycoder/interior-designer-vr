@@ -157,6 +157,10 @@ void main() {
   v_param = i_scale.w;
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
+#if SHADE == UNLIT
+  if(m_info.z==2.)gl_Position.z=-gl_Position.w*0.987;
+  if(m_params.w==9.)gl_Position.z=-gl_Position.w*0.994;
+#endif
   v_color = m_color * i_tint;
 #if SHADE == LIT
   design_world=world;
@@ -217,7 +221,7 @@ void main() {
   v_light = light * light;
   v_uv = vec2(floor(a_uv.y / 256.0), mod(a_uv.y, 256.0)) / 255.0;
 #elif defined(NEEDS_UV)
-  v_uv = a_uv;
+  v_uv = m_info.z==2. ? vec2(a_uv.x,1.-a_uv.y) : a_uv;
 #endif
 #ifdef GORE
 ${GORE_VERTEX_MAIN}

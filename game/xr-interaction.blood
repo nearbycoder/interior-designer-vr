@@ -1,0 +1,124 @@
+namespace maison
+
+fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
+    let cursor=g.xr.cursor[k]
+    let id=cursor.id
+    let target=g.model_point(cursor.target)
+    let tool=g.xr.tool
+    if tool==5 && g.view==4 {
+        let result=g.xr.test_surface(f,k,true)
+        if result==0 { g.dirty=true }
+        g.xr.message(8,k,result)
+        return
+    }
+    if tool==2 && id!=0 {
+        if g.xr.ruler!=1 {
+            g.xr.a=target
+            g.xr.b=target
+            g.xr.ruler=1
+        } else {
+            g.xr.b=target
+            g.xr.ruler=2
+        }
+        g.xr.message(6,k)
+        return
+    }
+    if tool==4 && id!=0 && g.selected!=0 {
+        if g.plan.find_piece(g.selected) is .Some(v) {
+            let r=g.plan.rooms[v.room.to_u64()]
+            let args=[target.x-r.x,target.z-r.z,v.angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},0.0,0.0,0.0,-1.0,0.0]
+            let status=g.edit(11,args)
+            g.xr.message(2,k,status)
+            if status==0 { g.xr.tool=0 }
+        }
+        return
+    }
+    if tool==3 {
+        if id>=SURFACE_ID && (id-SURFACE_ID)%8==4 {g.jump(mut w,f,k,target)}
+        else { g.xr.message(7,k,NO_SPACE) }
+        return
+    }
+    if id==0 { return }
+    if id>=SURFACE_ID {
+        let side=(id-SURFACE_ID)%8
+        let room=(id-SURFACE_ID)/8
+        if room>=g.plan.rooms.len().to_u32() {return}
+        if tool==1 && g.view!=4 {
+            let brush=g.xr.brush
+            let args=[side.to_f32(),brush.color.to_f32(),brush.finish.to_f32(),brush.trim.to_f32()]
+            g.enter_room(room+1)
+            let status=g.edit(20,args)
+            g.xr.message(8,k,status)
+        } else if side==4 && g.view==0 {
+            g.jump(mut w,f,k,target)
+        } else {
+            g.enter_room(room+1)
+            let _=g.select_id(0)
+            g.xr.message(9,k)
+        }
+        return
+    }
+    if tool==1 {
+        let .Some(v)=g.plan.find_piece(id) else { return }
+        let _=g.select_id(id)
+        let brush=g.xr.brush
+        let args=[brush.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),brush.finish.to_f32(),v.kelvin.to_f32(),v.power.to_f32()]
+        let status=g.edit(14,args)
+        g.xr.message(8,k,status)
+        return
+    }
+    g.take(k,id,false)
+}
+
+fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    g.xr.event=0
+    g.xr.code=0
+    g.xr.tracker.update(f)
+    g.xr.actors=bxr.interact.actors(g.xr.tracker,f)
+    g.xr.map_room(f)
+    for k in 0..2u64 {
+        let a=g.xr.actors[k]
+        g.xr.cursor[k]=if a.active { g.aim(w,a) } else { Cursor {} }
+        if a.active && g.xr.tool==5 && g.view==4 {
+            let _=g.xr.test_surface(f,k,false)
+        }
+    }
+    g.xr.panel_input(f)
+    if g.xr.event==1 || g.xr.event==5 || g.xr.panel.held<2 { return }
+    if g.xr.hold.hand<2 { g.holding(mut w,f); return }
+    if g.xr.model_hand<2 { g.move_model(g.xr.model_hand); return }
+    g.locomotion(mut w,f)
+    let primary=g.xr.tracker.primary()
+    if g.xr.ruler==1 && g.xr.cursor[primary].id!=0 && !g.xr.cursor[primary].panel {
+        g.xr.b=g.model_point(g.xr.cursor[primary].target)
+    }
+    for k in 0..2u64 {
+        let a=g.xr.actors[k]
+        let cursor=g.xr.cursor[k]
+        let down=f.hands[k].buttons & bxr.abi.BTN_PRIMARY != 0
+        let click=down && !g.xr.pressed[k]
+        g.xr.pressed[k]=down
+        if click {
+            if k==0 {
+                g.view=if g.view==3 {if g.xr.ar {4} else {0}} else {3}
+                g.xr.reset=true
+                g.xr.message(10,k)
+            } else {
+                let result=g.history(false)
+                g.xr.message(2,k,result)
+            }
+            return
+        }
+        if !a.active || cursor.panel || !(a.select.down || a.grab.down) { continue }
+        if g.xr.tool==0 && a.grab.down {
+            let near=g.near_piece(a.pinch)
+            if near!=0 { g.take(k,near,true); return }
+            if g.view==3 && (cursor.id==0 || cursor.id>=SURFACE_ID) {
+                g.move_model(k)
+                return
+            }
+        }
+        g.touch_surface(mut w,f,k)
+        return
+    }
+}

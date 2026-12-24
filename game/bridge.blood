@@ -17,10 +17,8 @@ fn safe_project(p: Plan) -> bool {
     for goal in p.needs { if goal.tag > 16 || goal.count == 0 || goal.count > 50 { return false } }
     for i in 0..p.pieces.len() {
         let v = p.pieces[i]
-        if v.sku >= FAMILY_COUNT * 64 || v.room.to_u64() >= p.rooms.len() || v.id == 0 || v.id >= p.next ||
-            v.finish >= FINISH_COUNT || v.color > 0xffffff || v.accent > 0xffffff || v.metal > 0xffffff ||
-            v.w < 0.02 || v.w > 16.0 || v.d < 0.01 || v.d > 16.0 || v.h < 0.01 || v.h > 6.0 || v.angle.abs() > 7200.0 ||
-            v.kelvin < 1800 || v.kelvin > 7000 || v.power > 100 || v.price > 50000 { return false }
+        if !sane_piece(v) || v.room.to_u64() >= p.rooms.len() || v.id == 0 || v.id >= p.next ||
+            v.price > 50000 || v.group >= p.next { return false }
         if !p.rooms[v.room.to_u64()].contains(v) { return false }
         for j in 0..i { if p.pieces[j].id == v.id { return false } }
     }
@@ -28,6 +26,8 @@ fn safe_project(p: Plan) -> bool {
 }
 
 fn Game.restore_json(mut g: Game, kind: u32, source: str) -> u32 {
+    if kind==4 { return g.arrange(source) }
+    if kind>4 { return INVALID }
     if kind == 2 {
         let f = std.json.decode<Firm>(source) catch { _ => return INVALID }
         if f.studio > 3 || f.designs > 50 || f.team > 7 || f.cash > 1000000000 || f.reputation > 100000000 ||
@@ -160,15 +160,19 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         a[8] = tier(v.sku).to_f32()
         return 0
     }
-    if op >= 10 && op <= 26 { return g.edit(op,a) }
+    if op >= 10 && op <= 28 { return g.edit(op,a) }
     if op == 30 {
-        if g.before || g.plan.complete { return SEALED }
+        if g.before || g.plan.complete || g.plan.mode == SHOWCASE { return SEALED }
         let .Some(v) = g.plan.find_piece(g.selected) else { return NO_PIECE }
         if v.locked { return LOCKED }
+        let prev=v
         transform(g.plan,mut v,a)
         g.preview = true
         g.ghost = v
-        g.invalid = g.plan.valid(v)
+        if prev.group!=0 || prev.support() {
+            let test_plan=g.plan.clone()
+            g.invalid=test_plan.replace(test_plan.index(v.id),v)
+        } else { g.invalid = g.plan.valid(v) }
         g.dirty = true
         a[0] = v.x
         a[1] = v.z
@@ -193,6 +197,9 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         return g.commit(move p,ghost.id,ghost.room,0)
     }
     if op == 33 { return g.drawing.hit(w,mut a) }
+    if op>=50 && op<=52 { return g.navigate(op,mut a) }
+    if op==60 { g.xr.settings(a); return 0 }
+    if op==61 { return g.xr_action(mut w,mut a) }
     if op == 40 {
         let status = g.settle()
         if status == 0 { g.touch() }

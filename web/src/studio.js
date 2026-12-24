@@ -3,8 +3,8 @@ import { Experience } from '../../host/core.js'
 export const OP = Object.freeze({
   status:0, begin:1, select:2, room:3, undo:4, redo:5, before:6, view:7, sample:8, info:9,
   buy:10, move:11, remove:12, copy:13, finish:14, lock:15, substitute:16,
-  paint:20, opening:21, resize:22, extend:23, demolish:24, clear:25, role:26,
-  preview:30, cancel:31, drop:32, hit:33, present:40, invest:41, withdraw:42
+  paint:20, opening:21, resize:22, extend:23, demolish:24, clear:25, role:26, link:27, unlink:28,
+  preview:30, cancel:31, drop:32, hit:33, present:40, invest:41, withdraw:42, walk:50, teleport:51, arrival:52, comfort:60, xr:61
 })
 
 export const messages = [
@@ -20,7 +20,7 @@ const SIZE = 512000
 /** The only interface between the editor and the simulation. All edits go through Blood. */
 export class Studio {
   static async load(source=fetch('maison.wasm')) {
-    return new Studio(await Experience.load(source))
+    return new Studio(source instanceof WebAssembly.Module?Experience.of(source):await Experience.load(source))
   }
   constructor(x) {
     this.x=x

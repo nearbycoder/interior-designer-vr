@@ -25,6 +25,7 @@ struct Game {
     anchor: bxr.input.Pose = bxr.input.Pose.IDENTITY
     mini: f32 = 0.105
     draw_id: u32 = 0
+    xr: Headset = Headset {}
 }
 
 fn setup(mut w: bxr.World) -> Game {
@@ -37,6 +38,14 @@ fn setup(mut w: bxr.World) -> Game {
 
 fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if g.dirty { g.draw(mut w) }
+    if g.xr.active {
+        g.xr_frame(mut w,f)
+        if g.dirty { g.draw(mut w) }
+        g.xr.tools(mut w,g.view,g.mini,g.anchor)
+        if g.xr.event!=0 {
+            w.haptic(g.xr.action_hand,if g.xr.code==0 {0.21} else {0.42},if g.xr.code==0 {21.0} else {48.0})
+        }
+    }
 }
 
 test "a room survives a JSON round trip" {

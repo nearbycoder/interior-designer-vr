@@ -192,18 +192,14 @@ fn carried(v: Piece, b: Piece) -> bool {
 
 fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
     let prev = p.pieces[i]
-    let t = radians(v.angle-prev.angle)
     for j in 0..p.pieces.len() {
         let other = p.pieces[j]
-        if j == i || !carried(prev,other) { continue }
-        let x = other.x-prev.x
-        let z = other.z-prev.z
-        other.x = v.x+x*std.f32.cos(t)+z*std.f32.sin(t)
-        other.z = v.z-x*std.f32.sin(t)+z*std.f32.cos(t)
-        other.y = v.y+v.h+0.002
-        other.angle += v.angle-prev.angle
-        other.room = v.room
-        p.pieces[j] = other
+        if j == i || !(together(prev,other) || carried(prev,other)) { continue }
+        if other.locked { return LOCKED }
+        let moved=accompany(prev,v,other)
+        if moved.mount()==2 { moved.on_wall(p.rooms[v.room.to_u64()],p.rooms[v.room.to_u64()].nearest(moved.x,moved.z)) }
+        if moved.mount()==3 { moved.y=p.rooms[v.room.to_u64()].h-moved.h }
+        p.pieces[j] = moved
     }
     p.pieces[i] = v
     p.check_room(v.room)
@@ -270,6 +266,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
             13 => {
                 if !p.tier_ok(g.firm,v.sku) { return LOCKED }
                 v.id = 0
+                v.group = 0
                 v.price = piece(v.sku).price
                 v.original = false
                 let x = v.x+v.span(0.0)*2.0+0.04
@@ -308,6 +305,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                 next.z = v.z
                 next.angle = v.angle
                 next.id = v.id
+                next.group = v.group
                 next.y = next.default_height(p.rooms[room])
                 if next.mount() == 2 { next.on_wall(p.rooms[room],p.rooms[room].nearest(v.x,v.z)) }
                 if next.mount() == 4 { p.rest(mut next) }
@@ -367,6 +365,23 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         selected = 0
     } else if op == 26 {
         p.rooms[room].use_id = uint(a[0],10)
+    } else if op==27 || op==28 {
+        let .Some(v)=p.find_piece(g.selected) else { return NO_PIECE }
+        if op==28 && v.group==0 { return UNCHANGED }
+        let grouped=uint(a[0],16000000)
+        if op==27 {
+            let .Some(other)=p.find_piece(grouped) else { return NO_PIECE }
+            if other.room!=v.room || v.id==other.id { return INVALID }
+        }
+        let group=if v.group!=0 {v.group} else {v.id}
+        for i in 0..p.pieces.len() {
+            let b=p.pieces[i]
+            if b.room!=v.room { continue }
+            if (op==27 && (b.id==grouped || b.id==v.id)) || (op==28 && b.group==group) {
+                if b.locked { return LOCKED }
+                p.pieces[i].group=if op==27 {group} else {0}
+            }
+        }
     } else { return INVALID }
     g.commit(move p,selected,now,hours)
 }

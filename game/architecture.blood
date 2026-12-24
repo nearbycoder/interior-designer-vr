@@ -136,6 +136,10 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
     w.env.rooms[0] = bxr.Room {center:d.root.point(xyz(r.x,r.h*0.5,r.z).scale(d.scale)),half:xyz(r.w,r.h,r.d).scale(d.scale*0.5)}
     w.env.rooms[7].half = xyz(d.scale,if show_ghost {1.0} else {0.0},r.sides[1].opening.to_f32())
     w.env.rooms[6].center = xyz(r.sides[0].opening.to_f32(),r.sides[2].opening.to_f32(),r.sides[3].opening.to_f32())
+    let held=Piece {}
+    if show_ghost {
+        if plan.find_piece(ghost.id) is .Some(found) { held=found }
+    }
     for i in 0..plan.rooms.len() {
         let idx = i.to_u32()
         if idx!=focus && view is 1 | 4 | 6 { continue }
@@ -143,7 +147,7 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
         d.simple = idx != focus || view is 2 | 3
         if view!=4 { d.shell(mut w,b,idx,view,grid) }
         for original in plan.pieces {
-            let v = if show_ghost && original.id==ghost.id { ghost } else { original }
+            let v = if !show_ghost { original } else if original.id==ghost.id { ghost } else { accompany(held,ghost,original) }
             if v.room != idx { continue }
             if view==4 && v.original && v.id!=selected { continue }
             if (view is 1 | 2 | 3) && v.mount()==2 {
@@ -179,6 +183,10 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
         }
         if g.before { g.drawing.compose(mut w,g.start,g.room,view,0,false,false,g.ghost,false) }
         else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0) }
+    }
+    if g.xr.active {
+        if view==4 {g.xr.paint_surfaces(mut w)}
+        g.xr.build(mut w)
     }
     g.dirty = false
     g.draw_id += 1

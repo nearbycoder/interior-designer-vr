@@ -1,0 +1,173 @@
+namespace maison
+
+fn XRPanel.position(mut panel: XRPanel,f: bxr.input.Frame,scale: f32) {
+    panel.hand=NO_HAND
+    panel.w=if panel.visible {STUDIO_W*scale} else {0.265*scale}
+    panel.h=if panel.visible {STUDIO_H*scale} else {0.075*scale}
+    let distance=f.head.pos.sub(panel.pose.pos).length()
+    if !panel.visible || distance>2.45 || distance<0.22 { panel.reset=true }
+    if !panel.reset { return }
+    panel.reset=false
+    let yaw=bxr.input.heading(f.head)
+    let offset=if panel.visible {xyz(-0.485,-0.08,-1.079)} else {xyz(-0.344,-0.329,-0.802)}
+    let q=math.Quat.from_rotation_y(yaw)
+    panel.pose=bxr.input.Pose {
+        pos:f.head.pos.add(q.mul_vec3(offset)),
+        rot:q.mul(orientation(24.0,if panel.visible {-4.0} else {-18.0},0.0))
+    }
+}
+
+fn XRPanel.intersect(panel: XRPanel, a: bxr.interact.Actor) -> Option<Cursor> {
+    let inv=panel.pose.rot.conjugate()
+    let dir=inv.mul_vec3(a.aim.forward())
+    let o=inv.mul_vec3(a.aim.pos.sub(panel.pose.pos))
+    if dir.z >= -0.001 || o.z<=0.0 { return .None }
+    let distance= -o.z/dir.z
+    if distance>3.5 { return .None }
+    let p=o.add(dir.scale(distance))
+    let u=0.5+p.x/panel.w
+    let v=0.5-p.y/panel.h
+    if u<0.0 || u>1.0 || v<0.0 || v>1.0 { return .None }
+    .Some(Cursor { target:panel.pose.point(p), length:distance, panel:true, u,v })
+}
+
+fn Headset.panel_input(mut h: Headset,f: bxr.input.Frame) {
+    h.panel.position(f,h.scale)
+    if h.panel.held<2 {
+        let a=h.actors[h.panel.held]
+        if !a.active || !a.grab.held { h.panel.held=NO_HAND }
+        else { h.panel.pose=a.grip.compose(h.panel.relative) }
+        return
+    }
+    let primary=h.tracker.primary()
+    for j in 0..2u64 {
+        let k=if j==0 {1-primary} else {primary}
+        let a=h.actors[k]
+        if !a.active { continue }
+        if h.tracker.hands[k].menu.down {
+            h.menu(!h.panel.visible)
+            h.message(5,k)
+            return
+        }
+        if h.hold.hand!=NO_HAND || h.model_hand!=NO_HAND { continue }
+        if h.panel.intersect(a) is .Some(point) {
+            h.cursor[k]=point
+            h.panel.hand=k
+            h.panel.u=point.u
+            h.panel.v=point.v
+            if a.select.down {
+                if h.panel.visible { h.message(1,k) }
+                else { h.menu(true); h.message(5,k) }
+                return
+            }
+            if a.grab.down && h.panel.visible {
+                h.panel.held=k
+                h.panel.relative=a.grip.relative(h.panel.pose)
+                return
+            }
+        }
+    }
+}
+
+/// A panel and a small set of reusable tool meshes. Handles are regenerated after
+/// an actual layout rebuild. Head and hand motion otherwise touch only transforms.
+fn Headset.shape(mut h: Headset,mut w: bxr.World,mesh: u32,material: u32) {
+    let e=w.spawn(bxr.MeshId {raw:mesh},bxr.MaterialId {raw:material},math.Vec3.ZERO)
+    w.set_pickable(e,false)
+    w.set_shown(e,false)
+    h.entities.push(e)
+}
+
+fn Headset.build(mut h: Headset,mut w: bxr.World) {
+    h.entities.clear()
+    h.shape(mut w,QUAD,PANEL)
+    for _ in 0..2u64 {
+        h.shape(mut w,STEM,MARK)
+        h.shape(mut w,BALL,LASER)
+        h.shape(mut w,BALL,MARK)
+        h.shape(mut w,ROD,23)
+    }
+    h.shape(mut w,STEM,MARK)
+    h.shape(mut w,BALL,MARK)
+    h.shape(mut w,BALL,MARK)
+    h.shape(mut w,ROD,5)
+    h.shape(mut w,STEM,8)
+    h.shape(mut w,ROD,h.brush.finish)
+    h.shape(mut w,BLOCK,h.brush.finish)
+}
+
+fn Headset.show(h: Headset,mut w: bxr.World,index: u64,p: math.Vec3,q: math.Quat,size: math.Vec3,col: u32) {
+    let e=h.entities[index]
+    w.set_pos(e,p)
+    w.set_rot(e,q)
+    w.set_scale(e,size)
+    w.set_color(e,tint(col))
+    w.set_shown(e,true)
+}
+
+fn Headset.line(h: Headset,mut w: bxr.World,index: u64,a: math.Vec3,b: math.Vec3,width: f32,color: u32) {
+    let delta=b.sub(a)
+    if delta.length_sq()<0.00001 { return }
+    h.show(mut w,index,a.lerp(b,0.5),math.Quat.from_rotation_arc(math.Vec3.Y,delta),xyz(width,delta.length(),width),color)
+}
+
+fn Headset.tools(h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose) {
+    if h.entities.len()<16 { return }
+    for e in h.entities { w.set_shown(e,false) }
+    if h.hidden { return }
+    let panel=h.panel
+    h.show(mut w,0,panel.pose.pos,panel.pose.rot,xyz(panel.w,panel.h,1.0),0xffffff)
+    for k in 0..2u64 {
+        let a=h.actors[k]
+        if !a.active { continue }
+        let point=h.cursor[k]
+        let at=1+k*4
+        let color=if point.panel {0xeba058u32} else if h.code!=0 {0xe33935} else if point.id>0 {0xffd685} else {0xb2bec7}
+        let origin=a.aim.pos
+        let end=point.target
+        if point.length>0.0 {
+            h.line(mut w,at,origin,end,0.00175,color)
+            let size=clamp(point.length*0.0085,0.006,0.04)
+            h.show(mut w,if point.panel {at+1} else {at+2},end,math.Quat.IDENTITY,math.Vec3.splat(size),color)
+        }
+        if a.kind==bxr.abi.HAND_CONTROLLER {
+            h.show(mut w,at+3,a.grip.pos,a.grip.rot.mul(orientation(0.0,21.0,0.0)),xyz(0.038,0.095,0.046),0x53453f)
+        } else if a.kind==bxr.abi.HAND_TRACKED_HAND && !h.ar {
+            h.show(mut w,at+3,a.pinch,a.grip.rot,xyz(0.016,0.024,0.016),0xb8956a)
+        }
+    }
+    if h.tool==2 && h.ruler>0 {
+        let scale=if view==3 {mini} else {1.0f32}
+        let a=if view is 3 | 4 {anchor.point(h.a.scale(scale))} else {h.a}
+        let b=if view is 3 | 4 {anchor.point(h.b.scale(scale))} else {h.b}
+        h.line(mut w,9,a,b,0.006,0xffb930)
+        h.show(mut w,10,a,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
+        h.show(mut w,11,b,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
+    }
+    let k=h.tracker.primary()
+    let a=h.actors[k]
+    if !a.active || !(h.tool is 1 | 5) { return }
+    let q=a.aim
+    h.line(mut w,12,q.pos,q.point(xyz(0.0,0.0,-0.12)),0.026,0xb17240)
+    h.line(mut w,13,q.point(xyz(0.0,0.0,-0.12)),q.point(xyz(0.082,0.0,-0.209)),0.009,0xcaa66c)
+    w.set_material(h.entities[14],bxr.MaterialId {raw:h.brush.finish})
+    h.show(mut w,14,q.point(xyz(0.0,0.0,-0.209)),q.rot.mul(orientation(0.0,0.0,90.0)),xyz(0.05,0.168,0.05),h.brush.color)
+    let off=h.actors[1-k]
+    if off.active {
+        w.set_material(h.entities[15],bxr.MaterialId {raw:h.brush.finish})
+        h.show(mut w,15,off.aim.point(xyz(0.0,-0.052,-0.144)),off.aim.rot,xyz(0.18,0.129,0.012),h.brush.color)
+    }
+}
+
+fn Headset.write(h: Headset,mut out: [u32],view: u32,room: u32,selected: u32) {
+    out[21]=h.event
+    out[22]=uint(h.panel.u*1024.0,1023)
+    out[23]=uint(h.panel.v*720.0,719)
+    out[25]=h.action_hand
+    out[26]=view | (if h.panel.visible {16u32} else {0}) | (if h.hold.hand<2 {32u32} else {0})
+    out[27]=selected
+    out[28]=h.code
+    out[29]=uint(h.a.sub(h.b).length()*1000.0,1000000)
+    out[30]=room
+    out[31]=h.mapped
+}

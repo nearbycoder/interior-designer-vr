@@ -1,0 +1,114 @@
+/// Locomotion in the model's XZ plane. The gap between adjoining slabs is 12 cm.
+/// A requested position returns one plus its room number, or zero when blocked.
+namespace maison
+
+fn Room.near_side(r: Room,x: f32,z: f32,side: u32) -> f32 {
+    match side {
+        0 => r.d*0.5+z
+        1 => r.w*0.5-x
+        2 => r.d*0.5-z
+        _ => r.w*0.5+x
+    }
+}
+
+fn Piece.obstructs(v: Piece, x: f32,z: f32,rad: f32) -> bool {
+    if v.mount()==1 || v.y>=1.86 || v.h<0.08 { return false }
+    let t=radians(v.angle)
+    let dx=x-v.x
+    let dz=z-v.z
+    let u=(dx*std.f32.cos(t)-dz*std.f32.sin(t)).abs()
+    let w=(dx*std.f32.sin(t)+dz*std.f32.cos(t)).abs()
+    if v.kind()==DOORWAY && u<0.5-rad { return false }
+    if v.kind()==ARCH && u<0.8-rad { return false }
+    let du=std.f32.max(0.0,u-v.w*0.5)
+    let dw=std.f32.max(0.0,w-v.d*0.5)
+    du*du+dw*dw < rad*rad
+}
+
+fn Plan.walkable(p: Plan,x: f32,z: f32,rad: f32 = 0.162) -> u32 {
+    for i in 0..p.rooms.len() {
+        let r=p.rooms[i]
+        let dx=x-r.x
+        let dz=z-r.z
+        if dx.abs()>r.w*0.5+0.061 || dz.abs()>r.d*0.5+0.061 { continue }
+        for j in 0..4u64 {
+            if r.near_side(dx,dz,j.to_u32())>=rad { continue }
+            let s=r.sides[j].opening
+            if !(s is 1 | 3 | 4) || p.neighbor(i,j.to_u32()) is .None { return 0 }
+            let along=if j%2==0 {dx.abs()} else {dz.abs()}
+            if s!=3 && along+rad>if s==4 {0.8f32} else {0.5f32} { return 0 }
+        }
+        for v in p.pieces {
+            if v.room.to_u64()==i && v.obstructs(dx,dz,rad) { return 0 }
+        }
+        return i.to_u32()+1
+    }
+    0
+}
+
+fn Plan.start_position(p: Plan,room: u32) -> math.Vec3 {
+    let r=p.rooms[room.to_u64()]
+    let wide=r.use_id==0 && r.w>7.4
+    let sign=if r.sides[0].opening is 1 | 4 { -1.0f32 } else { 1.0f32 }
+    let x=r.x+sign*r.w*if wide {0.175f32} else {-0.16f32}
+    let z=r.z+sign*(r.d*0.5-0.41)
+    if p.walkable(x,z)!=0 { return xyz(x,0.0,z) }
+    for pass in 1..=25u64 {
+        let step=pass.to_f32()*0.186
+        let n=pass*6
+        for j in 0..n {
+            let a=j.to_f32()*2.0*PI/n.to_f32()
+            let dx=x+step*std.f32.cos(a)
+            let dz=z+step*std.f32.sin(a)
+            if p.walkable(dx,dz)==room+1 { return xyz(dx,0.0,dz) }
+        }
+    }
+    xyz(r.x,0.0,r.z)
+}
+
+/// Substeps keep a fast or delayed frame from tunnelling through a thin wall.
+/// Resolve axes independently to slide along cabinet faces instead of getting stuck.
+fn Plan.advance(p: Plan,pos: math.Vec3,dx: f32,dz: f32) -> math.Vec3 {
+    let next=pos
+    let steps=std.num.max(1u32,uint(std.f32.ceil(std.f32.max(dx.abs(),dz.abs())/0.065),64))
+    let sx=clamp(dx,-3.0,3.0)/steps.to_f32()
+    let sz=clamp(dz,-3.0,3.0)/steps.to_f32()
+    for _ in 0..steps.to_u64() {
+        if p.walkable(next.x+sx,next.z)>0 { next.x+=sx }
+        if p.walkable(next.x,next.z+sz)>0 { next.z+=sz }
+    }
+    next
+}
+
+fn Game.enter_room(mut g: Game,where: u32) {
+    if where==0 || where-1==g.room || g.before { return }
+    g.room=where-1
+    g.selected=0
+    g.preview=false
+    g.touch()
+}
+
+fn Game.navigate(mut g: Game,op: u32,mut a: [f32]) -> u32 {
+    let pos=xyz(a[0],0.0,a[1])
+    if op==50 { pos=g.plan.advance(pos,a[2],a[3]) }
+    if op==52 { pos=g.plan.start_position(g.room) }
+    let where=g.plan.walkable(pos.x,pos.z)
+    if op==51 && where==0 { return COLLISION }
+    if op!=52 { g.enter_room(where) }
+    a[0]=pos.x
+    a[1]=pos.z
+    a[2]=where.to_f32()
+    0
+}
+
+test "walking crosses an open doorway and slides along sealed walls" {
+    let p=Plan {}
+    p.rooms.push(Room {})
+    assert p.append(0,2,1,4.0,false)
+    let pos=p.advance(xyz(0.0,0.0,2.2),0.0,1.6)
+    assert p.walkable(pos.x,pos.z)==2
+    let slide=p.advance(xyz(1.0,0.0,2.2),0.5,1.4)
+    assert slide.x>1.48 && slide.z<2.66
+    p.connect(0,2,0)
+    assert p.walkable(0.0,2.84)==0
+}
