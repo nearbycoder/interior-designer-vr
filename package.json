@@ -10,6 +10,7 @@
     "dev": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs host/xr/*.test.mjs",
     "test:blood": "node tools/blood.mjs test game",
+    "test:rebuild": "node tools/reproduce.mjs",
     "test:native": "node native/check.mjs",
     "test:e2e": "node tests/play.mjs"
   },

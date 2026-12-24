@@ -43,6 +43,7 @@ jobs:
           npm run test:native
           npm test
           node tools/check-site.mjs
+          npm run test:rebuild
       - name: Play on desktop, mobile and emulated headsets
         env:
           CHROME: /usr/bin/google-chrome

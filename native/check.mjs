@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { root, env } from '../tools/blood.mjs'
+import { root, env, buildWasm } from '../tools/blood.mjs'
 import { Studio } from '../web/src/studio.js'
 import { Camera } from '../web/src/camera.js'
 import * as a from '../host/abi.js'
@@ -45,7 +45,7 @@ const warnings=['-std=c11','-O2','-Wall','-Wextra','-Werror','-I'+out,'native/re
 const wasm=join(root,'.build/maison.wasm')
 const library=join(out,process.platform==='darwin'?'libmaison.dylib':'libmaison.so')
 const host=join(out,'replay')
-run('blood',['build','game','--emit','cdylib','--target','wasm32-unknown-unknown','--symbols','-o',wasm])
+buildWasm(wasm)
 run('blood',['build','game','--emit','cdylib','-o',library])
 run('cc',[...warnings,'-o',host,...process.platform==='linux'?['-ldl']:[]])
 const native=JSON.parse(execFileSync(host,[library,file],{encoding:'utf8'}))

@@ -2,7 +2,7 @@ import { symbols } from './icons.mjs'
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
-import { blood,root } from './blood.mjs'
+import { root,buildWasm } from './blood.mjs'
 import { fileURLToPath } from 'node:url'
 import './catalog.mjs'
 
@@ -10,7 +10,7 @@ export async function compile({fast=false,dev=false,entry='web/src/main.js'}={})
   process.chdir(root)
   mkdirSync('.build',{recursive:true})
   if(!fast||!existsSync('.build/maison.wasm')){
-    blood('build','game','--target','wasm32-unknown-unknown','--emit','cdylib','--symbols','-o','.build/maison.wasm')
+    buildWasm('.build/maison.wasm',dev)
   }
   rmSync('dist',{recursive:true,force:true})
   mkdirSync('dist',{recursive:true})
