@@ -76,6 +76,16 @@ Choose a piece, then **Placement → Spacing**. In the headset use **Piece → P
 
 Select a reference piece to line up corresponding edges or match its rotation. **Place beside** centers your piece along a chosen side at the requested gap. The guides project the outer bounds onto each room axis. Final placement checks the rotated boxes, heights, wall attachments, locks and door openings.
 
+## Compose a mood board
+
+Choose **Design board → Create mood board** or **Client brief → Open mood board**. Each project starts with its own collection sheet. Use **Layout** for a layered collage or a blank page. Each change saves locally. The board has its own undo and redo history during an editing session. Editing the board leaves the project clock and ledger alone.
+
+- Add furnished spaces, editorial inspiration, catalog furniture, material chips and brief notes. Drag a card, resize it by its dark corner, or adjust the size and angle sliders. Near a center or edge, a line shows the alignment. Hold Alt while dragging to turn off snapping. The list below the page reaches cards behind others. Use the arrow keys to nudge and Shift for larger steps.
+- On any picture or furniture card, select **Extract palette** to find up to five colors. Add individual samples or the whole set. **Pick color** samples the precise point you touch on the page. Type a six-digit hex value to match a known color. **Save palette** puts the samples in the shared design board library.
+- **Use this finish** loads the sample in Finishes. **Place piece** adds the furniture to the room using the normal placement, price and unlock rules.
+- **Photos** can reference pictures from the photo library or import a JPG, PNG, WebP or AVIF image. The import is decoded and stored as a local JPEG at up to 1,600 pixels on its longer edge. Deleting the library photo removes that image from every board referencing it. Shared layouts and portfolio exports omit the board and these imports. **Export PNG** includes everything visible on the board at 2,880 × 2,000 pixels.
+- In XR, choose **Studio → Board → Mood board**. Select a card and choose **Move card**, then point to a new position. Adjust size and angle or use the selected furniture or finish in the room. **Done** returns to the layout controls. Pin the active finish or selected catalog piece here. Use the flat editor for typing, file imports and image export.
+
 ## Make your own furniture
 
 Choose **Design board → Design a piece**, or **Studio → Board → Workshop** in XR. Start with a template or one block. Choose the parts, finish, dimensions and lamp settings. Save to the board, export a JSON file or install the piece. The [workshop guide](WORKSHOP.md) explains the tools, file format and eight sample designs.

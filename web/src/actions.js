@@ -224,6 +224,12 @@ export async function action(a,name,d) {
     case 'present':return present(a)
     case 'remix':return a.start({remix:a.plan,name:a.name+' · Remix'})
     case 'help':return help(a)
+    case 'mood':{
+      const record=a.record
+      const {editMood}=await import('./mood-editor.js')
+      if(a.active&&!a.xr&&a.record===record)editMood(a)
+      return
+    }
     case 'photos':return photos(a)
     case 'tour':closeModal();return a.controls.tourStart()
     case 'tour-stop':return a.controls.stopTour()

@@ -157,6 +157,17 @@ export async function emulation(run,url,fast){
       assert.match(await input(362,240),/Model tools/)
       if(mode==='ar'){
         assert.match(await input(641,410),/Workshop/)
+        if(fast){
+          await input(156,222)
+          await page.waitForFunction(()=>window.labels?.includes('Pin finish'))
+          assert.match(await input(196,292),/Move card/)
+          assert.match(await input(845,210),/Choose position/)
+          assert.match(await input(367,311),/Move card/)
+          await input(582,47)
+          await shot('xr-mood')
+          await input(879,576)
+          assert.match(await input(859,144),/Workshop/)
+        }
         assert.match(await input(841,217),/Starting design/)
         assert.match(await input(385,136),/Edge radius/)
         await input(469,307)

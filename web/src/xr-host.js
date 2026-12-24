@@ -46,6 +46,7 @@ async function start(a,ar){
     if(ended)return
     ended=true
     a.xrBusy=false
+    a.xr?.mood?.close()
     a.xr=null
     a.alert=alert
     a.scene.viewKey=''

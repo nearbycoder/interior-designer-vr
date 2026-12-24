@@ -93,7 +93,11 @@ async function gallery(a){
     const i=Number(t.closest('[data-pic]')?.dataset.pic),p=pictures[i]
     if(!p)return
     if(t.dataset.action==='get')download(p.blob,filename(p))
-    if(t.dataset.action==='delete')confirmAction({title:'Delete photo or film?',copy:'This removes the file from your photo library on this device.',yes:'Delete',danger:true,action:async()=>{await a.vault.forgetPhoto(p.id);gallery(a)}})
+    if(t.dataset.action==='delete'){
+      const refs=a.vault.list().filter(r=>r.mood?.cards.some(c=>c.kind==='photo'&&c.key===p.id))
+      const warning=refs.length?' It will also disappear from the mood board for '+refs.map(r=>r.name).join(', ')+'.':''
+      confirmAction({title:'Delete photo or film?',copy:'This removes the file from your photo library on this device.'+warning,yes:'Delete',danger:true,action:async()=>{await a.vault.forgetPhoto(p.id);gallery(a)}})
+    }
     if(t.hasAttribute('data-zoom')){
       if(p.kind==='panorama')return import('./panorama.js').then(({openSphere})=>openSphere(p,()=>gallery(a)))
       const url=URL.createObjectURL(p.blob)
@@ -244,7 +248,7 @@ function smooth(v){return v*v*(3-2*v)}
 
 export async function exportPortfolio(a){
   const items=a.vault.list().filter(r=>!r.cancelled)
-  const images=(await a.vault.pictures()).filter(p=>p.blob.type.startsWith('image/'))
+  const images=(await a.vault.pictures()).filter(p=>p.kind!=='reference'&&p.blob.type.startsWith('image/'))
   const article=[]
   for(const r of items){
     const plan=r.plan

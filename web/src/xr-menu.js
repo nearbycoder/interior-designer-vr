@@ -93,6 +93,7 @@ export class XRMenu {
   }
   go(page){
     if(['spacing','relative'].includes(page)!==['spacing','relative'].includes(this.page))this.a.g.command('guidelines',+['spacing','relative'].includes(page))
+    if(page!=='mood'&&this.mood){this.mood.close();this.mood=null}
     if(!page.startsWith('work')&&this.bench){
       this.bench.close()
       this.bench=null
@@ -130,7 +131,7 @@ export class XRMenu {
         if(hit){
           a.sound.play('select')
           this.tip=''
-          try{Promise.resolve(hit.fn()).catch(e=>this.notice(e.message,'error'))}catch(e){this.notice(e.message,'error')}
+          try{Promise.resolve(hit.hit?hit.hit(x,y):hit.fn()).catch(e=>this.notice(e.message,'error'))}catch(e){this.notice(e.message,'error')}
           this.refresh()
         }
       }else{
@@ -253,15 +254,17 @@ export class XRMenu {
       this.box(0,0,1024,92,ink,0)
       this.text(a.name,31,37,43,paper,'left',465,'Instrument, serif',400)
       this.text(views[this.view]+'    ·    '+roles[r.use_id]+'    ·    '+area(r),33,72,20,gold,'left',480)
-      this.button(520,14,135,63,'Undo',()=>this.bench?this.bench.history():a.op('undo'),false,this.bench?!this.bench.past.length:!a.status.undo||!a.editable)
-      this.button(665,14,135,63,'Redo',()=>this.bench?this.bench.history(true):a.op('redo'),false,this.bench?!this.bench.future.length:!a.status.redo||!a.editable)
+      const editor=this.bench||this.mood
+      this.button(520,14,135,63,'Undo',()=>editor?editor.history():a.op('undo'),false,editor?!editor.past.length:!a.status.undo||!a.editable)
+      this.button(665,14,135,63,'Redo',()=>editor?editor.history(true):a.op('redo'),false,editor?!editor.future.length:!a.status.redo||!a.editable)
       this.button(810,14,182,63,'Hide menu',()=>this.call(2,0),true)
       if(this.page==='confirm'){
         const {title,detail,yes,action}=this.dialog
         this.text(title,32,167,45,wine)
         this.paragraph(detail,246)
         this.row(445,[['Cancel',()=>this.go(this.returnPage)],[yes,()=>{this.go(this.returnPage);return action()},true]],96)
-      }else if(this.bench)workshopPanel(this,this.page)
+      }else if(this.mood)this.mood.paint()
+      else if(this.bench)workshopPanel(this,this.page)
       else if(typeof this['page_'+this.page]==='function')this['page_'+this.page]()
       else this.page_home()
       this.box(0,628,1024,92,'#e3dace',0)
@@ -711,7 +714,13 @@ export class XRMenu {
   page_board(){
     const {a}=this,l=a.library
     this.row(109,[['Save arrangement',()=>this.keep('all')],['Saved pieces',()=>this.go('recipes')],['Inventory',()=>this.go('inventory')]])
-    this.text('Inspiration    ·    '+styles[a.plan.style].name,32,228,31,wine,'left',620)
+    this.button(32,195,299,63,'Mood board',async()=>{
+      const {ImmersiveMood}=await import('./xr-mood.js')
+      if(this.page!=='board'||!this.a.xr)return
+      this.mood=new ImmersiveMood(this)
+      this.go('mood')
+    })
+    this.text(styles[a.plan.style].name,505,228,26,wine,'center',310)
     this.button(678,195,314,63,'Workshop',()=>this.beginWorkshop(),true,!a.editable)
     this.colors(272,a.brush.color,c=>{a.brush.color=c;this.preferences();if(a.editable)this.go('surface')})
     this.text('Material samples',32,387,27,ink)

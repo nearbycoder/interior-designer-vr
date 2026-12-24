@@ -144,6 +144,7 @@ function board(a){
   const pieces=lib.favorites.map(id=>catalogCard(a,id)).join('')
   const list=(items,type)=>items.map((p,i)=>'<div class="saved-row"><button data-action="reuse" data-type="'+type+'" data-id="'+i+'">'+(p.kind==='palette'?dots(p.value.samples.map(s=>s.color),3):piecePhoto(p.value.pieces[0],type==='signatures'?i:-i-2))+'<span>'+esc(p.name)+'</span></button>'+(p.kind==='piece'&&p.value.pieces[0].model?ib('pencil','workshop','Edit design','data-id="'+i+'"'):'')+ib('download','download-recipe','Export','data-type="'+type+'" data-id="'+i+'"')+ib('x','delete-recipe','Remove from library','data-type="'+type+'" data-id="'+i+'"')+'</div>').join('')
   return `<div class="board-hero"><img src="assets/art/${[4,9].includes(a.plan.style)?'hero':[5,0,6].includes(a.plan.style)?'paris':[3,2,11].includes(a.plan.style)?'kyoto':'newyork'}.webp" alt="Collection inspiration"><div><strong>${styles[a.plan.style].name}</strong>${dots(styles[a.plan.style].palette)}</div></div>
+    <div class="mood-entry">${button('mood',a.record.mood?'Edit mood board':'Create mood board','layout-template','btn wine wide')}</div>
     ${section('Furniture workshop',button('workshop','Design a piece','pencil-ruler','row-btn wide')+info('Build with individual parts, try finishes and save your own collection.'))}
     ${section('Material samples',(pinned||info('Save material samples from Finishes or from a piece you’ve customized.'))+
       (samples.length?pair(button('store-palette','Save palette','bookmark','row-btn'),button('share-palette','Share','share-2','row-btn')):'')+list(lib.palettes,'palettes'),button('surface','Explore','plus','mini'))}
@@ -166,7 +167,7 @@ function brief(a) {
     ${section('Client requests',needs.map(n=>`<button class="goal ${n.have>=n.count?'satisfied':''}" data-action="need" data-id="${n.tag}">${icon(n.have>=n.count?'circle-check':'circle-small')}${categories[n.tag]}<small>${n.have} / ${n.count}</small>${icon('chevron-right')}</button>`).join('')+info('New purchases and refinished items count. Switch on lights to count them.'))}
     ${section('Personal touch',checkDetail(r.personal===100,c.detail)+info(roles[p.rooms[0].use_id]+' · Measure center to center. Use at least one new or refinished piece.'))}
     ${condition?section(esc(condition.title),checkDetail(condition.done,condition.detail)+cost('Challenge · 15% of score',esc(condition.progress))):''}
-    ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}`)}
+    ${section('Inspiration',`<div class="reference"><img src="assets/rooms/${p.property}.webp" alt="A furnished reference"><span>${styles[p.style].name}</span></div>${swatches(styles[p.style].palette,a.brush.color)}${button('mood','Open mood board','layout-template','row-btn wide')}`)}
     ${section('Project ledger',cost('Budget remaining',money(p.budget-r.cost))+cost('Spent',money(r.cost))+cost('Work time',r.hours+' / '+(p.days*8)+' h')+
       (p.mode===2?cost('Purchase price',money(p.acquisition))+cost('Valuation',money(r.value))+cost('Potential profit',moneyDelta(net)):
       r.fee?cost('Estimated fee',money(r.fee)):'')+info('Each workday allows eight hours. Finishing late reduces your score.'))}

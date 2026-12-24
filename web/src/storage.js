@@ -146,6 +146,7 @@ function recovered(project,writer){
   return {
     id:'copy-'+writer+'-'+project.id,name:project.name+' · Recovered',
     created:project.created,updated:project.updated,time:project.time,room:project.room,
+    ...(project.mood?{mood:project.mood}:{}),
     plan:creative(project.plan),start:creative(project.start),cover:project.cover
   }
 }
