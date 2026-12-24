@@ -19,7 +19,7 @@ const SIZE = 512000
 
 /** The only interface between the editor and the simulation. All edits go through Blood. */
 export class Studio {
-  static async load(source=fetch('maison.wasm')) {
+  static async load(source=fetch(typeof __MAISON_URL__==='string'?__MAISON_URL__:'maison.wasm')) {
     return new Studio(source instanceof WebAssembly.Module?Experience.of(source):await Experience.load(source))
   }
   constructor(x) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync,statSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {families,styles,forms} from '../content/catalog.mjs'
@@ -6,6 +7,15 @@ import {properties,projects} from '../content/world.mjs'
 
 const check=(name,min=0)=>assert.ok(statSync('dist/'+name).size>min,name+' is empty')
 const html=readFileSync('dist/index.html','utf8')
+const {files}=JSON.parse(readFileSync('dist/build.json','utf8'))
+for(const [path,{size,sha256}] of Object.entries(files)){
+  const bytes=readFileSync('dist/'+path)
+  assert.equal(bytes.length,size,path)
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256,path)
+}
+for(const path of ['app.js','app.css'])assert.ok(html.includes(path+'?v='+files[path].sha256.slice(0,16)))
+const editor=Object.keys(files).find(k=>k.startsWith('lib/editor-')&&k.endsWith('.js'))
+assert.ok(readFileSync('dist/'+editor,'utf8').includes('maison.wasm?v='+files['maison.wasm'].sha256.slice(0,16)))
 assert.ok(!html.includes('<!--symbols-->')&&html.includes('id="i-mark"'))
 for(const name of ['app.js','app.css','maison.wasm'])check(name,500)
 check('icon.svg',120)
