@@ -1,4 +1,4 @@
-import { IN_HANDS, HAND_AIM, HAND_STRIDE } from '../../host/abi.js'
+import { IN_DT, IN_HANDS, HAND_AIM, HAND_STRIDE } from '../../host/abi.js'
 import { categories, families, roles, styles, forms, finishes, sku, unpack } from '../../content/catalog.mjs'
 import { modes, clients, properties } from '../../content/world.mjs'
 import { competition } from '../../content/spotlight.mjs'
@@ -140,6 +140,7 @@ export class XRMenu {
   frame(out,now){
     const state=this.read(out),event=out[21],{view,visible}=state
     const a=this.a
+    this.visits.pass(a.g.x.input[IN_DT])
     this.tool=state.tool
     if(this.visible!==visible||view!==this.view){
       this.visible=visible

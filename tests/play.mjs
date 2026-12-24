@@ -15,7 +15,7 @@ const out='test-results'
 mkdirSync(out,{recursive:true})
 let index=0
 async function run(name,fn,opts={}){
-  await test(name,{timeout:fast?130000:300000},async()=>{
+  await test(name,{timeout:fast?130000:1800000},async()=>{
     const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:scale,acceptDownloads:true,reducedMotion:'reduce',...opts})
     page.setDefaultTimeout(fast?15000:70000)
     const errors=[]

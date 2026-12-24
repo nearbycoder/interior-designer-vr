@@ -44,24 +44,59 @@ jobs:
           npm test
           node tools/check-site.mjs
           npm run test:rebuild
-      - name: Play on desktop, mobile and emulated headsets
-        env:
-          CHROME: /usr/bin/google-chrome
-        run: npm run test:e2e
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: playtest-screenshots
-          path: test-results
-          retention-days: 5
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
+  # The runners draw every shader on the processor, a few frames a second, so the playtest is dealt out.
+  play:
+    name: play (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: desktop and mobile, part: --flat }
+          - { name: headsets, part: --xr, only: '--test-name-pattern="in IWER"' }
+          - { name: a client with controllers, part: --xr, only: '--test-name-pattern="A client asks.*controllers"' }
+          - { name: a client with bare hands, part: --xr, only: '--test-name-pattern="A client asks.*bare hands"' }
+          # Whatever those above leave, so a new test always runs.
+          - { name: everything else, part: --xr, only: '--test-skip-pattern="in IWER|A client asks.*(controllers|bare hands)"' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install pinned Blood and LLVM
+        run: |
+          .github/install-blood.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          "$HOME/.blood/bin/blood" pkg fetch
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clang-19 lld-19
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+          google-chrome --version
+      - run: npm ci
+      - run: npm run build
+      - name: Play on desktop, mobile and emulated headsets
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: node ${{ matrix.only }} tests/play.mjs ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playtest-screenshots-${{ matrix.name }}
+          path: test-results
+          retention-days: 5
+
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, play]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

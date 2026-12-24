@@ -163,6 +163,8 @@ export class Visits {
     const left=this.met.filter(v=>!v).length
     this.menu.notice(left?categories[need.tag]+': done. '+left+(left>1?' wishes':' wish')+' to go.':'That’s everything on the list. Ring the bell!','ok')
   }
+  /** The seconds left to ring again pass with the game, so a stutter or a pause never spends them. */
+  pass(dt){if(this.asked>0)this.asked-=dt}
   /** The bell, a folder, or the plaque under the folders. */
   answer(choice){
     if(choice===4){this.scene=0;return}
@@ -175,8 +177,8 @@ export class Visits {
     if(a.plan.mode===2&&!a.plan.complete)return menu.notice('Sell the home from the tablet when you’re ready.')
     if(!this.job)return this.browse()
     if(!a.plan.changes)return menu.notice('Change something first, then ring again.','error')
-    if(performance.now()>this.asked){
-      this.asked=performance.now()+9000
+    if(this.asked<=0){
+      this.asked=15
       const open=this.met.filter(v=>!v).length
       return menu.notice(open?open+(open>1?' wishes are':' wish is')+' still open. Ring again to show it anyway.':'Ready? Ring again to show '+first(this.client.name)+'.','ok')
     }

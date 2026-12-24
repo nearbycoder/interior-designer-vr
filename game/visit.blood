@@ -513,6 +513,8 @@ fn Game.attending(g: Game) -> bool {g.xr.visit.scene is HELLO | BEFORE | COVER |
 fn Game.ring_bell(mut g: Game,mut w: bxr.World,k: u64) {
     g.xr.visit.bell=0.7
     g.xr.sound(mut w,SND_BELL,g.xr.kit.at(BELL).pos,0.9)
+    // The answer travels in the line, which still counts how much of the greeting was heard. No folder is 0.
+    g.xr.visit.line=0
     g.xr.message(23,k)
 }
 

@@ -332,7 +332,7 @@ export async function emulation(run,url,fast){
       await enter(page,pick,'vr',hands,fast)
       const tag=hands?'-hands':''
       const visit=()=>page.evaluate(()=>{const s=document.querySelector('#game').session,v=s.visits;return {scene:v.scene,line:v.line,text:v.lines[v.line]?.text,card:(window.cards||[]).join('|')}})
-      const scene=n=>page.waitForFunction(n=>document.querySelector('#game').session.visits.scene===n,n,{timeout:fast?60000:15000})
+      const scene=n=>page.waitForFunction(n=>document.querySelector('#game').session.visits.scene===n,n,{timeout:fast?60000:300000})
       const nudge=()=>page.evaluate(async()=>{await player.press(1);await player.press(0);await player.until(8)})
       await page.evaluate(()=>{for(const side of ['left','right'])player.rest(side);window.pace=3.4;window.cards=[]})
       const job=await page.evaluate(async()=>{

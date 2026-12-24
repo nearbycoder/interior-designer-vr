@@ -119,3 +119,21 @@ test('a pass of the roller that runs onto the ceiling keeps the wall that was be
   p.set(1,{trigger:0});p.frame(4);p.aim(1,[r.x-r.w/2,2.1,r.z-.7]);p.set(1,{trigger:1});p.frame(4)
   assert.ok(done()<before,'still '+done()+' of '+before)
 })
+
+test('the bell is a bell again however much of the greeting was heard',async()=>{
+  for(const heard of [0,1,2,3]){
+    const p=await load(true),{g}=p
+    for(let i=0;i<3;i++)g.command('xr',28,i,0,2,2,0)
+    assert.equal(g.command('xr',27,1,3,2,0),0)
+    // The scene and line come with each message, and the greeting ends by itself after the last.
+    const reached=()=>p.events.filter(e=>e.kind===22).at(-1)
+    for(let i=0;i<4000&&!(heard<3?reached()?.u===1&&reached().v===heard:reached()?.u===2);i++)p.frame()
+    if(heard<3){assert.deepEqual([reached().u,reached().v],[1,heard]);p.grab(1,ITEM.hammer);p.frame(60)}
+    assert.equal(reached().u,2,'work begins after '+heard)
+    if(heard<3)p.set(1,{trigger:0})
+    p.events.length=0
+    p.grab(0,ITEM.bell);p.frame(4)
+    const rings=p.events.filter(e=>e.kind===23)
+    assert.deepEqual(rings.map(e=>e.u),[0],'after '+heard+' lines')
+  }
+})

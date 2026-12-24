@@ -5,7 +5,7 @@ import { clients } from '../content/world.mjs'
 import { families, categories, sku, unpack } from '../content/catalog.mjs'
 import { visits, praise } from '../content/visits.mjs'
 import { Studio } from '../web/src/studio.js'
-import { POSE, colorName, heirloom, helloLines, offers, reactLines, starsFor } from '../web/src/visit.js'
+import { POSE, colorName, heirloom, helloLines, offers, reactLines, starsFor, Visits } from '../web/src/visit.js'
 
 const module=await WebAssembly.compile(readFileSync(new URL('../.build/maison.wasm',import.meta.url)))
 const studio=()=>Studio.load(module)
@@ -111,4 +111,24 @@ test('colors have names a person would use',()=>{
   assert.equal(colorName(0xffffff),'white')
   assert.ok(families.every(f=>categories[f.tag]))
   assert.equal(unpack(sku(3,2,1)).family,3)
+})
+
+test('the bell asks once, and the time to ring again passes with the game',async()=>{
+  const g=await job()
+  assert.ok(buy(g,0))
+  const said=[]
+  const v=new Visits({a:{g,plan:g.read(),priced:true},notice:t=>said.push(t)})
+  let shown=0
+  v.present=()=>shown++
+  v.count()
+  v.answer(0)
+  assert.deepEqual([said.length,shown],[1,0],'the first ring only asks')
+  // However long a slow frame really took, the game counts it as a short one.
+  for(let i=0;i<60;i++)v.pass(0.055)
+  v.answer(0)
+  assert.deepEqual([said.length,shown],[1,1],'the second one means it')
+  v.answer(0)
+  for(let i=0;i<1100;i++)v.pass(1/72)
+  v.answer(0)
+  assert.deepEqual([said.length,shown],[3,1],'after a quarter of a minute it asks again')
 })
