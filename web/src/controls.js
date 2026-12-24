@@ -2,6 +2,7 @@ import {clamp,rad,scaledAdd,difference} from './camera.js'
 import {angle,typeOf,SURFACE,length} from './workspace.js'
 import {tourFrame} from './tour.js'
 import { $,icon } from './ui.js'
+import {drawSpacing} from './spacing.js'
 import {messages} from './studio.js'
 
 export class Controls {
@@ -85,6 +86,8 @@ export class Controls {
     }
     a.scene.draw(now)
     if(a.measure)this.drawMeasure()
+    else if(a.tab==='spacing'||this.drag?.piece&&this.drag.did&&a.view!=='walk')drawSpacing(a,this.canvas,!!this.drag?.did)
+    else if($('#tape-overlay .clearance-hud'))$('#tape-overlay').innerHTML=''
     clearTimeout(this.emberTimer)
     if(!idle||a.scene.renderer.stats.compiling>0||a.scene.renderer.programs.waiting.length)this.request()
     else if(a.view==='walk'&&!this.reducedMotion.matches&&!document.hidden&&!$('#modal').open&&
@@ -250,7 +253,7 @@ export class Controls {
     this.canvas.style.cursor='default'
     if(d.did&&d.piece){
       const code=a.g.command('drop')
-      a.tab='inspect'
+      if(a.tab!=='spacing')a.tab='inspect'
       a.showHelp=false
       if(code){a.fail(code);a.sync('select')}
       else a.sync('drop')

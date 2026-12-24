@@ -10,6 +10,7 @@ import { messages } from './studio.js'
 import { runs, appliances, topChoices, hasWorktop, openRun, prepareRun, updateRun, installRun, closeRun, seekRun } from './fitted.js'
 import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
+import { directions, spacing, references, allowed, align } from './spacing.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
@@ -90,6 +91,7 @@ export class XRMenu {
     this.go('workshop')
   }
   go(page){
+    if(['spacing','relative'].includes(page)!==['spacing','relative'].includes(this.page))this.a.g.command('guidelines',+['spacing','relative'].includes(page))
     if(!page.startsWith('work')&&this.bench){
       this.bench.close()
       this.bench=null
@@ -378,7 +380,39 @@ export class XRMenu {
       if(typeOf(v).mount===2)a.move({y:Math.max(0,v.y+k*0.05)})
       else this.choose(a.prefs.snap,gridSteps,value=>this.setting('snap',value))(k)
     }],['Transfer',roles[a.r.use_id],k=>a.move({room:wrap(v.room+k,a.plan.rooms.length),x:0,z:0})])
-    this.row(503,[['10% smaller',()=>a.move({w:v.w*0.9,h:v.h*0.9,d:v.d*0.9})],['10% larger',()=>a.move({w:v.w*1.1,h:v.h*1.1,d:v.d*1.1})],['Done',()=>this.go('inspect'),true]])
+    this.row(503,[['Spacing',()=>this.go('spacing')],['10% smaller',()=>a.move({w:v.w*0.9,h:v.h*0.9,d:v.d*0.9})],['10% larger',()=>a.move({w:v.w*1.1,h:v.h*1.1,d:v.d*1.1})],['Done',()=>this.go('inspect'),true]])
+  }
+  page_spacing(){
+    const {a}=this,v=a.selected,q=spacing(a)
+    if(!v||!q)return this.page_inspect()
+    const step=this.spacingStep||0.01
+    const wall=i=>[directions[i]+' wall',length(Math.max(0,q.wall[i]),a.prefs),k=>{
+      if(!allowed(q,i))this.notice('The group is fixed to a wall.')
+      else a.op('align',i,0,Math.max(0,q.wall[i]+k*step))
+    }]
+    const control=(name,i)=>[name,()=>align(a,i,0),false,!allowed(q,i)]
+    this.pair(108,wall(0),wall(1))
+    this.pair(199,wall(2),wall(3))
+    this.pair(290,['Step',length(step,a.prefs),this.choose(step,[0.01,0.0254,0.05,0.1,0.25],n=>this.spacingStep=n)],
+      ['Room center',q.count+' piece'+(q.count===1?'':'s'),()=>align(a,6,0)])
+    this.row(387,[control('Center X',4),control('Center Z',5),control('Balance X',12),control('Balance Z',13)],66)
+    this.text('Free space   '+q.gap.map((n,i)=>directions[i][0]+' '+length(Math.max(0,n),a.prefs)).join('    '),32,489,25,grey,'left',950)
+    this.row(529,[['Precision',()=>this.go('dimensions')],['Align to piece',()=>this.go('relative'),false,!references(a).length],['Done',()=>this.go('inspect'),true]],72)
+  }
+  page_relative(){
+    const {a}=this,q=spacing(a),refs=references(a)
+    if(!q||!refs.length)return this.page_spacing()
+    const n=Math.max(0,refs.findIndex(r=>r.id===a.reference))
+    const ref=refs[n]
+    const gap=a.gap??0.1
+    const cmd=(name,i)=>[name,()=>align(a,i,ref.id),false,!allowed(q,i)||i===11&&q.axes!==3]
+    this.step(32,108,960,'Reference piece',ref.name,k=>a.reference=refs[wrap(n+k,refs.length)].id)
+    this.row(204,[cmd('Center X',4),cmd('Center Z',5),cmd('Match rotation',11)],66)
+    this.text('Line up edges',32,304,24,grey)
+    this.row(328,directions.map((s,i)=>cmd(s,i)),63)
+    this.step(32,402,600,'Place beside · gap',length(gap,a.prefs),k=>a.gap=range(gap,k,this.spacingStep||.01,0,18))
+    this.button(645,407,347,72,'Wall spacing',()=>this.go('spacing'))
+    this.row(507,directions.map((s,i)=>cmd(s,i+7)),71)
   }
   page_materials(){
     const {a}=this,v=a.selected

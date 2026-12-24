@@ -214,7 +214,7 @@ export class Workspace {
     }
     if(op==='room'){
       if(!keepRoller){
-        this.tab=['inspect','surface'].includes(this.tab)?'':this.tab
+        this.tab=['inspect','spacing','surface'].includes(this.tab)?'':this.tab
         this.wall=0
         this.brush={...this.r.sides[0]}
       }
@@ -227,7 +227,7 @@ export class Workspace {
       this.scene.guides=!this.status.before
       this.scene.grid=!this.status.before&&this.prefs.grid
     }
-    if(!this.selected&&this.tab==='inspect')this.tab=''
+    if(!this.selected&&['inspect','spacing'].includes(this.tab))this.tab=''
     if((op==='buy'||op==='copy'||op==='arrange')&&this.selected)this.tab='inspect'
     if(this.status.room!==previousRoom||['room','demolish','extend','resize'].includes(op)){
       if(!this.xr&&!['walk','teleport'].includes(op))this.setView(this.view,false)
@@ -276,7 +276,7 @@ export class Workspace {
       this.showHelp=false
       this.tab='inspect'
       this.sound.play('select')
-    }else if(!id&&this.tab==='inspect')this.tab=''
+    }else if(!id&&['inspect','spacing'].includes(this.tab))this.tab=''
     this.draw()
   }
   inspectSurface(id) {

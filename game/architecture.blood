@@ -213,6 +213,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
         else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0) }
     }
     if g.xr.active {
+        if g.distances && !g.before && !g.showing_draft && g.guides {g.guidelines(mut w)}
         if view==4 {g.xr.paint_surfaces(mut w)}
         g.xr.build(mut w)
     }

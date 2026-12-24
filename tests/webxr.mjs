@@ -113,6 +113,12 @@ export async function emulation(run,url,fast){
       }
       assert.match(await input(266,676),/Category/)
       assert.match(await input(139,315),/Precision/)
+      if(mode==='vr'&&!hands){
+        assert.match(await input(398,312),/Height/)
+        assert.match(await input(146,537),/North wall/)
+        await shot('xr-spacing')
+        assert.match(await input(506,567),/Reference piece/)
+      }
       assert.match(await input(98,676),/Dollhouse/)
       assert.match(await input(362,240),/Model tools/)
       if(mode==='ar'){

@@ -271,6 +271,9 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
     }
     if op==35 || op==36 { return g.fit_run(mut a,op==36) }
     if op==37 { g.close_draft(); return 0 }
+    if op==38 {return g.spacing(mut a)}
+    if op==39 {return g.align(a)}
+    if op==43 {g.distances=a[0]>0.0;g.dirty=true;return 0}
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
     if op==61 { return g.xr_action(mut w,mut a) }

@@ -38,6 +38,7 @@ fn Game.reset_session(mut g: Game) {
     g.preview = false
     g.before = false
     g.inspecting = false
+    g.distances = false
     g.touch()
 }
 

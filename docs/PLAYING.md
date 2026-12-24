@@ -68,6 +68,12 @@ Use **Find space** to suggest a clear stretch. The offset is relative to the cen
 
 Wall objects align to the nearest wall. Small accessories can rest on supported furniture and travel with it. Kitchen modules use flush edge alignment. You can switch off alignment and grid snapping independently. Enter numeric values for precise work. Use locks to protect pieces during a clear or rearrangement.
 
+### Precision placement
+
+Choose a piece, then **Placement → Spacing**. In the headset use **Piece → Precision → Spacing**. You can enter a distance to any wall, center along either axis or balance the available space between nearby pieces. The fields use centimetres or inches according to your unit setting. The room, floor plan and headset show the footprint of the entire linked group.
+
+Select a reference piece to line up corresponding edges or match its rotation. **Place beside** centers your piece along a chosen side at the requested gap. The guides project the outer bounds onto each room axis. Final placement checks the rotated boxes, heights, wall attachments, locks and door openings.
+
 ## Make your own furniture
 
 Choose **Design board → Design a piece**, or **Studio → Board → Workshop** in XR. Start with a template or one block. Choose the parts, finish, dimensions and lamp settings. Save to the board, export a JSON file or install the piece. The [workshop guide](WORKSHOP.md) explains the tools, file format and eight sample designs.

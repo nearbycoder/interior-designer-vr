@@ -2,6 +2,7 @@ import { roles } from '../../content/catalog.mjs'
 import { bounds, clamp } from './camera.js'
 import { $, icon, ib, escape, download, pieceName, color } from './ui.js'
 import { length, typeOf, SURFACE } from './workspace.js'
+import { planSpacing } from './spacing.js'
 import { messages } from './studio.js'
 const precision=v=>+v.toFixed(4)
 
@@ -43,6 +44,7 @@ function layout(a,exporting=false){
   const rank=v=>typeOf(v).mount===1?-2:v.y
   const objects=a.scope.pieces.slice().sort((x,y)=>rank(x)-rank(y)).map(v=>object(a,v,exporting)).join('')
   const labels=rooms.map((r,i)=>{
+    if(!exporting&&a.tab==='spacing'&&i===active)return ''
     const size=Math.min(Math.max(0.19,w/52),r.w/10.2,r.d/6)
     const sub=length(r.w,a.prefs)+' × '+length(r.d,a.prefs)
     return '<g transform="translate('+r.x+' '+r.z+')" fill="'+(i===active?'#7d233b':'#34302d')+'" font-size="'+size+'" pointer-events="none"><rect x="'+(-4.88*size)+'" y="'+(-1.32*size)+'" width="'+9.76*size+'" height="'+size*2.64+'" fill="#fffdf8" fill-opacity=".94" rx="'+size*0.38+'"/><text y="'+(-size*0.15)+'" font-weight="bold">'+roles[r.use_id]+'</text><text y="'+size*0.81+'" font-size="'+size*0.75+'">'+sub+'</text></g>'
@@ -51,7 +53,7 @@ function layout(a,exporting=false){
   const dims=measure(b.x0,b.z0-0.43,b.w)+measure(b.x0-0.43,b.z1,b.d,-90)
   const mark='<g transform="translate('+(b.x1+0.46)+' '+(b.z0-0.16)+')" fill="#47382c" font-size=".24"><path d="M0 -.25L-.13 .18L0 .11L.13 .18Z"/><text y=".5">N</text></g>'
   const tape=a.tool==='measure'&&a.measure&&!exporting?tapeMarkup(a):''
-  return '<svg xmlns="http://www.w3.org/2000/svg" id="drawing" aria-label="Floor plan of '+escape(a.name)+'" viewBox="'+[bx,by,w*scale,h*scale].join(' ')+'" font-family="Manrope,Arial,sans-serif" text-anchor="middle" '+(exporting?'width="1800" height="'+Math.round(1800*h/w)+'"':'')+'><defs><pattern id="plan-grid" width=".25" height=".25" patternUnits="userSpaceOnUse"><path d="M.25 0H0V.25" fill="none" stroke="#d9c8b7" stroke-width=".012"/></pattern></defs>'+shape+objects+labels+dims+mark+tape+'</svg>'
+  return '<svg xmlns="http://www.w3.org/2000/svg" id="drawing" aria-label="Floor plan of '+escape(a.name)+'" viewBox="'+[bx,by,w*scale,h*scale].join(' ')+'" font-family="Manrope,Arial,sans-serif" text-anchor="middle" '+(exporting?'width="1800" height="'+Math.round(1800*h/w)+'"':'')+'><defs><pattern id="plan-grid" width=".25" height=".25" patternUnits="userSpaceOnUse"><path d="M.25 0H0V.25" fill="none" stroke="#d9c8b7" stroke-width=".012"/></pattern></defs>'+shape+objects+labels+dims+mark+tape+(!exporting&&a.tab==='spacing'?planSpacing(a):'')+'</svg>'
 }
 function tapeMarkup(a){
   const [x,,y]=a.measure.a,[u,,v]=a.measure.b
@@ -130,7 +132,7 @@ export function bindPlan(a) {
     if(!t||t.pointer!==e.pointerId)return
     drag=null
     if(t.did&&t.canMove){
-      a.tab='inspect'
+      if(a.tab!=='spacing')a.tab='inspect'
       if(!a.op('drop'))a.sync('select')
     }else if(!t.did){
       if(a.tool==='measure')return a.controls.measurePoint({x:t.x,y:0,z:t.y})

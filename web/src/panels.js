@@ -3,6 +3,7 @@ import {clients} from '../../content/world.mjs'
 import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitted.js'
 import {portrait,challenge,suggestion} from './advice.js'
 import {escape as esc,icon,ib,photo,piecePhoto,productName,pieceName,money,color,dots,options,moneyDelta} from './ui.js'
+import {spacingPanel} from './spacing.js'
 import {button,menuList} from './chrome.js'
 import {length,angle,facts,typeOf,clock,walls,openings,trims,awards,teams,studioNames,expansionCosts} from './workspace.js'
 
@@ -76,7 +77,7 @@ function inspect(a){
     rotation+pair(number('x','Across',v.x,-9,9),number('z','Depth',v.z,-9,9))+
     (fixed?pair(choose('mount','Wall',walls.slice(0,4),whichWall),number('y','Elevation',v.y,0,a.r.h-v.h)):f.mount===3?number('y','Elevation',v.y,0,a.r.h-v.h):'')+
     (roomList.length>1?choose('transfer','Move to room',roomList,v.room):'')+
-    '<div class="check-row">'+check('snap','Snap to grid',!!a.prefs.snap)+check('align','Align edges',a.prefs.align)+'</div>')
+    '<div class="check-row">'+check('snap','Snap to grid',!!a.prefs.snap)+check('align','Align edges',a.prefs.align)+'</div>',button('spacing','Spacing','ruler','mini'))
   const material=section('Materials',
     choose('finish','Finish',finishes,v.finish)+
     (hasWorktop(v)?choose('worktop','Worktop material',stoneOptions(v.worktop||7),v.worktop||7):'')+
@@ -209,10 +210,10 @@ function sunshine(a){
 }
 
 export function panel(a){
-  const panels={fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
+  const panels={spacing:['Spacing & alignment',spacingPanel],fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
   if(!panels[a.tab])return ''
   const [label,render]=panels[a.tab]
-  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):a.tab==='fitted'?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
+  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='spacing'?ib('arrow-left','inspect','Back to piece'):a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):a.tab==='fitted'?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
 }
 
 const stoneOptions=id=>Array.from(new Set([...topChoices,id])).map(n=>({id:n,name:finishes[n-1]}))

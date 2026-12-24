@@ -1,0 +1,199 @@
+/// Precision placement uses the same projected footprint as collision checks.
+/// Coordinates are room local. The four faces always run N, E, S, W.
+namespace maison
+
+@derive(Copy)
+struct Extents {
+    n: f32
+    e: f32
+    s: f32
+    w: f32
+    low: f32
+    high: f32
+    axes: u32 = 3
+    count: u32 = 1
+}
+
+fn Piece.bounds(v: Piece) -> Extents {
+    let dx=v.span(0.0)
+    let dz=v.span(90.0)
+    let axes=if v.mount()!=2 {3u32} else if std.f32.cos(radians(v.angle)).abs()>0.5 {1u32} else {2u32}
+    Extents {n:v.z-dz,e:v.x+dx,s:v.z+dz,w:v.x-dx,low:v.y,high:v.y+v.h,axes}
+}
+
+fn Extents.x(b: Extents) -> f32 {(b.w+b.e)*0.5}
+fn Extents.z(b: Extents) -> f32 {(b.n+b.s)*0.5}
+fn Room.edges(r: Room) -> Extents {
+    Extents {n:-r.d*0.5,e:r.w*0.5,s:r.d*0.5,w:-r.w*0.5,low:0.0,high:r.h}
+}
+
+fn Extents.include(mut b: Extents,q: Extents) {
+    b.n=std.f32.min(b.n,q.n)
+    b.e=std.f32.max(b.e,q.e)
+    b.s=std.f32.max(b.s,q.s)
+    b.w=std.f32.min(b.w,q.w)
+    b.low=std.f32.min(b.low,q.low)
+    b.high=std.f32.max(b.high,q.high)
+    b.axes=b.axes & q.axes
+    b.count+=1
+}
+
+fn Plan.extents(p: Plan,anchor: Piece,v: Piece) -> Extents {
+    let bounds=v.bounds()
+    for b in p.pieces {
+        if p.follows(anchor,b) {
+            let n=accompany(anchor,v,b)
+            if n.mount()==2 {
+                let r=p.rooms[v.room.to_u64()]
+                n.on_wall(r,r.nearest(n.x,n.z))
+            }
+            bounds.include(n.bounds())
+        }
+    }
+    bounds
+}
+
+@derive(Copy)
+struct Clearances {
+    wall: [f32;4] = [0.0;4]
+    gap: [f32;4] = [0.0;4]
+    near: [u32;4] = [0u32;4]
+}
+
+fn Clearances.test(mut c: Clearances,side: u64,distance: f32,id: u32) {
+    if distance>=-0.008 && distance<c.gap[side] {
+        c.gap[side]=std.f32.max(0.0,distance)
+        c.near[side]=id
+    }
+}
+
+/// Approximate available furniture space by projecting objects onto the
+/// principal axes. Final placement still performs the complete separating-axis test.
+fn Plan.clearances(p: Plan,anchor: Piece,v: Piece,b: Extents) -> Clearances {
+    let r=p.rooms[v.room.to_u64()].edges()
+    let c=Clearances {}
+    c.wall=[b.n-r.n,r.e-b.e,r.s-b.s,b.w-r.w]
+    c.gap=c.wall
+    for other in p.pieces {
+        if other.room!=v.room || other.id==v.id || p.follows(anchor,other) { continue }
+        if (v.mount()==1)!=(other.mount()==1) {continue}
+        let q=other.bounds()
+        if q.high<=b.low+0.012 || q.low>=b.high-0.012 {continue}
+        if q.w<b.e-0.008 && q.e>b.w+0.008 {
+            c.test(0,b.n-q.s,other.id)
+            c.test(2,q.n-b.s,other.id)
+        }
+        if q.n<b.s-0.008 && q.s>b.n+0.008 {
+            c.test(1,q.w-b.e,other.id)
+            c.test(3,b.w-q.e,other.id)
+        }
+    }
+    c
+}
+
+fn Game.spacing(g: Game,mut a: [f32]) -> u32 {
+    let .Some(anchor)=g.plan.find_piece(g.selected) else {return NO_PIECE}
+    let v=if a[0]>0.0 && g.preview {g.ghost} else {anchor}
+    let b=g.plan.extents(anchor,v)
+    let c=g.plan.clearances(anchor,v,b)
+    for i in 0..4u64 {
+        a[i]=c.wall[i]
+        a[i+8]=c.gap[i]
+        a[i+12]=c.near[i].to_f32()
+    }
+    a[4]=b.n
+    a[5]=b.e
+    a[6]=b.s
+    a[7]=b.w
+    a[16]=b.x()
+    a[17]=b.z()
+    a[18]=b.e-b.w
+    a[19]=b.s-b.n
+    a[20]=v.room.to_f32()
+    a[21]=b.count.to_f32()
+    a[22]=b.axes.to_f32()
+    a[23]=b.low
+    a[24]=b.high
+    0
+}
+
+fn Game.align(mut g: Game,a: [f32]) -> u32 {
+    if g.before || g.plan.complete || g.plan.mode==SHOWCASE {return SEALED}
+    let p=g.plan.clone()
+    let i=p.index(g.selected)
+    if i==p.pieces.len() {return NO_PIECE}
+    let v=p.pieces[i]
+    if v.locked {return LOCKED}
+    let kind=uint(a[0],14)
+    let target=uint(a[1],SURFACE_ID)
+    let gap=clamp(a[2],0.0,18.0)
+    if kind>13 || (target==0 && kind>=7 && kind<=11) {return INVALID}
+    let bounds=p.extents(v,v)
+    let r=p.rooms[v.room.to_u64()]
+    let ref=r.edges()
+    let angle=v.angle
+    if target>0 {
+        let .Some(other)=p.find_piece(target) else {return NO_PIECE}
+        if other.id==v.id || other.room!=v.room || p.follows(v,other) {return INVALID}
+        ref=other.bounds()
+        angle=other.angle
+    }
+    let x=ref.x()-bounds.x()
+    let z=ref.z()-bounds.z()
+    let dx=0.0f32
+    let dz=0.0f32
+    match kind {
+        0 => {dz=ref.n+gap-bounds.n}
+        1 => {dx=ref.e-gap-bounds.e}
+        2 => {dz=ref.s-gap-bounds.s}
+        3 => {dx=ref.w+gap-bounds.w}
+        4 => {dx=x}
+        5 => {dz=z}
+        6 => {dx=x;dz=z}
+        7 => {dz=ref.n-gap-bounds.s;dx=x}
+        8 => {dx=ref.e+gap-bounds.w;dz=z}
+        9 => {dz=ref.s+gap-bounds.n;dx=x}
+        10 => {dx=ref.w-gap-bounds.e;dz=z}
+        11 => {
+            if bounds.axes!=3 {return INVALID}
+            if (v.angle-angle).abs()<0.0001 {return UNCHANGED}
+            v.angle=angle
+        }
+        _ => {
+            let c=p.clearances(v,v,bounds)
+            if kind==12 {dx=(c.gap[1]-c.gap[3])*0.5}
+            else {dz=(c.gap[2]-c.gap[0])*0.5}
+        }
+    }
+    // A wall fixing can slide along its wall. It cannot leave the wall to
+    // satisfy a second-axis request or pull a fixed cabinet off its supports.
+    if (bounds.axes & 1)==0 {dx=0.0}
+    if (bounds.axes & 2)==0 {dz=0.0}
+    if kind!=11 && dx.abs()<0.0001 && dz.abs()<0.0001 {return UNCHANGED}
+    v.x+=dx
+    v.z+=dz
+    if v.mount()==4 {p.rest(mut v)}
+    let result=p.replace(i,v)
+    if result!=0 {return result}
+    g.commit(move p,v.id,v.room,0)
+}
+
+fn Game.guidelines(mut g: Game,mut w: bxr.World) {
+    let .Some(v)=g.plan.find_piece(g.selected) else {return}
+    let b=g.plan.extents(v,v)
+    let r=g.plan.rooms[v.room.to_u64()]
+    let h=b.low+0.018
+    let c=0xffc368u32
+    let line=if g.view==3 {0.026f32} else {0.012f32}
+    g.drawing.at(xyz(r.x,0.0,r.z),0.0,0)
+    for sign in [-1.0f32,1.0f32] {
+        let edge=if sign<0.0 {b.w} else {b.e}
+        let end=r.w*0.5*sign
+        g.drawing.box(mut w,21,c,(end+edge)*0.5,h,b.z(),(end-edge).abs(),line,line)
+        g.drawing.box(mut w,21,c,edge,h,b.z(),line,line,0.11)
+        let z=if sign<0.0 {b.n} else {b.s}
+        let wall=r.d*0.5*sign
+        g.drawing.box(mut w,21,c,b.x(),h,(wall+z)*0.5,line,line,(wall-z).abs())
+        g.drawing.box(mut w,21,c,b.x(),h,z,0.11,line,line)
+    }
+}

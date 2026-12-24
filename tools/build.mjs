@@ -24,6 +24,7 @@ export async function compile({fast=false,dev=false,entry='web/src/main.js'}={})
   const digest=path=>createHash('sha256').update(readFileSync('dist/'+path)).digest('hex')
   const versioned=path=>path+'?v='+digest(path).slice(0,16)
   const result=await build({entryPoints:{app:entry},outdir:'dist',bundle:true,splitting:true,format:'esm',
+    logOverride:{'duplicate-class-member':'error','duplicate-object-key':'error','duplicate-case':'error'},
     define:{__MAISON_URL__:JSON.stringify(versioned('maison.wasm'))},
     chunkNames:'lib/[name]-[hash]',minify:!dev,sourcemap:dev,target:['es2022'],external:['assets/*'],logLevel:'info',
     legalComments:'linked',loader:{'.svg':'text'}})

@@ -1,3 +1,4 @@
+import { align, spaceChange } from './spacing.js'
 import { designOf, payload } from './models.js'
 import { families, sku, unpack } from '../../content/catalog.mjs'
 import { $, parseColor, confirmAction, money, closeModal, pieceName } from './ui.js'
@@ -20,6 +21,7 @@ export function change(a,el){
   const n=Number(el.value)
   const v=el.type==='checkbox'?el.checked:el.type==='color'?parseColor(el.value):Number.isNaN(n)?el.value:n
   let ok=true
+  if(k.startsWith('space-'))return spaceChange(a,k.slice(6),n)
   if(k.startsWith('run-')){updateRun(a,k.slice(4),v);a.draw();return}
   switch(k){
     case 'category':case 'style':
@@ -80,6 +82,13 @@ export async function action(a,name,d) {
   const saveLibrary=()=>{a.savePrefs();a.draw()}
   const number=k=>Number($('[data-change="'+k+'"]').value)
   switch(name) {
+    case 'spacing':
+      if(!v)return
+      a.reference=0
+      if(a.view==='walk')a.setView('room',false)
+      return tab('spacing')
+    case 'inspect':return v&&tab('inspect')
+    case 'align':return align(a,id,d.target)
     case 'home':return a.exit()
     case 'projects':return projects(a)
     case 'new':return newProject(a,a.modeChoice)

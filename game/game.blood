@@ -22,6 +22,7 @@ struct Game {
     cut: u32 = 0
     grid: bool = false
     guides: bool = true
+    distances: bool = false
     sample: Piece = Piece {}
     sample_model: Model = Model {}
     highlight: u32 = 0
