@@ -44,6 +44,9 @@ struct Piece {
     accent: u32 = 0
     metal: u32 = 0
     finish: u32 = 0
+    // A separate worktop uses finish index + 1 and the accent channel.
+    // Zero retains the original collection stone on older project files.
+    worktop: u32 = 0
     // Kelvin and percentage output for luminaires.
     kelvin: u32 = 3000
     power: u32 = 80

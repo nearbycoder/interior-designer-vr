@@ -1,0 +1,121 @@
+/// Fitted joinery is assembled from normal catalog pieces. Once installed,
+/// individual modules remain editable, portable and eligible for restoration.
+namespace maison
+
+const NEEDS_WALL: u32 = 14
+const BAD_MODULE: u32 = 15
+
+fn Piece.against(mut v: Piece,r: Room,side: u32,along: f32,inset: f32) {
+    if side%2==0 { v.x=if side==0 {along} else {-along} }
+    else {v.z=if side==1 {along} else {-along}}
+    v.on_wall(r,side)
+    if side%2==0 {v.z+=if side==0 {inset} else {-inset}}
+    else {v.x+=if side==1 {-inset} else {inset}}
+}
+
+fn fitted_id(kind: u32,slot: u32) -> u32 {
+    match kind {
+        1 => LIBRARY
+        2 => WARDROBE
+        3 => BUILTIN
+        4 => SHELF
+        5 => DISPLAY
+        _ => match slot {1 => SINK,2 => RANGE,3 => DISHWASHER,4 => FRIDGE,_ => BASE}
+    }
+}
+
+fn Game.fit_run(mut g: Game,mut a: [f32],install: bool) -> u32 {
+    g.close_draft()
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    let kind=uint(a[0],6)
+    let side=uint(a[1],4)
+    let length=a[2]
+    let center=a[3]
+    let style=uint(a[4],16)
+    let finish=uint(a[5],FINISH_COUNT)
+    let paint=uint(a[6],0xffffff)
+    let hardware=uint(a[7],0xffffff)
+    let stone=uint(a[8],FINISH_COUNT)
+    let mineral=uint(a[9],0xffffff)
+    let tile=uint(a[10],FINISH_COUNT+1)
+    let glaze=uint(a[11],0xffffff)
+    let uppers=a[12]>0.0
+    let count=uint(a[13],13)
+    let height=a[14]
+    let linked=a[15]>0.0
+    if kind>=6 || side>=4 || style>=16 || count==0 || count>12 || length<0.35 || length>16.0 ||
+        finish>=FINISH_COUNT || stone>=FINISH_COUNT || tile>FINISH_COUNT || a.len()<16+count.to_u64() {return INVALID}
+    let p=g.plan.clone()
+    let r=p.rooms[g.room.to_u64()]
+    let wall=if side%2==0 {r.w} else {r.d}
+    let opening=r.sides[side.to_u64()].opening
+    let cell=length/count.to_f32()
+    let min=if kind==0 {0.40f32} else {0.47f32}
+    let max=if kind==0 {1.20f32} else if kind==4 {2.40} else {2.15}
+    if cell<min-0.0001 || cell>max+0.0001 {return BAD_MODULE}
+    if center.abs()+length*0.5>wall*0.5-0.009 || height>r.h+0.001 || height<0.65 {return OUTSIDE}
+    if opening is 2 | 3 {return NEEDS_WALL}
+    if kind==0 && p.mode==CAREER && unlocked(g.firm)==0 && (stone is 6 | 26 || tile is 7 | 27) {return LOCKED}
+    let group=p.next
+    let hours=0u32
+    for j in 0..count.to_u64() {
+        let option=a[16+j]
+        if !std.f32.is_finite(option) || option<0.0 || option>4.0 {return INVALID}
+        let unit=fitted_id(kind,option.to_u32())
+        let pos=center+(j.to_f32()+0.5)*cell-length*0.5
+        let spans_window=opening==5 && pos.abs()-cell*0.5<wall*0.327
+        if spans_window && (kind!=0 || unit==FRIDGE || uppers || tile>0) {return NEEDS_WALL}
+        if (unit==FRIDGE && cell<0.60) || (unit==RANGE && cell<0.50) || (unit==SINK && cell<0.50) {return BAD_MODULE}
+        let parts=if kind==4 {3u64} else if kind==0 && unit!=FRIDGE {1+(if uppers {1} else {0})+(if tile>0 {1} else {0})} else {1}
+        if p.pieces.len()+parts>MAX_PIECES {return CAPACITY}
+        for layer in 0..parts {
+            let id=if layer==0 || kind==4 {unit} else if layer==1 && uppers {if unit==RANGE {HOOD} else {UPPER}} else {SPLASH}
+            let v=piece(id*64+style*4)
+            if !p.tier_ok(g.firm,v.sku) {return LOCKED}
+            v.room=g.room
+            v.metal=hardware
+            v.w=cell
+            if linked {v.group=group}
+            if id==SPLASH {
+                v.y=if unit==RANGE {0.96} else if unit==DISHWASHER {0.90} else {0.92}
+                v.h=1.50-v.y
+                v.finish=tile-1
+                v.color=glaze
+            } else if id==HOOD {
+                v.y=1.54
+            } else if !(id is RANGE | FRIDGE | DISHWASHER) {
+                v.finish=finish
+                v.color=paint
+                if id==UPPER { v.y=1.50; v.h=std.f32.min(0.82,r.h-1.53) }
+                if id is BASE | SINK {v.worktop=stone+1;v.accent=mineral}
+                if id==SHELF {
+                    v.y=height-0.08-(2-layer).to_f32()*0.37
+                    if v.y<0.14 {return OUTSIDE}
+                } else if kind!=0 { v.h=height }
+            }
+            let setback=if tile!=0 && kind==0 && layer==0 {0.031f32} else {0.0f32}
+            v.against(r,side,pos,setback)
+            let code=p.valid(v)
+            if code!=0 { return code }
+            p.place(mut v)
+            hours+=if id is SPLASH | SHELF {1u32} else if id is BASE | SINK | RANGE | BUILTIN | WARDROBE {3} else {2}
+        }
+    }
+    if p.next==group+1 {p.pieces[p.pieces.len()-1].group=0}
+    let cost=p.cost(g.firm)
+    let over=p.budget>0 && cost>p.budget
+    a[0]=cost.to_f32()-g.plan.cost(g.firm).to_f32()
+    p.hours+=hours
+    a[1]=(p.time(g.firm)-g.plan.time(g.firm)).to_f32()
+    p.hours-=hours
+    a[2]=(p.next-group).to_f32()
+    a[3]=cell
+    a[4]=(wall-length)*0.5+center
+    a[5]=(wall-length)*0.5-center
+    if install {return g.commit(move p,group,g.room,hours)}
+    g.draft=move p
+    g.showing_draft=true
+    g.preview=false
+    g.dirty=true
+    if over {OVER_BUDGET} else {0}
+}

@@ -16,7 +16,7 @@ export function topBar(a){
     <div class="project-label">
       <button class="game-logo" data-action="home" aria-label="Return to website" title="Return to website">${icon('mark')}</button>
       <button class="project-button" data-action="projects" title="Projects and portfolio"><strong><span>${escape(a.name)}</span>${icon('chevron-down')}</strong>
-      <small>${escape(a.mode.name)} <i>·</i> <span class="save-state">${a.vault.saved?'Autosaved':'In memory'}</span></small></button>
+      <small>${escape(a.mode.name)} <i>·</i> <span class="save-state">${a.vault.label}</span></small></button>
     </div>
     <div class="view-switch">${views}</div>
     <div class="top-controls">

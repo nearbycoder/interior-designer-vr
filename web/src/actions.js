@@ -7,6 +7,7 @@ import { photos } from './photography.js'
 import { downloadPlan, planAdjust } from './plan.js'
 import { enterXR } from './xr-host.js'
 import { expansionCosts, teams } from './workspace.js'
+import { openRun, updateRun, installRun, faceWall, seekRun } from './fitted.js'
 
 export function change(a,el){
   const k=el.dataset.change
@@ -18,6 +19,7 @@ export function change(a,el){
   const n=Number(el.value)
   const v=el.type==='checkbox'?el.checked:el.type==='color'?parseColor(el.value):Number.isNaN(n)?el.value:n
   let ok=true
+  if(k.startsWith('run-')){updateRun(a,k.slice(4),v);a.draw();return}
   switch(k){
     case 'category':case 'style':
       a.filter[k]=n;a.draw()
@@ -33,7 +35,7 @@ export function change(a,el){
       ok=a.op('substitute',sku(family,k==='variantStyle'?n:style,k==='variantForm'?n:form))
       break
     }
-    case 'finish':case 'color':case 'accent':case 'metal':case 'kelvin':case 'power':
+    case 'worktop':case 'finish':case 'color':case 'accent':case 'metal':case 'kelvin':case 'power':
       ok=a.finish({[k]:v});break
     case 'snap':return a.updatePref('snap',v?0.05:0)
     case 'grid-step':return a.updatePref('snap',n)
@@ -127,6 +129,14 @@ export async function action(a,name,d) {
       saveLibrary()
       return
     }
+    case 'fitted':return openRun(a,undefined,id||0)
+    case 'bay':a.run.index=id;return a.draw()
+    case 'run-find':
+      if(!seekRun(a))return a.alert('No open stretch found. Move some furniture or choose a different wall.','error')
+      faceWall(a)
+      return a.draw()
+    case 'run-see':faceWall(a);return a.draw()
+    case 'run-install':return installRun(a)
     case 'buy':return a.buy(id)
     case 'unlock':return tab('firm')
     case 'pick':return a.pick(id)
@@ -186,7 +196,7 @@ export async function action(a,name,d) {
     case 'reuse':return reuse(a,l[d.type][id])
     case 'invest':return confirmInvestment(a,id)
     case 'withdraw':
-      return confirmAction({title:'Cancel the purchase?',copy:'You’ll recover 95% of your deposit. The property will close without a sale.',yes:'Cancel purchase',danger:true,action:()=>{if(a.op('withdraw')){a.tab='firm';a.record.cancelled=true;a.save();a.draw()}}})
+      return confirmAction({title:'Cancel the purchase?',copy:'You’ll recover 95% of your deposit. The property will close without a sale.',yes:'Cancel purchase',danger:true,action:()=>a.withdraw()})
     case 'present':return present(a)
     case 'remix':return a.start({remix:a.plan,name:a.name+' · Remix'})
     case 'help':return help(a)

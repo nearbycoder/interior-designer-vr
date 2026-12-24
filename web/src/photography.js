@@ -60,7 +60,7 @@ export function requestCover(a){
   if(a.coverTimeout)clearTimeout(a.coverTimeout)
   const id=a.record.id
   a.coverTimeout=setTimeout(()=>{
-    if(!a.active||a.xr||a.xrBusy||a.record.id!==id||a.controls.tour||a.controls.drag||a.captureBusy||a.status.before||a.controls.keys.size||document.hidden)return
+    if(!a.active||a.xr||a.xrBusy||a.runPreview||a.record.id!==id||a.controls.tour||a.controls.drag||a.captureBusy||a.status.before||a.controls.keys.size||document.hidden)return
     try {
       a.record.cover=capture(a,{mode:a.view==='plan'?'house':a.view==='walk'?'walk':a.view,size:512,ratio:1.65,quality:0.83})
       a.save(false)

@@ -104,6 +104,7 @@ struct Headset {
     model_mid: math.Vec3 = math.Vec3.ZERO
     model_hand: u64 = 2
     model_origin: math.Vec3 = math.Vec3.ZERO
+    suggested: math.Vec3 = math.Vec3.ZERO
     model_rotate: f32 = 0.0
     grip_origin: math.Vec3 = math.Vec3.ZERO
     hidden: bool = false
@@ -183,6 +184,11 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
     }
     if command==13 { g.xr.using_floor=false; g.xr.reset=true }
     if command==17 { return g.concept(a) }
+    if command==19 {
+        let r=g.plan.rooms[g.room.to_u64()]
+        a[0]=if g.view==3 {0.0} else {g.xr.suggested.x-r.x}
+        a[1]=if g.view==3 {0.0} else {g.xr.suggested.z-r.z}
+    }
     if command==18 {
         if g.view!=4 || !g.xr.ar { return INVALID }
         let delta=xyz(clamp(a[1],-1.0,1.0),clamp(a[2],-0.25,0.25),clamp(a[3],-1.0,1.0))

@@ -15,7 +15,15 @@ const UNCHANGED: u32 = 11
 const NO_SPACE: u32 = 12
 const NO_HISTORY: u32 = 13
 
+fn Game.close_draft(mut g: Game) {
+    if !g.showing_draft { return }
+    g.draft=Plan {}
+    g.showing_draft=false
+    g.dirty=true
+}
+
 fn Game.touch(mut g: Game) {
+    g.close_draft()
     g.dirty = true
     g.revision += 1
 }
@@ -326,6 +334,11 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
             v.h = clamp(a[9],0.012,6.0)
             v.d = clamp(a[10],0.02,16.0)
             v.angle = clamp(a[11],-360.0,360.0)
+            if a[12]>0.0 {v.worktop=uint(a[12],FINISH_COUNT)}
+            if a[13]>=1800.0 {
+                v.kelvin=uint(a[13],7000)
+                v.power=uint(a[14],100)
+            }
         }
         if !p.available(mut v,a[1],a[2]) { return NO_SPACE }
         selected = p.next
@@ -376,7 +389,9 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                 let accent = uint(a[1],0xffffff)
                 let metal = uint(a[2],0xffffff)
                 let finish = uint(a[3],FINISH_COUNT-1)
-                let changed = v.color != color || v.accent != accent || v.metal != metal || v.finish != finish
+                let top=if a[6]>0.0 {uint(a[6],FINISH_COUNT)} else {v.worktop}
+                let changed = v.color != color || v.accent != accent || v.metal != metal || v.finish != finish || top!=v.worktop
+                v.worktop=top
                 if changed && v.original {
                     v.original = false
                     v.price = std.num.max(25u32,piece(v.sku).price/7)

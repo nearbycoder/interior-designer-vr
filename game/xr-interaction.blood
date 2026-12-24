@@ -73,6 +73,8 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
 fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.event=0
     g.xr.code=0
+    let ahead=math.Quat.from_rotation_y(bxr.input.heading(f.head)).mul_vec3(xyz(0.0,0.0,-1.86))
+    g.xr.suggested=g.model_point(f.head.pos.add(ahead))
     g.xr.tracker.update(f)
     g.xr.actors=bxr.interact.actors(g.xr.tracker,f)
     g.xr.map_room(f)
@@ -89,6 +91,7 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     if g.xr.hold.hand<2 { g.holding(mut w,f); return }
     if g.xr.model_hand<2 { g.move_model(g.xr.model_hand); return }
     g.locomotion(mut w,f)
+    if g.showing_draft { return }
     let primary=g.xr.tracker.primary()
     if g.xr.ruler==1 && g.xr.cursor[primary].id!=0 && !g.xr.cursor[primary].panel {
         g.xr.b=g.model_point(g.xr.cursor[primary].target)

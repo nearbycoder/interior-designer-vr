@@ -1,4 +1,6 @@
+import morphdom from 'morphdom'
 import { Studio } from './studio.js'
+import { closeRun } from './fitted.js'
 import { Vault, decodeDesign } from './storage.js'
 import { Scene } from './scene.js'
 import { Workspace, clock } from './workspace.js'
@@ -18,6 +20,10 @@ export async function studioApp(exit) {
   const root=$('#game'),canvas=$('#viewport'),ui=$('#interface')
   const scene=await new Scene(g,canvas).load()
   const a=new Workspace(g,scene,vault)
+  vault.onStatus=()=>{
+    const label=$('.save-state',ui)
+    if(label)label.textContent=vault.label
+  }
   a.exit=exit
   a.requestCover=()=>requestCover(a)
   const controls=a.controls=new Controls(a,canvas)
@@ -50,24 +56,33 @@ export async function studioApp(exit) {
   a.draw=()=>{
     if(!a.active||!a.plan)return
     if(a.xr){a.xr.refresh();return}
+    if(a.tab!=='fitted')closeRun(a)
     const old=$('[data-scroll]',ui)
     const maintain=a.record.id===lastProject&&lastTab===a.tab
     const scroll=maintain?old?.scrollTop||0:0
-    const active=maintain&&ui.contains(document.activeElement)?document.activeElement:null
-    const focus=active?.dataset.change
     const plan=a.view==='plan'&&!controls.tour
     const touring=!!controls.tour
     root.classList.toggle('drawer-on',!!a.tab&&!touring)
     root.classList.toggle('blueprint-on',plan)
     root.dataset.mode=a.plan.mode
     if(plan&&lastProject!==a.record.id)a.pan=null
-    ui.innerHTML=touring?tourBar(a):
+    const markup=touring?tourBar(a):
       (plan?blueprint(a):'<svg id="tape-overlay" aria-hidden="true"></svg>')+
       '<div id="drag-tip" hidden></div>'+topBar(a)+bezel(a)+panel(a)
+    // Preserve native keyboard focus, text entry and active pointer capture.
+    // Redrawing the entire subtree on blur would discard the following click.
+    const next=document.createElement('div')
+    next.innerHTML=markup
+    morphdom(ui,next,{
+      childrenOnly:true,
+      getNodeKey:node=>node.id||(node.dataset?.change?'control-'+node.dataset.change:
+        node.nodeName==='ASIDE'?node.className:node.classList?.contains('joystick')?'walk-control':undefined),
+      onBeforeElUpdated:from=>!controls.walkStick||!from.classList.contains('joystick')
+    })
     lastTab=a.tab
     lastProject=a.record.id
-    if(scroll&&$('[data-scroll]',ui))$('[data-scroll]',ui).scrollTop=scroll
-    if(focus&&active?.matches('input[type=range]'))$('[data-change="'+focus+'"]',ui)?.focus({preventScroll:true})
+    const scroller=$('[data-scroll]',ui)
+    if(scroller&&scroller.scrollTop!==scroll)scroller.scrollTop=scroll
     if(plan)bindPlan(a)
     a.resize()
   }
@@ -138,6 +153,7 @@ export async function studioApp(exit) {
   return {
     async open(opts={}){
       a.active=true
+      if(vault.recoveryError)toast('An interrupted save could not be recovered. Check available storage.','error')
       a.sound.update(true)
       a.resize()
       if(opts.mode!==undefined){

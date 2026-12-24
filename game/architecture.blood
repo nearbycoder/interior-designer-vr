@@ -207,6 +207,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
             g.drawing.scale = if view==3 {g.mini} else {1.0}
         }
         if g.before { g.drawing.compose(mut w,g.start,g.room,view,0,false,false,g.ghost,false) }
+        else if g.showing_draft { g.drawing.compose(mut w,g.draft,g.room,view,0,g.grid,false,g.ghost,false) }
         else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0) }
     }
     if g.xr.active {

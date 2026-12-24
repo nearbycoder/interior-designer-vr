@@ -1,5 +1,6 @@
 import {families,categories,styles,forms,finishes,roles,sku,unpack} from '../../content/catalog.mjs'
 import {clients} from '../../content/world.mjs'
+import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitted.js'
 import {portrait,challenge,suggestion} from './advice.js'
 import {escape as esc,icon,ib,photo,productName,money,color,dots,options,moneyDelta} from './ui.js'
 import {button,menuList} from './chrome.js'
@@ -58,6 +59,7 @@ function catalog(a){
     </div>
     ${f.stars?'':`<div class="segmented">${forms.map((name,i)=>button('form',name,'','',`aria-pressed="${i===f.form}" data-id="${i}"`)).join('')}</div>
     <div class="range-strip"><span>${styles[f.style].range} collection</span>${dots(styles[f.style].palette)}</div>`}
+    ${[6,10,11].includes(f.category)?button('fitted',f.category===6?'Fit a storage wall':'Plan a kitchen','pencil-ruler','row-btn wide','data-id="'+(f.category===6?1:0)+'"'):''}
     </div><div id="items">${catalogItems(a)}</div>`
 }
 function inspect(a){
@@ -77,7 +79,8 @@ function inspect(a){
     '<div class="check-row">'+check('snap','Snap to grid',!!a.prefs.snap)+check('align','Align edges',a.prefs.align)+'</div>')
   const material=section('Materials',
     choose('finish','Finish',finishes,v.finish)+
-    '<div class="tones">'+tone('color',f.tag===1||f.tag===7?'Fabric':'Main',v.color)+tone('accent','Accent',v.accent)+tone('metal','Hardware',v.metal)+'</div>'+
+    (hasWorktop(v)?choose('worktop','Worktop material',stoneOptions(v.worktop||7),v.worktop||7):'')+
+    '<div class="tones">'+tone('color',f.tag===1||f.tag===7?'Fabric':'Main',v.color)+tone('accent',hasWorktop(v)?'Counter':'Accent',v.accent)+tone('metal','Hardware',v.metal)+'</div>'+
     palettes(a,v.color)+pair(choose('variantStyle','Collection',styles,type.style),choose('variantForm','Form',forms,type.form)),
     button('pin-finish','Save sample','bookmark','mini'))
   const lighting=f.tag===3||['fireplace','stove'].includes(f.model)?section('Lighting',
@@ -123,6 +126,7 @@ function build(a) {
   const rows=a.plan.pieces.filter(v=>v.room===a.status.room)
   return `<div class="floor-summary">${icon('layout-dashboard')}<div><strong>${a.plan.rooms.length} room${a.plan.rooms.length===1?'':'s'} · ${area.toFixed(1)} m²</strong>
     <small>${(r.w*r.d).toFixed(1)} m² in this room</small></div>${button('view','Plan','','chip','data-view="plan"')}</div>
+    ${section('Fitted furniture',pair(button('fitted','Plan a kitchen','pencil-ruler','row-btn','data-id="0"'),button('fitted','Add storage','plus','row-btn','data-id="1"')))}
     ${section('Room dimensions',choose('role','Room use',roles,r.use_id)+pair(number('width','Width',r.w,2,18,0.1),number('height','Height',r.h,2.35,6,0.05),number('depth','Depth',r.d,2,18,0.1))+button('resize','Resize room','','row-btn wide'))}
     ${section('Architecture',choose('build-wall','Wall',walls.slice(0,4),side)+choose('opening','Opening',openings,s.opening)+button('surface','Paint & trim','paint-roller','row-btn wide'))}
     ${section('Add a connected room',pair(choose('extension','Use',roles,a.extension??2),number('extent','Depth',a.extent??4.5,2.5,12,0.1))+button('extend','Extend '+walls[side].split(' ')[0].toLowerCase(),'plus','btn dark wide',''+(a.plan.rooms.length>=12?'disabled':''))+info('A matching doorway connects the rooms. Shared walls resize together.'))}
@@ -204,8 +208,36 @@ function sunshine(a){
 }
 
 export function panel(a){
-  const panels={catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
+  const panels={fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
   if(!panels[a.tab])return ''
   const [label,render]=panels[a.tab]
-  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
+  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):a.tab==='fitted'?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
+}
+
+const stoneOptions=id=>Array.from(new Set([...topChoices,id])).map(n=>({id:n,name:finishes[n-1]}))
+function fitted(a){
+  const r=a.run,q=prepareRun(a),kitchen=!r.kind
+  const span=wallSize(a.r,r.side)
+  const options=Array.from({length:12},(_,i)=>({id:i+1,name:(i+1)+' '+(i?'bays':'bay')}))
+  const bays=Array.from({length:r.count},(_,i)=>{
+    const id=kitchen?[20,23,24,26,25][r.slots[i]]:[0,9,52,51,50,62][r.kind]
+    const label=kitchen?appliances[r.slots[i]]:runs[r.kind]
+    return '<button data-action="bay" data-id="'+i+'" title="Bay '+(i+1)+' · '+label+'" aria-label="Bay '+(i+1)+' · '+label+'" aria-pressed="'+(i===r.index)+'">'+photo(sku(id,r.style))+'<small>'+(i+1)+'</small></button>'
+  }).join('')
+  const wall=pair(choose('run-kind','Type',runs,r.kind),choose('run-side','Wall',walls.slice(0,4),r.side))
+  const fit=pair(number('run-width','Total width',r.width,0.4,Math.min(16,+(span-0.02).toFixed(3))),choose('run-count','Modules',options,r.count))+
+    pair(number('run-offset','Center offset',r.offset,-9,9),kitchen?button('run-find','Find space','search','row-btn fit-find'):number('run-height','Height',r.height,r.kind===4?0.97:0.65,+a.r.h.toFixed(3)))+(kitchen?'':button('run-find','Find space','search','row-btn wide'))
+  const details=q.shown?cost('Each bay',length(q.cell,a.prefs))+cost('Left / right space',length(q.left,a.prefs)+' / '+length(q.right,a.prefs)):''
+  const warning=q.status?'<p class="fit-warn" role="status">'+esc(q.message)+'</p>':''
+  const summary=q.shown?q.pieces+' parts'+(a.priced?' · '+q.hours+' h · '+money(q.cost):''):'Preview unavailable'
+  const tileOptions=[{id:0,name:'None'},...[16,35,46,36,37,15,7,27,34,38,8,33].map(id=>({id,name:finishes[id-1]}))]
+  return '<div class="fit-summary">'+warning+'<div><strong>'+summary+'</strong>'+button('run-install','Install','check','btn wine',q.status?'disabled':'')+'</div></div>'+
+    section('Wall · '+length(span,a.prefs),wall+fit+details,button('run-see','Face wall','box','mini'))+
+    (kitchen?section('Choose a bay','<div class="bay-list">'+bays+'</div>'+choose('run-slot','Bay '+(r.index+1),appliances,r.slots[r.index])+check('run-uppers','Add upper cabinets and hood',r.uppers)):'')+
+    section('Finishes',choose('run-style','Collection',styles,r.style)+
+      choose('run-finish','Cabinet finish',finishes,r.finish)+
+      (kitchen?pair(choose('run-stone','Countertop',stoneOptions(r.stone),r.stone),choose('run-tile','Backsplash',tileOptions,r.tile)):'')+
+      '<div class="tones">'+tone('run-paint','Case',r.paint)+tone('run-hardware','Hardware',r.hardware)+'</div>'+
+      (kitchen?'<div class="tones">'+tone('run-mineral','Counter',r.mineral)+(r.tile?tone('run-glaze','Tile',r.glaze):'')+'</div>':''))+
+    section('Installation',check('run-linked','Link the finished pieces',r.linked)+info('Offsets run from left to right as you face the wall. The preview stays separate until you install. Undo removes the entire run.'))
 }

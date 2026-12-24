@@ -35,7 +35,8 @@ fn piece(sku: u32) -> Piece {
         h: f.h * if fixed { 1.0 } else { tall },
         d: f.d * if fixed { 1.0 } else { depth },
         color: c.palette[f.channel.to_u64()],
-        accent: c.palette[if f.channel == 1 { 0u64 } else { 1u64 }],
+        accent: c.palette[if kind is BASE | SINK | VANITY {4u64} else if f.channel == 1 { 0u64 } else { 1u64 }],
+        worktop: if kind is BASE | SINK | VANITY { 7 } else { 0 },
         metal: c.palette[3],
         finish: if kind == ART && form != 0 {
             match form { 1 => 42, 2 => 41, _ => if style is 0 | 3 | 5 | 6 | 13 { 40 } else { 43 } }

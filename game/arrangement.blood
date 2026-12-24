@@ -14,7 +14,7 @@ struct Arrangement {
 }
 
 fn sane_piece(v: Piece) -> bool {
-    v.sku < FAMILY_COUNT*64 && v.finish < FINISH_COUNT && v.color <= 0xffffff && v.accent <= 0xffffff &&
+    v.sku < FAMILY_COUNT*64 && v.finish < FINISH_COUNT && v.worktop<=FINISH_COUNT && v.color <= 0xffffff && v.accent <= 0xffffff &&
     v.metal <= 0xffffff && v.w >= 0.02 && v.w <= 16.0 && v.d >= 0.01 && v.d <= 16.0 && v.h >= 0.01 && v.h <= 6.0 &&
     v.angle.abs() <= 7200.0 && v.x.abs() <= 24.0 && v.z.abs() <= 24.0 && v.y >= -0.001 && v.y < 6.0 &&
     v.kelvin >= 1800 && v.kelvin <= 7000 && v.power <= 100

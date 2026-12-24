@@ -14,6 +14,8 @@ On your first visit, you have the keys to a furnished Villa Aurelia in Creative.
 6. Switch to **Walk**. Check traffic paths and sightlines. Set the sun to Night and check the lamp temperatures. Use **Before** to see the original property.
 7. Check the score breakdown from the brief. Presenting or selling closes the project. The studio keeps its final state and a record of the outcome. Use **Remix design** to keep editing a separate Creative copy.
 
+Wait for **Autosaved** before leaving the page. A tab keeps a temporary recovery record until the browser confirms the save, where session storage is available. Editing the same studio in two tabs can lead to conflicting changes. When that happens the earlier writer keeps the ledger and the later layout is stored as a **Recovered** Creative copy. Reload to see both in the project library. Export important projects before clearing browser data.
+
 One workday is eight simulated work hours. There is no real-time countdown. Labor accrues with work, so looking around, taking photographs and thinking about materials cost no time. A late finish reduces the score. The budget is a hard spending limit. Removing a purchase frees the associated item spend. Undo and redo carry both the job ledger and the design together. Project history lasts until you switch projects, reload or close the job.
 
 ## Ways to play
@@ -59,6 +61,10 @@ Use Shift and drag to pan a model. Scroll or pinch to zoom. Shift and arrow keys
 Rooms are rectangular modules. The Plan view shows clear internal dimensions, openings and furniture footprints. Pan by dragging, change the scale with the wheel or the zoom buttons, or download a printable SVG. Tap a wall to edit its finish. Select an adjacent room from the room selector at any time.
 
 In Build, edit the dimensions, set an opening or add a connected room. Width changes propagate through a shared column, depth changes through a row. If furniture would protrude or block a doorway, move it first. To remove a room that connects other rooms, remove its branches first. The starting room stays in the plan. The current limits are 12 rooms and 180 pieces per project.
+
+In **Build**, choose **Plan a kitchen** or **Add storage**. Pick a wall and width, then choose the number of bays. In a kitchen you can select each bay and swap the cabinet for a sink, range, dishwasher or fridge. Upper cabinets, range hoods, tile, door fronts, hardware and worktops can be changed separately. The other five systems are bookcases, wardrobes, built-ins, wall shelves and display cases.
+
+Use **Find space** to suggest a clear stretch. The offset is relative to the center of the wall as seen from inside the room. Positive values move right. A draft is visible in the scene. It only affects the budget, history and save file after **Install**. Use **Link the finished pieces** to move the group together. Unlink it from a piece’s inspector to rearrange individual units. The same tools are available from **Build** in the headset.
 
 Wall objects align to the nearest wall. Small accessories can rest on supported furniture and travel with it. Kitchen modules use flush edge alignment. You can switch off alignment and grid snapping independently. Enter numeric values for precise work. Use locks to protect pieces during a clear or rearrangement.
 

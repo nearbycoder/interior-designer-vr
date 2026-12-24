@@ -168,7 +168,7 @@ fn Drawing.cabinet(mut d: Drawing, mut w: bxr.World, v: Piece) {
     let counter = id is ISLAND | COUNTER
     let case_color = if counter { wood } else {v.color}
     let f = if counter { 4u32 } else {v.finish}
-    let top = if counter { v.color } else { c.palette[4] }
+    let top = if counter { v.color } else if v.worktop>0 {v.accent} else { c.palette[4] }
     if id==SPLASH {
         d.box(mut w,v.finish,v.color,0.0,y*0.5,0.0,x,y,z)
         return
@@ -191,7 +191,7 @@ fn Drawing.cabinet(mut d: Drawing, mut w: bxr.World, v: Piece) {
         d.front(mut w,front,at,y*0.411,cab_z*0.5-0.019,wide,y*0.632,false,j%2==0)
         d.front(mut w,front,at,y*0.839,cab_z*0.5-0.019,wide,y*0.221,true,false)
     }
-    let surface = if counter {v.finish} else {6u32}
+    let surface = if counter {v.finish} else if v.worktop>0 {v.worktop-1} else {6u32}
     d.box(mut w,surface,top,0.0,y*0.971,0.0,x,y*0.058,z,0.006)
     if id == ISLAND {
         for k in 0..2u64 { d.box(mut w,surface,top,sign_at(k)*(x*0.5-0.026),y*0.47,0.0,0.052,y*0.94,z,0.006) }

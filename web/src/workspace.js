@@ -81,7 +81,9 @@ export class Workspace {
     this.xrBusy=false
     this.showHelp=!!this.prefs.guide
     this.libraryChanged=false
-    this.vault.failed=()=>this.alert('Storage full. Export this design to keep a copy.','error')
+    this.vault.failed=error=>this.alert(error?.name==='SaveConflict'?
+      'Another tab saved first. Your edits are kept as a Creative copy. Reload before continuing your career.':
+      'Couldn’t write to storage. Export this design to keep a copy.','error')
   }
   get r(){return this.plan.rooms[this.status.room]}
   get property(){return properties[this.plan.property]}
@@ -127,14 +129,14 @@ export class Workspace {
     this.record.time=this.scene.time
     this.record.room=this.status.room
     this.record.plan=this.plan
-    return this.vault.save(this.record,this.firm)
+    return this.vault.save(this.record,this.firm,null,changed)
   }
   savePrefs(){return this.vault.save(null,this.firm)}
   async start(options={},record){
     const {g}=this
     const {mode=1,property=5,style=properties[property]?.style??4,variant=1,seed=0,use=99,name}=options
     if(record){
-      if(g.write(record.plan)!==0||g.write(record.start,1)!==0)return this.fail(8)
+      if(g.write({plan:record.plan,start:record.start},5)!==0)return this.fail(8)
       this.record=record
       this.scene.time=record.time??15.5
       g.command('room',clamp(record.room||0,0,record.plan.rooms.length-1))
@@ -155,6 +157,7 @@ export class Workspace {
     this.scene.viewKey=''
     this.scene.grid=this.prefs.grid
     this.scene.guides=true
+    this.runPreview=null
     this.tab=this.priced&&!record?'brief':''
     this.linkOrigin=0
     this.marked=[]
@@ -200,6 +203,7 @@ export class Workspace {
   }
   sync(op){
     const previousRoom=this.status?.room
+    const keepRoller=this.tool==='paint'&&op==='room'
     this.read()
     const edit=!['select','room','before','walk','teleport'].includes(op)
     if(edit){
@@ -208,9 +212,11 @@ export class Workspace {
       this.save()
     }
     if(op==='room'){
-      this.tab=['inspect','surface'].includes(this.tab)?'':this.tab
-      this.wall=0
-      this.brush={...this.r.sides[0]}
+      if(!keepRoller){
+        this.tab=['inspect','surface'].includes(this.tab)?'':this.tab
+        this.wall=0
+        this.brush={...this.r.sides[0]}
+      }
       this.save(false)
       if(this.xr)this.g.command('xr',1)
     }
@@ -225,6 +231,7 @@ export class Workspace {
     if(this.status.room!==previousRoom||['room','demolish','extend','resize'].includes(op)){
       if(!this.xr&&!['walk','teleport'].includes(op))this.setView(this.view,false)
       this.measure=null
+      if(keepRoller)this.tool='paint'
     }
     if(['undo','redo'].includes(op)&&['room','house'].includes(this.view))this.setView(this.view,false)
     this.draw()
@@ -312,14 +319,19 @@ export class Workspace {
   finish(changes) {
     if(!this.selected)return false
     const p={...this.selected,...changes}
-    return this.op('finish',p.color,p.accent,p.metal,p.finish,p.kelvin,p.power)
+    return this.op('finish',p.color,p.accent,p.metal,p.finish,p.kelvin,p.power,p.worktop||0)
   }
   buy(id,data=null,point=null){
     const r=this.r
-    const aim=this.camera.floor(0.5,0.64)
+    const c=this.camera
+    const aim=this.xr||this.view==='plan'?null:c.floor((1-c.shift)/2,(1+c.shiftY)/2+c.fitHeight*0.14)
+    if(this.xr&&!point&&!this.g.command('xr',19)){
+      const [x,z]=this.g.args
+      point=[clamp(x,-r.w*0.34,r.w*0.34),clamp(z,-r.d*0.34,r.d*0.34)]
+    }
     const x=point?.[0]??(aim?clamp(aim[0]-r.x,-r.w*0.3,r.w*0.3):0)
     const z=point?.[1]??(aim?clamp(aim[2]-r.z,-r.d*0.34,r.d*0.25):0)
-    const extra=data?[1,data.color,data.accent,data.metal,data.finish,data.w,data.h,data.d,data.angle]:[]
+    const extra=data?[1,data.color,data.accent,data.metal,data.finish,data.w,data.h,data.d,data.angle,data.worktop||0,data.kelvin??3000,data.power??80]:[]
     if(!this.op('buy',id,x,z,...extra))return false
     this.showHelp=false
     if(!this.xr&&this.view==='walk'&&!this.isVisible(this.selected))this.setView('room')
@@ -328,7 +340,8 @@ export class Workspace {
   }
   isVisible(v){
     const [x,y,d]=this.camera.project([v.x+this.r.x,v.y+v.h/2,v.z+this.r.z])
-    return d>0.15&&x>0.07&&x<0.88&&y<0.92&&y>0.04
+    const {fitWidth:w,fitHeight:h}=this.camera
+    return d>0.15&&x>1-w*0.93&&x<1-w*0.09&&y<h*0.89&&y>h*0.08
   }
   sheet(){
     return documentFor('plan',this.name,this.plan)
@@ -369,7 +382,8 @@ export class Workspace {
     const r=this.report
     const data={...r}
     const mode=this.plan.mode
-    if(!this.op('present'))return false
+    const code=this.g.command('present')
+    if(code)return this.fail(code)
     this.record.settlement=data
     this.record.completed=Date.now()
     if(mode===8){
@@ -377,8 +391,15 @@ export class Workspace {
     }
     this.tab=''
     this.showHelp=false
-    this.save()
-    this.draw()
+    this.sync('present')
+    return true
+  }
+  withdraw(){
+    const code=this.g.command('withdraw')
+    if(code)return this.fail(code)
+    this.record.cancelled=true
+    this.tab='firm'
+    this.sync('withdraw')
     return true
   }
 }

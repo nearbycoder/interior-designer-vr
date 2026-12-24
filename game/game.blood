@@ -3,6 +3,8 @@ namespace maison
 struct Game {
     plan: Plan = Plan {}
     start: Plan = Plan {}
+    draft: Plan = Plan {}
+    showing_draft: bool = false
     firm: Firm = Firm {}
     past: Vec<Plan> = []
     future: Vec<Plan> = []

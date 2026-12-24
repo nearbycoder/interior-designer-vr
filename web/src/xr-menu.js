@@ -7,6 +7,7 @@ import { newSeed, daily, documentFor } from './storage.js'
 import { teams, studioNames, expansionCosts, propertiesFor, canStart, facts, typeOf, awards, clock, length, walls, trims, openings } from './workspace.js'
 import { defaultFinish } from './panels.js'
 import { messages } from './studio.js'
+import { runs, appliances, topChoices, hasWorktop, openRun, prepareRun, updateRun, installRun, closeRun, seekRun } from './fitted.js'
 import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
 
@@ -83,6 +84,7 @@ export class XRMenu {
     this.refresh()
   }
   go(page){
+    if(!page.startsWith('fit'))closeRun(this.a)
     this.page=page
     this.refresh()
   }
@@ -373,8 +375,10 @@ export class XRMenu {
     const id=unpack(v.sku)
     this.pair(112,['Collection',styles[id.style].name,k=>a.op('substitute',sku(id.family,wrap(id.style+k,styles.length),id.form))],
       ['Form',forms[id.form],k=>a.op('substitute',sku(id.family,id.style,wrap(id.form+k,4)))])
-    this.step(32,208,960,'Finish',finishes[v.finish],k=>a.finish({finish:wrap(v.finish+k,finishes.length)}))
-    this.row(312,hue.map((name,i)=>[name,()=>this.channel=i,i===this.channel]),69)
+    const material=['Finish',finishes[v.finish],k=>a.finish({finish:wrap(v.finish+k,finishes.length)})]
+    if(hasWorktop(v))this.pair(208,material,['Worktop',finishes[(v.worktop||7)-1],this.choose(v.worktop||7,topChoices,n=>a.finish({worktop:n}))])
+    else this.step(32,208,960,...material)
+    this.row(312,hue.map((name,i)=>[i===1&&hasWorktop(v)?'Worktop':name,()=>this.channel=i,i===this.channel]),69)
     const key=keys[this.channel]
     this.colors(404,v[key],i=>a.finish({[key]:i}))
     this.row(510,[['Mix color',()=>{this.mixTarget=key;this.go('mix')}],['Save sample',()=>this.sample(v[key],v.finish)],['Done',()=>this.go('inspect'),true]])
@@ -439,7 +443,55 @@ export class XRMenu {
     this.pair(291,['Wall',walls[side],k=>{this.side=wrap(side+k,4);a.wall=this.side}],['Opening',openings[current],k=>a.op('opening',side,wrap(current+k,openings.length))])
     this.pair(385,['New room',roles[this.role],k=>this.role=wrap(this.role+k,roles.length)],['Extension',length(this.extent,a.prefs),k=>this.extent=range(this.extent,k,0.25,2.5,12)])
     this.row(483,[['Add room',()=>{if(a.op('extend',side,this.role,this.extent))this.call(4)},true],['Clear furniture',()=>this.confirm('Clear this room?','Remove all unlocked pieces from this room. You can undo this change.','Clear room',()=>a.op('clear'))],['Remove room',()=>this.confirm('Remove room?','This removes the room and its contents. You can undo this change.','Remove',()=>a.op('demolish')),false,a.status.room===0]])
-    this.text('Connections follow the chosen wall. Shared walls resize together.',34,587,24,grey)
+    this.row(561,[['Fitted kitchen',()=>this.startFit(0)],['Fitted storage',()=>this.startFit(1)]],55)
+  }
+  startFit(kind){
+    openRun(this.a,this.side,kind)
+    if(this.view===0)this.call(4)
+    this.go('fitted')
+  }
+  fitControls(){
+    const {a}=this,r=a.run
+    const set=(key,next)=>updateRun(a,key,next)
+    const choice=(title,key,options)=>[title,options[r[key]],k=>set(key,wrap(r[key]+k,options.length))]
+    const dim=(title,key,min,max)=>[title,length(r[key],a.prefs),k=>set(key,range(r[key],k,0.05,min,max))]
+    return {r,set,choice,dim}
+  }
+  fitFooter(){
+    const {a}=this,q=prepareRun(a)
+    this.text(q.message||q.pieces+' parts   ·   '+length(q.cell,a.prefs)+' per bay'+(a.priced?'   ·   '+q.hours+' h   ·   '+money(q.cost):''),32,491,26,q.status?wine:grey)
+    this.row(537,[['Cancel',()=>this.go('build')],['Find space',()=>{if(!seekRun(a))this.notice('Move furniture to make room','error')}],['Install',()=>{if(installRun(a))this.go('inspect')},true,!!q.status]])
+  }
+  page_fitted(){
+    const {r,set,choice,dim}=this.fitControls()
+    this.pair(108,choice('Type','kind',runs),choice('Wall','side',walls.slice(0,4)))
+    this.pair(200,dim('Total width','width',0.4,16),dim('Center offset','offset',-9,9))
+    this.pair(292,['Bays',r.count,k=>set('count',r.count+k)],r.kind?dim('Height','height',0.7,this.a.r.h):['Upper cabinets',r.uppers?'With uppers':'Bases only',()=>set('uppers',!r.uppers)])
+    this.row(387,[[r.kind?'Height & width':'Edit bays',()=>this.go('fitbays'),false,!!r.kind],['Finishes',()=>this.go('fitcolors')],['Link pieces',()=>set('linked',!r.linked),r.linked],['Turn model',()=>this.call(6,45),false,this.view!==3]])
+    this.fitFooter()
+  }
+  page_fitbays(){
+    const {r,set}=this.fitControls()
+    this.pair(108,['Bay',r.index+1+' / '+r.count,k=>set('index',wrap(r.index+k,r.count))],['Unit',appliances[r.slots[r.index]],k=>set('slot',wrap(r.slots[r.index]+k,appliances.length))])
+    this.text('Numbered left to right as you face the wall.',32,229,26,grey)
+    const items=r.slots.slice(0,r.count)
+    for(let i=0;i<items.length;i++){
+      const j=i%6
+      this.button(32+j*162,264+Math.floor(i/6)*68,150,61,(i+1)+' · '+appliances[items[i]],()=>set('index',i),i===r.index)
+    }
+    this.row(403,[['Back to layout',()=>this.go('fitted')],['Finishes',()=>this.go('fitcolors')]],61)
+    this.fitFooter()
+  }
+  page_fitcolors(){
+    const {r,set,choice}=this.fitControls()
+    this.pair(107,['Collection',styles[r.style].name,k=>set('style',wrap(r.style+k,styles.length))],choice('Cabinets','finish',finishes))
+    if(!r.kind)this.pair(199,['Worktop',finishes[r.stone-1],this.choose(r.stone,topChoices,n=>set('stone',n))],['Backsplash',r.tile?finishes[r.tile-1]:'None',k=>set('tile',wrap(r.tile+k,finishes.length+1))])
+    const names=r.kind?['Finish','Hardware']:['Cabinets','Hardware','Worktop','Tile']
+    const selected=clamp(this.fitChannel||0,0,names.length-1)
+    const key=['paint','hardware','mineral','glaze'][selected]
+    this.row(289,[...names.map((name,i)=>[name,()=>this.fitChannel=i,i===selected]),['Layout',()=>this.go('fitted')]],66)
+    this.colors(374,r[key],col=>set(key,col))
+    this.fitFooter()
   }
   page_projects(){
     const {a}=this,records=a.vault.list()
@@ -554,7 +606,7 @@ export class XRMenu {
     const fee=flip?'Profit '+moneyDelta(r.value-p.acquisition-r.cost):'Fee '+money(r.fee)
     this.text(fee+'    ·    +'+r.rep+' reputation'+(r.award?'    ·    '+awards[r.award]:''),32,458,27,wine)
     if(p.complete)this.row(521,[[a.status.before?'After':'Before',()=>a.op('before',+!a.status.before)],['Portfolio',()=>this.go('projects')],['Next job',()=>this.go('modes'),true]])
-    else this.row(522,[['Keep editing',()=>this.go('brief')],...(flip?[['Cancel deal',()=>this.confirm('Cancel the purchase?','Recover 95% of your deposit.','Cancel deal',()=>{if(a.op('withdraw')){a.record.cancelled=true;a.save();this.go('firm')}})]]:[]),
+    else this.row(522,[['Keep editing',()=>this.go('brief')],...(flip?[['Cancel deal',()=>this.confirm('Cancel the purchase?','Recover 95% of your deposit.','Cancel deal',()=>{if(a.withdraw())this.go('firm')})]]:[]),
       [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{if(a.portfolio())this.go('review')}),true,!a.editable]])
   }
   page_firm(){

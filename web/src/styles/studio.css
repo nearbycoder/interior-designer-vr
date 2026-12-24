@@ -3,7 +3,7 @@
 #viewport,#plan-view,#tape-overlay{position:absolute;inset:var(--bar) 0 0;width:100%;height:calc(100% - var(--bar));display:block;outline:none;touch-action:none}
 #interface,#center-ui{position:absolute;inset:0;pointer-events:none}
 #interface button,#interface a,#interface input,#interface select,#interface label,#interface .panel,#interface .joystick{pointer-events:auto}
-#center-ui{inset:var(--bar) 0 var(--bottom) var(--side);transition:left .26s var(--ease)}
+#center-ui{inset:var(--bar) 0 var(--bottom) var(--side)}
 .top-line{position:absolute;top:0;width:100%;height:var(--bar);z-index:10;display:flex;align-items:center;justify-content:space-between;background:var(--ui);border-bottom:var(--edge);padding:0 16px 0 22px;gap:14px;pointer-events:auto;box-shadow:0 1px 15px #24100008}
 .project-label,.project-button strong,.game-logo,.view-switch,.top-controls,.history-group,.tool,.commission,.brief-link,.room-bar,.room-name>span,.sun-time,.tool-dock,.tip,.canvas-tools,.tour-bar,.snap-control{display:flex;align-items:center}
 .project-label{gap:19px;min-width:0}

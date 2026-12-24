@@ -14,6 +14,7 @@ function validatePiece(p){
   const within=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi
   if(!Number.isInteger(p.sku)||p.sku<0||p.sku>=families.length*64||
     !Number.isInteger(p.finish)||p.finish<0||p.finish>=finishes.length||
+    !Number.isInteger(p.worktop??0)||!within(p.worktop??0,0,finishes.length)||
     ![p.color,p.accent,p.metal].every(c=>Number.isInteger(c)&&within(c,0,0xffffff))||
     !within(p.w,0.02,16)||!within(p.h,0.01,6)||!within(p.d,0.01,16)||
     !within(p.angle??0,-7200,7200)||!within(p.x??0,-24,24)||!within(p.z??0,-24,24)||
@@ -108,11 +109,67 @@ async function openDatabase(){
   return request(opening)
 }
 
+// An IndexedDB transaction can be aborted when the player reloads. Keep just
+// the unacknowledged edits in this tab until the database has them. Media is
+// intentionally excluded. In private browsing sessionStorage may be disabled.
+const journalKey='blood-xr-interior-studio/unsaved'
+const readJournal=()=>{try{return JSON.parse(sessionStorage.getItem(journalKey))}catch{return null}}
+const writeJournal=batch=>{try{sessionStorage.setItem(journalKey,JSON.stringify(batch))}catch{}}
+const clearJournal=()=>{try{sessionStorage.removeItem(journalKey)}catch{}}
+function recovered(project,writer){
+  const creative=plan=>({...plan,mode:1,complete:false,needs:[],acquisition:0,budget:0,days:0})
+  return {
+    id:'copy-'+writer+'-'+project.id,name:project.name+' · Recovered',
+    created:project.created,updated:project.updated,time:project.time,room:project.room,
+    plan:creative(project.plan),start:creative(project.start),cover:project.cover
+  }
+}
+
+// This check and the writes share a transaction. Two tabs can never spend the
+// same deposit or issue two fees. A stale writer gets a recoverable layout.
+async function applyBatch(db,batch){
+  const {writer,base,changes,user,edited}=batch
+  const tx=db.transaction(['projects','profile'],'readwrite')
+  const complete=transaction(tx)
+  const profile=tx.objectStore('profile')
+  const projects=tx.objectStore('projects')
+  const previous=profile.get('current')
+  let conflict=false,revision=base
+  previous.onsuccess=()=>{
+    const current=previous.result?.revision||''
+    if(edited&&current.startsWith(writer+'/')&&Number(current.split('/')[1])>=Number(user.revision.split('/')[1])){
+      revision=current
+      return
+    }
+    if(current!==base&&!current.startsWith(writer+'/')){
+      if(edited){
+        conflict=true
+        for(const [,p] of changes)if(p)projects.put(recovered(p,writer))
+      }
+      return
+    }
+    revision=edited?user.revision:current
+    for(const [id,p] of changes){
+      if(p)projects.put(p)
+      else projects.delete(id)
+    }
+    profile.put({...user,revision},'current')
+  }
+  await complete
+  return {conflict,revision}
+}
+
 /** The project state and its studio balance use a single transaction. Media is stored
  * separately so opening a project never decodes every photo in a portfolio. */
 export class Vault {
   constructor(db){
     this.db=db
+    this.writer=localId()
+    this.revision=''
+    this.serial=0
+    this.changes=new Map()
+    this.saving=false
+    this.conflicted=false
     this.projects=new Map()
     this.firm=null
     this.active=null
@@ -127,10 +184,21 @@ export class Vault {
     try{
       const db=await openDatabase()
       const vault=new Vault(db)
+      const interrupted=readJournal()
+      if(interrupted?.edited&&interrupted.writer&&interrupted.user?.revision&&Array.isArray(interrupted.changes)){
+        try{
+          await applyBatch(db,interrupted)
+          clearJournal()
+        }catch{
+          // A quota failure must not prevent opening the last good database.
+          vault.recoveryError=true
+        }
+      }
       const tx=db.transaction(['projects','profile'])
       const [projects,user]=await Promise.all([request(tx.objectStore('projects').getAll()),request(tx.objectStore('profile').get('current'))])
       for(const p of projects)vault.projects.set(p.id,p)
       if(user){
+        vault.revision=user.revision||''
         vault.firm=user.firm
         vault.active=user.active
         Object.assign(vault.prefs,user.prefs)
@@ -140,7 +208,7 @@ export class Vault {
     }catch{return new Vault(null)}
   }
   list(){return Array.from(this.projects.values()).sort((a,b)=>b.updated-a.updated)}
-  save(project,firm=this.firm,remove=null){
+  save(project,firm=this.firm,remove=null,edited=true){
     if(project){
       this.projects.set(project.id,project)
       this.active=project.id
@@ -148,16 +216,47 @@ export class Vault {
     if(remove)this.projects.delete(remove)
     this.firm=firm
     if(!this.db){this.saved=false;return Promise.resolve(false)}
+    if(this.conflicted&&!edited)return Promise.resolve(false)
     try{
-      const tx=this.db.transaction(['projects','profile'],'readwrite')
-      if(project)tx.objectStore('projects').put(project)
-      if(remove)tx.objectStore('projects').delete(remove)
-      tx.objectStore('profile').put({firm,active:this.active,prefs:this.prefs,library:this.library},'current')
-      this.pending=transaction(tx).then(()=>{this.saved=true;this.lastError=null;return true}).catch(e=>this.failure(e))
+      // Snapshot first, as the caller can continue editing during the read.
+      const base=this.revision,writer=this.writer
+      if(edited){
+        if(project)this.changes.set(project.id,project)
+        if(remove)this.changes.set(remove,null)
+        this.serial++
+        this.saving=true
+      }
+      const serial=this.serial
+      const changes=edited?Array.from(this.changes):project?[[project.id,project]]:[]
+      const user={revision:writer+'/'+serial,firm,active:this.active,prefs:this.prefs,library:this.library}
+      const batch=structuredClone({writer,base,edited,changes,user})
+      if(edited)writeJournal(batch)
+      this.pending=applyBatch(this.db,batch).then(({revision,conflict})=>{
+        if(edited&&this.serial===serial){
+          this.saving=false
+          this.changes.clear()
+          clearJournal()
+        }
+        if(conflict){
+          if(!this.conflicted){
+            this.conflicted=true
+            this.failure(Object.assign(new Error('A newer studio is open.'),{name:'SaveConflict'}))
+          }
+          return false
+        }
+        if(this.conflicted)return false
+        if(edited)this.revision=revision
+        if(!this.changes.size){this.saved=true;this.lastError=null}
+        return this.saved
+      }).catch(e=>this.failure(e)).finally(()=>this.onStatus?.())
     }catch(e){this.failure(e);this.pending=Promise.resolve(false)}
     return this.pending
   }
+  get label(){
+    return this.conflicted?'Creative copy':this.saving?'Saving…':this.saved?'Autosaved':'In memory'
+  }
   failure(error){
+    this.saving=false
     this.saved=false
     this.lastError=error
     this.failed?.(error)
