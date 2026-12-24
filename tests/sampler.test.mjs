@@ -44,7 +44,7 @@ test('the tracked eyedropper obtains the finish of the hit piece and returns to 
   const start=g.read(),history=g.status().undo
   const frame=rig(g),hand={pitch:-.39}
   g.command('xr',2,0)
-  assert.equal(g.command('comfort',12,30,1.6,.19,.05,1,6,0x123456,0,2,1),0)
+  assert.equal(g.command('comfort',12,30,1.6,0,.05,1,6,0x123456,0,2,1),0)
   for(let i=0;i<5;i++)frame([hand])
   const out=frame([{...hand,trigger:1}])
   assert.equal(out[21],12)

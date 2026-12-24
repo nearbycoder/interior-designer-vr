@@ -70,7 +70,8 @@ test('a physical draft is visible to the headset without appearing in a save',as
   assert.ok(f()[OUT_INSTANCES]>start)
   assert.deepEqual(g.read(),a.plan)
   closeRun(a)
-  assert.equal(f()[OUT_INSTANCES],start)
+  // The frame of a redraw submits everything for the cached shadows, even what is out of view.
+  f();assert.equal(f()[OUT_INSTANCES],start)
   assert.equal(g.status().undo,0)
   g.free()
 })

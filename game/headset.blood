@@ -2,8 +2,9 @@
 namespace maison
 
 const LASER: u32 = MARK+4
-const STUDIO_W: f32 = 1.07
-const STUDIO_H: f32 = 0.75234375
+// A tablet within reach of a finger. Text covers the same angle as a page at arm's length.
+const STUDIO_W: f32 = 0.6
+const STUDIO_H: f32 = 0.421875
 const NO_HAND: u64 = 2
 
 @derive(Copy)
@@ -16,6 +17,7 @@ struct Hold {
     level: f32 = 0.0
     point: math.Vec3 = math.Vec3.ZERO
     heading: f32 = 0.0
+    roll: f32 = 0.0
     turning: f32 = 0.0
     both: bool = false
     span: f32 = 0.0
@@ -35,8 +37,9 @@ struct XRBrush {
 @derive(Copy)
 struct XRPanel {
     pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
-    visible: bool = true
+    visible: bool = false
     reset: bool = true
+    pressed: [bool;2] = [false;2]
     w: f32 = STUDIO_W
     h: f32 = STUDIO_H
     u: f32 = 0.0
@@ -72,7 +75,6 @@ struct Headset {
     turn: bxr.interact.Turn = bxr.interact.Turn.new()
     walk: bxr.interact.Walk = bxr.interact.Walk.new()
     panel: XRPanel = XRPanel {}
-    lift: f32 = 0.23
     reach: f32 = 10.0
     snap: f32 = 0.05
     align: bool = true
@@ -83,6 +85,8 @@ struct Headset {
     ruler: u32 = 0
     a: math.Vec3 = math.Vec3.ZERO
     b: math.Vec3 = math.Vec3.ZERO
+    shown_a: math.Vec3 = math.Vec3.ZERO
+    shown_b: math.Vec3 = math.Vec3.ZERO
     pressed: [bool;2] = [false;2]
     cursor: [Cursor;2] = [Cursor {};2]
     actors: [bxr.interact.Actor;2] = [bxr.interact.Actor {};2]
@@ -108,6 +112,18 @@ struct Headset {
     model_rotate: f32 = 0.0
     grip_origin: math.Vec3 = math.Vec3.ZERO
     hidden: bool = false
+    rig: bxr.input.Rig = bxr.input.Rig {}
+    head: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    stand: Stand = Stand {}
+    fit: Fit = Fit {}
+    clock: f32 = 0.0
+    quick: bool = false
+    kit: Kit = Kit {}
+    tray: Tray = Tray {}
+    shelf: Shelf = Shelf {}
+    stroke: Stroke = Stroke {}
+    wreck: Wreck = Wreck {}
+    lesson: Lesson = Lesson {}
 }
 
 fn Headset.message(mut h: Headset, event: u32, hand: u64, code: u32 = 0) {
@@ -125,18 +141,23 @@ fn Headset.menu(mut h: Headset, open: bool) {
 fn Headset.settings(mut h: Headset,a: [f32]) {
     h.reach=clamp(a[0],1.5,36.0)
     h.turn.snap=radians(clamp(a[1],0.0,90.0))
-    h.walk.speed=clamp(a[2],0.0,3.0)
-    h.lift=clamp(a[3],-0.24,0.64)
+    h.fit.pace=clamp(a[2],0.0,3.0)
+    h.fit.eye=if a[3]>0.0 {clamp(a[3],0.6,2.4)} else {0.0}
     h.snap=clamp(a[4],0.0,0.5)
     h.align=a[5]>0.0
-    h.tool=uint(a[6],6)
+    h.tool=uint(a[6],7)
+    if tool_item(h.tool)==0 {h.tray.wield=NO_HAND}
+    else if h.tray.wield>1 {h.tray.wield=h.tracker.primary()}
     h.brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],FINISH_COUNT-1),trim:uint(a[9],3)}
     h.scale=clamp(a[10],0.72,1.35)
+    h.quick=a[11]>0.0
+    h.fit.arm=clamp(a[12],1.0,2.5)
+    h.fit.edges=a[13]==0.0
     if h.tool!=2 { h.ruler=0 }
 }
 
 fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
-    let command=uint(a[0],20)
+    let command=uint(a[0],99)
     if command==0 {
         g.xr=Headset {}
         w.rig=bxr.input.Rig {}
@@ -205,7 +226,65 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         let v=g.plan.find_piece(g.selected)
         if v is .None {return NO_PIECE}
         g.xr.tool=4
+        g.xr.tray.wield=NO_HAND
         g.xr.menu(false)
+    }
+    if command==20 {
+        // What the shelf holds, so the host can print its labels.
+        let s=g.xr.shelf
+        a[0]=if s.open {1.0} else {0.0}
+        a[1]=s.category.to_f32()
+        a[2]=s.page.to_f32()
+        a[3]=s.pages.to_f32()
+        a[4]=s.style.to_f32()
+        a[5]=if s.hand<2 {s.piece.sku.to_f32()} else {-1.0}
+        a[6]=s.count.to_f32()
+        for i in 0..8u64 {a[8+i]=if s.sizes[i]>0.0 {s.skus[i].to_f32()} else {-1.0}}
+    }
+    if command==21 {
+        a[0]=if g.xr.lesson.on {1.0} else {0.0}
+        a[1]=g.xr.lesson.step.to_f32()
+        a[2]=g.xr.lesson.phase.to_f32()
+        a[3]=g.xr.lesson.time
+        a[4]=g.xr.lesson.skip
+        a[5]=g.xr.lesson.junk.to_f32()
+        a[6]=g.xr.lesson.chair.to_f32()
+        a[7]=g.xr.lesson.lamp.to_f32()
+    }
+    if command==22 {
+        a[0]=g.xr.tray.collection.to_f32()
+        a[1]=g.xr.tray.dipped.to_f32()
+        a[2]=if g.xr.stroke.total>0 {g.xr.stroke.done.to_f32()/g.xr.stroke.total.to_f32()} else {0.0}
+        a[3]=g.xr.wreck.hits.to_f32()
+    }
+    if command==23 {g.xr.tray.toast=a[1]>0.0}
+    if command==24 {
+        // Where an item is right now, for tests and demonstrations.
+        let item=uint(a[1],ITEMS.to_u32()-1)
+        let p=g.xr.kit.at(item).point(handle(item))
+        a[0]=p.x
+        a[1]=p.y
+        a[2]=p.z
+        a[3]=if g.xr.kit.shown(item) {1.0} else {0.0}
+    }
+    if command==26 {
+        // How the room is fitted to this player.
+        let s=g.xr.fit
+        a[0]=s.eye
+        a[1]=s.arm
+        a[2]=s.tracked+s.wanted()
+        a[3]=s.tracked
+        a[4]=s.narrow
+    }
+    if command==25 {
+        g.xr.tray.shown=a[1]>0.0
+        if a[2]>0.0 {
+            g.xr.shelf.open=true
+            g.xr.shelf.category=uint(a[2],16)
+            g.xr.shelf.page=0
+            g.xr.menu(false)
+            g.stock(mut w)
+        }
     }
     0
 }
@@ -240,8 +319,8 @@ fn Game.center_model(mut g: Game,head: bxr.input.Pose) {
             z1=std.f32.max(z1,b.z+b.d*0.5)
         }
         g.xr.yaw-=radians(19.0)
-        g.mini=clamp(1.04/std.f32.max(x1-x0,z1-z0),0.018,0.193)
-        g.xr.target=head.pos.add(level.mul_vec3(xyz(0.0,-0.51,-0.878)))
+        g.mini=clamp(0.94/std.f32.max(x1-x0,z1-z0),0.018,0.193)
+        g.xr.target=head.pos.add(level.mul_vec3(xyz(0.0,-0.4,-1.13)))
         g.xr.pivot=xyz((x0+x1)*0.5,0.0,(z0+z1)*0.5)
     } else if g.view==4 {
         g.xr.pivot=xyz(r.x,0.0,r.z)
@@ -286,13 +365,18 @@ fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.preview=false
     g.dirty=true
     w.rig=bxr.input.Rig {}
+    g.xr.fit.measure(f.head.pos.y)
     if g.view is 3 | 4 {
         g.center_model(f.head)
     } else {
+        if g.xr.lesson.on {
+            w.rig.stand(f.head,xyz(0.0,g.xr.fit.lift,1.55),0.0)
+            return
+        }
         let r=g.plan.rooms[g.room.to_u64()]
         let pos=g.plan.start_position(g.room)
         let face=bxr.input.heading_of(xyz(r.x-pos.x,0.0,r.z-pos.z))
-        w.rig.stand(f.head,xyz(pos.x,g.xr.lift,pos.z),face)
+        w.rig.stand(f.head,xyz(pos.x,g.xr.fit.lift,pos.z),face)
     }
 }
 

@@ -1,0 +1,112 @@
+/// The player's hands. A tracked hand uses its real joints. A controller gets a hand that wraps
+/// the grip and closes with the trigger and the squeeze, so nobody ever looks at a plastic handle.
+namespace maison
+
+const STRIKE: f32 = 0.187
+const NAP: f32 = 0.196
+
+/// Where a tool sits: in the fist of a controller, or between the fingertips of a bare hand.
+fn tool_pose(a: bxr.interact.Actor) -> bxr.input.Pose {
+    bxr.input.Pose {pos:if a.kind==bxr.abi.HAND_CONTROLLER {a.grip.pos} else {a.pinch},rot:a.aim.rot}
+}
+
+fn knuckles(a: bxr.interact.Actor,k: u64,holding: bool) -> [math.Vec3;25] {
+    let p=[math.Vec3.ZERO;25]
+    let m=if k==0 {-1.0f32} else {1.0f32}
+    let g=a.grip
+    let point=if holding {0.92f32} else {0.26+0.62*a.select.value}
+    let rest=if holding {0.95f32} else {0.42+0.5*std.f32.max(a.grab.value,a.select.value*0.35)}
+    p[0]=g.point(xyz(m*0.014,0.076,0.006))
+    let wrap=0.55+0.45*rest
+    p[1]=g.point(xyz(m*0.004,0.046,-0.019))
+    p[2]=g.point(xyz(-m*0.008,0.016,-0.043))
+    p[3]=g.point(xyz(-m*0.026*wrap,-0.011,-0.05))
+    p[4]=g.point(xyz(-m*0.047*wrap,-0.028,-0.043))
+    for i in 0..4u64 {
+        let curl=if i==0 {point} else {rest}
+        let z= -0.027+i.to_f32()*0.0185
+        let long=match i {0=>0.97f32,1=>1.06,2=>1.0,_=>0.8}
+        let at=5+i*5
+        p[at]=g.point(xyz(m*0.013,0.04,z*0.62))
+        let x=0.015f32
+        let y=if i==3 {-0.021f32} else {-0.029f32}
+        p[at+1]=g.point(xyz(m*x,y,z))
+        let angle=0.0f32
+        for j in 0..3u64 {
+            angle+=curl*match j {0=>1.18f32,1=>1.62,_=>0.98}
+            let length=long*match j {0=>0.041f32,1=>0.026,_=>0.021}
+            x-=length*std.f32.sin(angle)
+            y-=length*std.f32.cos(angle)
+            p[at+2+j]=g.point(xyz(m*x,y,z))
+        }
+    }
+    p
+}
+
+/// A light sculpted glove with a burgundy cuff. The fingertips warm up as a pinch or trigger closes.
+fn Headset.glove(h: Headset,mut w: bxr.World,p: [math.Vec3;25],base: u64,press: f32) {
+    for joint in 1..25u64 {
+        let root=joint is 1 | 5 | 10 | 15 | 20
+        let parent=if root {0u64} else {joint-1}
+        let vector=p[joint].sub(p[parent])
+        let len=vector.length()
+        if len<0.001 || len>0.16 { continue }
+        let width=if root {0.045f32} else if joint is 2 | 6 | 11 | 16 | 21 {0.043} else if joint is 4 | 9 | 14 | 19 | 24 {0.036} else {0.039}
+        let tone=if joint==4 || joint==9 {lerp_color(0xe6d6bd,0xf5b154,clamp(press,0.0,1.0))} else if root {0xddcdb4} else {0xeee3d1}
+        h.show(mut w,base+joint-1,p[parent].lerp(p[joint],0.5),math.Quat.from_rotation_arc(math.Vec3.Y,vector),xyz(width,len+0.014,width),tone)
+    }
+    let forearm=p[0].sub(p[10])
+    if forearm.length()>0.01 {
+        let dir=forearm.normalize_or_zero()
+        h.line(mut w,base+24,p[0].add(dir.scale(0.004)),p[0].add(dir.scale(0.034)),0.071,0x73243a)
+    }
+}
+
+/// Positions around the player: a frame that follows the body and ignores small head movements.
+@derive(Copy)
+struct Stand {
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    pos: math.Vec3 = math.Vec3.ZERO
+    yaw: f32 = 0.0
+    turn: f32 = 0.0
+    ready: bool = false
+}
+
+fn Stand.follow(mut s: Stand,rig: bxr.input.Rig,head: bxr.input.Pose,dt: f32,busy: bool) {
+    let now=rig.to_room(head)
+    let yaw=bxr.input.heading(now)
+    if !s.ready {
+        s.ready=true
+        s.pos=now.pos
+        s.yaw=yaw
+        s.turn=yaw
+        s.pose.pos=now.pos
+    }
+    if !busy && (now.pos.sub(s.pos).length()>0.24 || bxr.input.wrap_angle(yaw-s.yaw).abs()>0.68) {
+        s.pos=now.pos
+        s.yaw=yaw
+    }
+    let k=1.0-std.f32.exp(-dt*5.5)
+    s.pose.pos=s.pose.pos.lerp(s.pos,k)
+    s.turn=bxr.input.wrap_angle(s.turn+bxr.input.wrap_angle(s.yaw-s.turn)*k)
+    s.pose.rot=math.Quat.from_rotation_y(s.turn)
+}
+
+/// A pose in front of the player, in the world.
+fn Headset.ahead(h: Headset,p: math.Vec3,yaw: f32 = 0.0,pitch: f32 = 0.0) -> bxr.input.Pose {
+    h.rig.to_world(h.stand.pose).compose(bxr.input.Pose {pos:p,rot:orientation(yaw,pitch,0.0)})
+}
+
+/// Sounds are placed relative to the head, so the host needs no camera of its own.
+fn Headset.sound(h: Headset,mut w: bxr.World,id: u32,at: math.Vec3,gain: f32 = 0.6,pitch: f32 = 1.0) {
+    w.sound(id,h.head.rot.conjugate().mul_vec3(at.sub(h.head.pos)),gain,pitch)
+}
+const SND_SWATH: u32 = 64
+const SND_DIP: u32 = 65
+const SND_FANFARE: u32 = 66
+const SND_CRUMBLE: u32 = 67
+const SND_BELL: u32 = 68
+const SND_SWITCH: u32 = 69
+const SND_PAGE: u32 = 70
+const SND_FOOT: u32 = 71
+const SND_RUG: u32 = 72

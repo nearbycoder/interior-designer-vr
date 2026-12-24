@@ -2,18 +2,18 @@ namespace maison
 
 fn XRPanel.position(mut panel: XRPanel,f: bxr.input.Frame,scale: f32) {
     panel.hand=NO_HAND
-    panel.w=if panel.visible {STUDIO_W*scale} else {0.265*scale}
-    panel.h=if panel.visible {STUDIO_H*scale} else {0.075*scale}
+    panel.w=STUDIO_W*scale
+    panel.h=STUDIO_H*scale
+    if !panel.visible {return}
     let distance=f.head.pos.sub(panel.pose.pos).length()
-    if !panel.visible || distance>2.45 || distance<0.22 { panel.reset=true }
+    if distance>1.7 || distance<0.16 { panel.reset=true }
     if !panel.reset { return }
     panel.reset=false
     let yaw=bxr.input.heading(f.head)
-    let offset=if panel.visible {xyz(-0.485,-0.08,-1.079)} else {xyz(-0.344,-0.329,-0.802)}
     let q=math.Quat.from_rotation_y(yaw)
     panel.pose=bxr.input.Pose {
-        pos:f.head.pos.add(q.mul_vec3(offset)),
-        rot:q.mul(orientation(24.0,if panel.visible {-4.0} else {-18.0},0.0))
+        pos:f.head.pos.add(q.mul_vec3(xyz(-0.17,-0.145,-0.545))),
+        rot:q.mul(orientation(17.0,-15.0,0.0))
     }
 }
 
@@ -31,7 +31,17 @@ fn XRPanel.intersect(panel: XRPanel, a: bxr.interact.Actor) -> Option<Cursor> {
     .Some(Cursor { target:panel.pose.point(p), length:distance, panel:true, u,v })
 }
 
-fn Headset.panel_input(mut h: Headset,f: bxr.input.Frame) {
+/// A fingertip or the tip of a controller over the glass. Returns the point and the distance to it.
+fn XRPanel.finger(panel: XRPanel,a: bxr.interact.Actor) -> Option<Cursor> {
+    let p=panel.pose.rot.conjugate().mul_vec3(a.tip.sub(panel.pose.pos))
+    if p.z>0.055 || p.z< -0.05 {return .None}
+    let u=0.5+p.x/panel.w
+    let v=0.5-p.y/panel.h
+    if u<0.0 || u>1.0 || v<0.0 || v>1.0 {return .None}
+    .Some(Cursor {target:panel.pose.point(xyz(p.x,p.y,0.002)),length:p.z,panel:true,u,v})
+}
+
+fn Headset.panel_input(mut h: Headset,mut w: bxr.World,f: bxr.input.Frame) {
     h.panel.position(f,h.scale)
     if h.panel.held<2 {
         let a=h.actors[h.panel.held]
@@ -44,20 +54,42 @@ fn Headset.panel_input(mut h: Headset,f: bxr.input.Frame) {
         let k=if j==0 {1-primary} else {primary}
         let a=h.actors[k]
         if !a.active { continue }
-        if h.tracker.hands[k].menu.down {
-            h.menu(!h.panel.visible)
+        if h.tracker.hands[k].menu.down && !h.lesson.on {
+            // The tablet closes first. After that the button puts the whole tray away.
+            if h.panel.visible {h.menu(false)}
+            else {
+                h.tray.shown=!h.tray.shown
+                if !h.tray.shown {h.shelf.open=false}
+            }
+            h.sound(mut w,SND_PAGE,a.pinch,0.5)
             h.message(5,k)
             return
         }
-        if h.hold.hand!=NO_HAND || h.model_hand!=NO_HAND { continue }
+        if !h.panel.visible || h.hold.hand!=NO_HAND || h.model_hand!=NO_HAND || h.shelf.hand<2 || h.tray.sun<2 { continue }
+        if h.panel.finger(a) is .Some(point) {
+            let deep=point.length
+            point.length=0.0
+            h.cursor[k]=point
+            h.panel.hand=k
+            h.panel.u=point.u
+            h.panel.v=point.v
+            let press=deep<0.004 && !h.panel.pressed[k]
+            if deep<0.004 {h.panel.pressed[k]=true} else if deep>0.017 {h.panel.pressed[k]=false}
+            if press || a.select.down {
+                h.panel.pressed[k]=true
+                h.message(1,k)
+                return
+            }
+            continue
+        }
+        h.panel.pressed[k]=false
         if h.panel.intersect(a) is .Some(point) {
             h.cursor[k]=point
             h.panel.hand=k
             h.panel.u=point.u
             h.panel.v=point.v
             if a.select.down {
-                if h.panel.visible { h.message(1,k) }
-                else { h.menu(true); h.message(5,k) }
+                h.message(1,k)
                 return
             }
             if a.grab.down && h.panel.visible {
@@ -69,14 +101,19 @@ fn Headset.panel_input(mut h: Headset,f: bxr.input.Frame) {
     }
 }
 
-/// A panel and a small set of reusable tool meshes. Handles are regenerated after
-/// an actual layout rebuild. Head and hand motion otherwise touch only transforms.
+/// Entities are respawned after an actual layout rebuild. Head and hand motion otherwise
+/// touch only transforms.
 fn Headset.shape(mut h: Headset,mut w: bxr.World,mesh: u32,material: u32) {
     let e=w.spawn(bxr.MeshId {raw:mesh},bxr.MaterialId {raw:material},math.Vec3.ZERO)
     w.set_pickable(e,false)
     w.set_shown(e,false)
     h.entities.push(e)
 }
+
+const RULER: u64 = 9
+const HANDS: u64 = 12
+const TUNNEL_AT: u64 = 62
+const POOL: u64 = 63
 
 fn Headset.build(mut h: Headset,mut w: bxr.World) {
     h.entities.clear()
@@ -85,23 +122,24 @@ fn Headset.build(mut h: Headset,mut w: bxr.World) {
         h.shape(mut w,STEM,MARK)
         h.shape(mut w,BALL,LASER)
         h.shape(mut w,BALL,MARK)
-        h.shape(mut w,ROD,23)
+        h.shape(mut w,RING,MARK)
     }
     h.shape(mut w,STEM,MARK)
     h.shape(mut w,BALL,MARK)
     h.shape(mut w,BALL,MARK)
-    h.shape(mut w,ROD,5)
-    h.shape(mut w,STEM,8)
-    h.shape(mut w,ROD,h.brush.finish)
-    h.shape(mut w,BLOCK,h.brush.finish)
     for _ in 0..2u64 {
-        h.shape(mut w,BALL,0)
-        h.shape(mut w,RING,8)
-        h.shape(mut w,ROD,0)
-        h.shape(mut w,BALL,MARK)
-        h.shape(mut w,RING,MARK)
-        for _ in 0..24u64 { h.shape(mut w,SEGMENT,0) }
+        for _ in 0..24u64 { h.shape(mut w,SEGMENT,PROP) }
+        h.shape(mut w,STEM,PROP+2)
     }
+    h.shape(mut w,LABEL+LABELS,EDGES)
+    h.wreck.pieces.clear()
+    for _ in 0..CHIPS {
+        let e=w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:PROP},math.Vec3.ZERO)
+        w.set_pickable(e,false)
+        w.set_shown(e,false)
+        h.wreck.pieces.push(e)
+    }
+    h.kit.respawn(mut w)
 }
 
 fn Headset.show(h: Headset,mut w: bxr.World,index: u64,p: math.Vec3,q: math.Quat,size: math.Vec3,col: u32) {
@@ -119,83 +157,81 @@ fn Headset.line(h: Headset,mut w: bxr.World,index: u64,a: math.Vec3,b: math.Vec3
     h.show(mut w,index,a.lerp(b,0.5),math.Quat.from_rotation_arc(math.Vec3.Y,delta),xyz(width,delta.length(),width),color)
 }
 
-/// The twenty-five WebXR joints form a light sculpted glove. A controller
-/// gets a distinct handle so losing joint tracking never invents finger poses.
-fn Headset.glove(h: Headset,mut w: bxr.World,k: u64,f: bxr.input.Frame,base: u64) {
-    for joint in 1..25u64 {
-        let root=joint is 1 | 5 | 10 | 15 | 20
-        let parent=if root {0u64} else {joint-1}
-        let from=f.joint_pos(k,parent)
-        let to=f.joint_pos(k,joint)
-        let vector=to.sub(from)
-        let len=vector.length()
-        if len<0.001 || len>0.16 { continue }
-        let r=clamp(f.joint_radius(k,joint),0.006,0.014)
-        let width=if root {0.060f32} else if joint is 2 | 6 | 11 | 16 | 21 {0.051} else {r*4.35}
-        let tone=if joint==4 || joint==9 {if h.actors[k].select.held {0xf5b154u32} else {0xc9a377}} else if root {0x6e2f3d} else {0xe9dfcc}
-        h.show(mut w,base+joint-1,from.lerp(to,0.5),math.Quat.from_rotation_arc(math.Vec3.Y,vector),xyz(width,len+r*1.6,width),tone)
+/// The nap takes the color of the current paint.
+fn Headset.load_roller(mut h: Headset,mut w: bxr.World) {
+    let b=h.brush
+    let old=h.kit.roller
+    if h.kit.ready && (b.color!=old.color || b.finish!=old.finish) {
+        h.kit.roller=b
+        let d=Drawing {survey:true,owner:NAPKIN}
+        let scratch=bxr.World.new()
+        d.rod(mut scratch,b.finish,b.color,0.0,0.0,-NAP,0.052,0.162,0.052,0.006,0.0,0.0,90.0)
+        h.kit.replace(mut w,NAPKIN,move d)
     }
+    if h.kit.shown(ROLLER) {
+        let s=h.kit.spots[ROLLER.to_u64()]
+        h.kit.put(NAPKIN,s.pose,s.scale)
+    } else {h.kit.hide(NAPKIN)}
 }
 
-fn Headset.tools(h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose,f: bxr.input.Frame) {
-    if h.entities.len()<74 { return }
+fn Headset.lay_ruler(mut h: Headset) {
+    let label=LABEL_SIGN+TAPE_LABEL
+    if h.tool!=2 || h.ruler==0 || h.hidden {h.kit.hide(label); return}
+    let mid=h.shown_a.lerp(h.shown_b,0.5)
+    let to=h.head.pos.sub(mid)
+    let size=clamp(to.length()*0.95,0.8,6.0)
+    h.kit.put(label,bxr.input.Pose {pos:mid.add(xyz(0.0,0.03*size,0.0)).add(to.normalize_or_zero().scale(0.05)),rot:math.Quat.from_rotation_y(std.f32.atan2(to.x,to.z))},size)
+}
+
+fn Headset.tools(mut h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose,f: bxr.input.Frame) {
+    if h.entities.len()<POOL { return }
     for e in h.entities { w.set_shown(e,false) }
+    h.load_roller(mut w)
+    h.kit.flush(mut w)
     if h.hidden { return }
+    h.blinkers(mut w)
     let panel=h.panel
-    h.show(mut w,0,panel.pose.pos,panel.pose.rot,xyz(panel.w,panel.h,1.0),0xffffff)
+    if panel.visible {h.show(mut w,0,panel.pose.pos,panel.pose.rot,xyz(panel.w,panel.h,1.0),0xffffff)}
     for k in 0..2u64 {
         let a=h.actors[k]
         if !a.active { continue }
         let point=h.cursor[k]
         let at=1+k*4
-        let color=if point.panel {0xeba058u32} else if h.code!=0 {0xe33935} else if point.id>0 {0xffd685} else {0xb2bec7}
-        let origin=a.aim.pos
+        let holding=h.tray.wield==k && tool_item(h.tool)!=0
+        let item=h.tray.hot[k].item!=0
+        let live=point.panel || item || (point.id>0 && (point.id<SURFACE_ID || h.tool!=0 || h.shelf.hand==k))
+        let color=if point.panel || item {0xeba058u32} else if h.code!=0 {0xe33935} else if live {0xffd685} else {0xd9cfbf}
+        let origin=if a.kind==bxr.abi.HAND_CONTROLLER {a.aim.pos.add(a.aim.forward().scale(0.02))} else {a.aim.pos}
         let end=point.target
-        if point.length>0.0 {
-            h.line(mut w,at,origin,end,0.00175,color)
+        if point.length>0.0 && !(holding && h.tool==HAMMERING && !live) {
+            // A ray only reaches out when there is something at its end.
+            let reach=if live {end} else {origin.add(a.aim.forward().scale(std.f32.min(0.22,point.length)))}
+            h.line(mut w,at,origin,reach,if live {0.0022} else {0.0014},color)
             let size=clamp(point.length*0.0085,0.006,0.04)
-            h.show(mut w,if point.panel {at+1} else {at+2},end,math.Quat.IDENTITY,math.Vec3.splat(size),color)
+            if live {h.show(mut w,if point.panel || item {at+1} else {at+2},end,math.Quat.IDENTITY,math.Vec3.splat(size),color)}
+        } else if point.panel {h.show(mut w,at+1,end,math.Quat.IDENTITY,math.Vec3.splat(0.009),color)}
+        let base=HANDS+k*25
+        if !h.ar || a.kind==bxr.abi.HAND_CONTROLLER || h.fit.arm>1.01 {
+            let grip=holding || h.tray.figure==k || h.tray.sun==k || h.shelf.hand==k
+            if a.kind==bxr.abi.HAND_CONTROLLER {h.glove(mut w,knuckles(a,k,grip),base,a.select.value)}
+            else if f.has_joints(k) {
+                let p=[math.Vec3.ZERO;25]
+                for i in 0..25u64 {p[i]=f.joint_pos(k,i)}
+                h.glove(mut w,p,base,a.select.value)
+            } else { h.show(mut w,base,a.pinch,a.grip.rot,xyz(0.03,0.05,0.03),0xe9dfcc) }
         }
-        let base=16+k*29
-        if a.kind==bxr.abi.HAND_CONTROLLER {
-            let q=a.grip.rot.mul(orientation(0.0,21.0,0.0))
-            let handle=bxr.input.Pose {pos:a.grip.pos,rot:q}
-            let mirror=if k==0 {-1.0f32} else {1.0f32}
-            let pressed=a.select.held || a.grab.held
-            h.show(mut w,at+3,handle.point(xyz(0.0,-0.009,0.0)),q,xyz(0.033,0.091,0.038),0x78263e)
-            h.show(mut w,base,handle.point(xyz(0.0,0.032,-0.002)),q,xyz(0.06,0.032,0.066),0xe7ddce)
-            h.show(mut w,base+1,handle.point(xyz(0.0,0.032,-0.002)),q,xyz(0.062,0.065,0.068),0xbb8755)
-            h.show(mut w,base+2,handle.point(xyz(-mirror*0.009+a.stick.x*0.006,0.05,-0.006-a.stick.y*0.006)),q,xyz(0.018,0.009,0.018),0x332b26)
-            h.show(mut w,base+3,handle.point(xyz(mirror*0.011,if pressed {0.045} else {0.047},0.005)),q,xyz(0.009,0.008,0.009),if pressed {0xffc467} else {0x872a47})
-        } else if a.kind==bxr.abi.HAND_TRACKED_HAND && !h.ar {
-            if f.has_joints(k) { h.glove(mut w,k,f,base+5) }
-            else { h.show(mut w,at+3,a.pinch,a.grip.rot,xyz(0.016,0.024,0.016),0xb8956a) }
-        }
-        if !point.panel && point.id>=SURFACE_ID && (point.id-SURFACE_ID)%8==4 && view==0 && (h.tool==0 || h.tool==3) {
-            let r=clamp(point.length*0.064,0.13,0.36)
-            h.show(mut w,base+4,end.add(xyz(0.0,0.009,0.0)),math.Quat.IDENTITY,xyz(r,0.14,r),color)
+        if !point.panel && !item && point.id>=SURFACE_ID && (point.id-SURFACE_ID)%8==4 && view==0 && !holding && h.shelf.hand>1 && h.tool is 0 | 3 && !(h.lesson.on && h.lesson.step<STEP_IN) {
+            let r=clamp(point.length*0.07,0.15,0.36)
+            h.show(mut w,at+3,end.add(xyz(0.0,0.009,0.0)),math.Quat.IDENTITY,xyz(r,0.14,r),0xffd685)
         }
     }
     if h.tool==2 && h.ruler>0 {
         let scale=if view==3 {mini} else {1.0f32}
-        let a=if view is 3 | 4 {anchor.point(h.a.scale(scale))} else {h.a}
-        let b=if view is 3 | 4 {anchor.point(h.b.scale(scale))} else {h.b}
-        h.line(mut w,9,a,b,0.006,0xffb930)
-        h.show(mut w,10,a,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
-        h.show(mut w,11,b,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
-    }
-    let k=h.tracker.primary()
-    let a=h.actors[k]
-    if !a.active || !(h.tool is 1 | 5) { return }
-    let q=a.aim
-    h.line(mut w,12,q.pos,q.point(xyz(0.0,0.0,-0.12)),0.026,0xb17240)
-    h.line(mut w,13,q.point(xyz(0.0,0.0,-0.12)),q.point(xyz(0.082,0.0,-0.209)),0.009,0xcaa66c)
-    w.set_material(h.entities[14],bxr.MaterialId {raw:h.brush.finish})
-    h.show(mut w,14,q.point(xyz(0.0,0.0,-0.209)),q.rot.mul(orientation(0.0,0.0,90.0)),xyz(0.05,0.168,0.05),h.brush.color)
-    let off=h.actors[1-k]
-    if off.active {
-        w.set_material(h.entities[15],bxr.MaterialId {raw:h.brush.finish})
-        h.show(mut w,15,off.aim.point(xyz(0.0,-0.052,-0.144)),off.aim.rot,xyz(0.18,0.129,0.012),h.brush.color)
+        h.shown_a=if view is 3 | 4 {anchor.point(h.a.scale(scale))} else {h.a}
+        h.shown_b=if view is 3 | 4 {anchor.point(h.b.scale(scale))} else {h.b}
+        h.line(mut w,RULER,h.shown_a,h.shown_b,0.006,0xffb930)
+        h.show(mut w,RULER+1,h.shown_a,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
+        h.show(mut w,RULER+2,h.shown_b,math.Quat.IDENTITY,math.Vec3.splat(0.018),0xffe38a)
     }
 }
 
@@ -203,12 +239,14 @@ fn Headset.write(h: Headset,mut out: [u32],view: u32,room: u32,selected: u32) {
     out[21]=h.event
     out[22]=uint(h.panel.u*1024.0,1023)
     out[23]=uint(h.panel.v*720.0,719)
-    if h.event==12 {
+    if h.event is 12 | 20 {
         out[22]=h.brush.color
         out[23]=h.brush.finish | (h.brush.trim<<8)
     }
     out[25]=h.action_hand
-    out[26]=view | (if h.panel.visible {16u32} else {0}) | (if h.hold.hand<2 {32u32} else {0})
+    out[26]=view | (if h.panel.visible {16u32} else {0}) | (if h.hold.hand<2 {32u32} else {0}) | (h.tool<<8) |
+        (if h.tray.shown {4096u32} else {0}) | (h.lesson.step<<16) | (if h.lesson.on {1u32<<20} else {0}) | (h.lesson.phase<<21) |
+        (if h.lesson.skip>0.0 {1u32<<23} else {0}) | (if h.tracker.hands[h.tracker.primary()].source==.Hand {1u32<<24} else {0}) | (if h.shelf.open {1u32<<25} else {0})
     out[27]=selected
     out[28]=h.code
     out[29]=uint(h.a.sub(h.b).length()*1000.0,1000000)

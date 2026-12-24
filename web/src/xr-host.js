@@ -1,11 +1,12 @@
 import { supportedModes, openSession } from '../../host/xr/session.js'
 import { createXRInput } from '../../host/xr/input.js'
 import { createQuality } from '../../host/xr/adapt.js'
-import { IN_TIME, IN_DT, OUT_EVENTS, EVENT_STRIDE, EVENT_HAPTIC } from '../../host/abi.js'
+import { IN_TIME, IN_DT, OUT_EVENTS, EVENT_STRIDE, EVENT_HAPTIC, EVENT_SOUND } from '../../host/abi.js'
 import { copyView } from '../../host/picture.js'
 import { $, modal, closeModal, icon, escape } from './ui.js'
 import { savePicture } from './photography.js'
-import { XRMenu } from './xr-menu.js'
+import { XRMenu, startLesson } from './xr-menu.js'
+import { Foley } from './foley.js'
 import {closeScheme} from './scheme.js'
 import { closeOpening } from './openings.js'
 import { closeRun } from './fitted.js'
@@ -14,7 +15,8 @@ export async function enterXR(a) {
   if(a.xr||a.xrBusy)return
   const el=modal('<div class="kicker">Blood XR</div><h2 id="dialog-heading">Enter your space</h2>'+
     '<p data-info>Checking for immersive sessions…</p><div class="actions" data-sessions></div>'+
-    '<p class="fine-print">Use a clear, safe space. Stay seated or stand. You can reach every room from the menu. Controllers and supported hand input work in either mode.</p>'+
+    '<p class="fine-print">Use a clear, safe space. Stay seated or stand. Controllers and bare hands both work.</p>'+
+    '<label class="lesson"><input type="checkbox" data-lesson'+(a.prefs.lesson?'':' checked')+'><span><strong>Start with the tutorial</strong><small>Renovate one small room in about five minutes. Your current project stays saved.</small></span></label>'+
     '<div class="menu-list"><button data-comfort>'+icon('settings-2')+'Comfort settings</button><button data-guide>'+icon('gamepad-2')+'Controller guide</button></div>','confirm enter-xr')
   $('[data-comfort]',el).onclick=()=>{closeModal();a.tab='settings';a.draw()}
   $('[data-guide]',el).onclick=()=>a.action('help')
@@ -27,11 +29,11 @@ export async function enterXR(a) {
   $('[data-sessions]',el).innerHTML=supported?(vr?'<button class="btn wine" data-vr>'+icon('headset')+'Enter VR</button>':'')+(ar?'<button class="btn secondary" data-ar>'+icon('scan')+'Mixed reality</button>':''):
     '<button class="btn wine" data-close>Continue in 3D</button><button class="btn secondary" data-share>Share</button>'
   if(!supported)$('[data-share]',el).onclick=()=>a.action('share')
-  if(vr)$('[data-vr]',el).onclick=()=>start(a,false)
-  if(ar)$('[data-ar]',el).onclick=()=>start(a,true)
+  if(vr)$('[data-vr]',el).onclick=()=>start(a,false,$('[data-lesson]',el).checked)
+  if(ar)$('[data-ar]',el).onclick=()=>start(a,true,$('[data-lesson]',el).checked)
 }
 
-async function start(a,ar){
+async function start(a,ar,lesson=false){
   if(a.xr||a.xrBusy)return
   closeRun(a)
   closeScheme(a)
@@ -43,10 +45,13 @@ async function start(a,ar){
   const {renderer}=a.scene
   const {g}=a,x=g.x
   const alert=a.alert
+  const foley=new Foley(a.prefs)
+  foley.open()
   let xr,ended=false,issue
   const leave=()=>{
     if(ended)return
     ended=true
+    foley.close()
     a.xrBusy=false
     a.xr?.mood?.close()
     a.xr=null
@@ -67,6 +72,7 @@ async function start(a,ar){
     a.tool='select'
     a.sound.update(a.active)
     delete $('#game').dataset.immersive
+    delete $('#game').session
     if(a.active)a.setView(a.view)
     if(issue)a.alert(issue.message,'error')
   }
@@ -81,8 +87,11 @@ async function start(a,ar){
     a.xrBusy=false
     a.alert=(text,type)=>menu.notice(text,type)
     $('#game').dataset.immersive=ar?'ar':'vr'
+    // Browser tests ask the running session where things are.
+    $('#game').session=menu
     menu.preferences()
     menu.refresh()
+    if(lesson)startLesson(a).catch(error=>menu.notice(error.message,'error'))
     let previous=0
     function tick(now,frame){
       if(ended||xr.ended)return
@@ -96,11 +105,12 @@ async function start(a,ar){
           x.frame()
           x.sync(renderer)
           renderer.begin(x)
-          quality.reading=!!(x.out[26]&16)
+          quality.reading=!!(x.out[26]&(16|1<<20))
           quality.update(now,pose)
           renderer.drawXR(x,frame,pose)
           for(let i=0,at=0;i<x.out[OUT_EVENTS];i++,at+=EVENT_STRIDE){
             if(x.events[at]===EVENT_HAPTIC)input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])
+            else if(x.events[at]===EVENT_SOUND)foley.play(x.events[at+1],...x.eventFloats.subarray(at+2,at+7))
           }
           if(menu.shutter){
             menu.shutter=false

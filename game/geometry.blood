@@ -22,6 +22,18 @@ const HOOP: u32 = 17
 const FLAME: u32 = 18
 const SEGMENT: u32 = 19
 const EMBER: u32 = MARK+5
+// Printed signs share one texture. A caption stays legible over the furniture, a label does not.
+const SIGN: u32 = MARK+6
+const CAPTION: u32 = MARK+7
+// Copies of every finish for things in the player's hands. The host leaves these out of the cached
+// sun and occlusion maps, so a tool never stamps its shadow on the floor.
+const PROP: u32 = MARK+8
+const EDGES: u32 = PROP+FINISH_COUNT*2
+const CONE: u32 = 20
+const CARD: u32 = 21
+const TOAST: u32 = 22
+const LABEL: u32 = 23
+const LABELS: u32 = 32
 const MARK: u32 = FINISH_COUNT*2
 const PANEL: u32 = MARK+1
 const LATTICE: u32 = MARK+2
@@ -152,6 +164,36 @@ fn materials(mut w: bxr.World) {
     }
     let _ = w.mesh(move fire)
     let _ = w.mesh(bxr.geo.capsule(0.23,1.0,8))
+    let _ = w.mesh(bxr.geo.cone(0.5,1.0,20))
+    let _ = w.mesh(printed(0.0,0.0,1024.0,420.0))
+    let _ = w.mesh(printed(0.0,420.0,1024.0,92.0))
+    for i in 0..LABELS { let _ = w.mesh(printed((i%4).to_f32()*256.0,512.0+(i/4).to_f32()*64.0,256.0,64.0)) }
+    let _ = w.mesh(tunnel())
+    finishes(mut w,0.0)
+    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(2.0) })
+    let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
+    let _ = w.material(bxr.Material { shade: 4, params: math.Vec4.new(0.25,0.009,6.0,15.0), opacity: 0.48 })
+    let _ = w.material(bxr.Material { shade: 0, texture: 3, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, opacity: 0.52 })
+    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(3.1), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 12, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
+    let _ = w.material(bxr.Material { params: math.Vec4.new(99.0,0.0,0.0,1.0) })
+    let _ = w.material(bxr.Material { shade: 0, texture: 4, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 8, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let _ = w.material(bxr.Material { shade: 0, texture: 4, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 11, params: math.Vec4.new(1.0,0.0,0.0,8.0) })
+    finishes(mut w,1.0)
+    let _ = w.material(bxr.Material { shade: bxr.abi.SHADE_GRID, color: math.Vec3.ZERO, layer: 15, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE, params: math.Vec4.new(0.00005,0.00005,0.41,0.6) })
+}
+
+/// One rectangle of the sign sheet, in its pixels, on a unit quad.
+fn printed(x: f32,y: f32,w: f32,h: f32) -> bxr.geo.Mesh {
+    let m=bxr.geo.quad(1.0,1.0)
+    for i in 0..m.vertex_count() {
+        let uv=m.uv(i)
+        m.set_uv(i,math.Vec2.new((x+0.5+uv.x*(w-1.0))/1024.0,1.0-(y+0.5+(1.0-uv.y)*(h-1.0))/1024.0))
+    }
+    m
+}
+
+/// `lamp` is light of its own, so tools in the hand can be found in a dark room.
+fn finishes(mut w: bxr.World,lamp: f32) {
     for i in 0..(FINISH_COUNT*2).to_u64() {
         let f = i.to_u32()%FINISH_COUNT
         let flags = if i.to_u32() < FINISH_COUNT { 0u32 } else { bxr.abi.MATF_ROUND }
@@ -164,13 +206,7 @@ fn materials(mut w: bxr.World) {
         let _ = w.material(bxr.Material {
             flags, roughness: rough, opacity: if f == 10 { 0.089 } else if f==46 {0.58} else { 1.0 },
             metallic: if f is 8 | 23 | 24 | 47 { 0.86 } else { 0.0 },
-            params: math.Vec4.new(f.to_f32(),0.0,0.0,1.0)
+            params: math.Vec4.new(f.to_f32(),lamp,0.0,1.0)
         })
     }
-    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(2.0) })
-    let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
-    let _ = w.material(bxr.Material { shade: 4, params: math.Vec4.new(0.25,0.009,6.0,15.0), opacity: 0.48 })
-    let _ = w.material(bxr.Material { shade: 0, texture: 3, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, opacity: 0.52 })
-    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(3.1), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 12, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
-    let _ = w.material(bxr.Material { params: math.Vec4.new(99.0,0.0,0.0,1.0) })
 }

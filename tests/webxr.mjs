@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { finishes } from '../content/catalog.mjs'
 import { readFileSync } from 'node:fs'
+import { installPlayer } from './headset-player.mjs'
 
 const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
 const quest='IWER.metaQuest3'
@@ -49,12 +50,12 @@ function driver(page,hands){
   return async(u,v)=>{
     await page.evaluate(([u,v,hands])=>{
       const q=hands?headset.hands.right:headset.controllers.right
-      const ox=(u/1024-0.5)*1.07,oy=(0.5-v/720)*0.75234375
-      const yaw=24*Math.PI/180,pitch=-4*Math.PI/180
-      const x=-0.485+Math.cos(yaw)*ox+Math.sin(yaw)*Math.sin(pitch)*oy
-      const y=1.33-0.08+Math.cos(pitch)*oy
-      const z=-1.079-Math.sin(yaw)*ox+Math.cos(yaw)*Math.sin(pitch)*oy
-      q.quaternion.set(0,0,0,1);q.position.set(x,y,z+0.48)
+      const ox=(u/1024-0.5)*0.6,oy=(0.5-v/720)*0.421875
+      const yaw=17*Math.PI/180,pitch=-15*Math.PI/180
+      const x=-0.17+Math.cos(yaw)*ox+Math.sin(yaw)*Math.sin(pitch)*oy
+      const y=1.33-0.145+Math.cos(pitch)*oy
+      const z=-0.545-Math.sin(yaw)*ox+Math.cos(yaw)*Math.sin(pitch)*oy
+      q.quaternion.set(0,0,0,1);q.position.set(x,y,z+0.3)
     },[u,v,hands])
     await frames(page,hands?18:2)
     const press=async value=>{
@@ -66,6 +67,21 @@ function driver(page,hands){
     await press(0)
     return page.evaluate(()=>window.labels.join('|'))
   }
+}
+/** The tablet lies on the tray until someone picks it up. */
+const openTablet=(page,fast)=>page.evaluate(fast=>{
+  // A software renderer draws a few frames a second, too few to reach for it.
+  if(fast)return player.take(player.ITEM.tablet)
+  document.querySelector('#game').session.call(2,1)
+  return player.until(3)
+},fast)
+async function enter(page,pick,mode,hands,fast,lesson=false){
+  await pick('[data-lesson]').setChecked(lesson)
+  await pick('button[data-'+mode+']').click()
+  await pick('#game[data-immersive="'+mode+'"]').waitFor({state:'attached'})
+  await installPlayer(page,hands)
+  await frames(page,6)
+  if(!lesson)await openTablet(page,fast)
 }
 async function syntheticFloor(page){
   // An offset floor polygon exercises the host adapter's bounds calculation.
@@ -125,9 +141,7 @@ export async function emulation(run,url,fast){
       const before=await sheet()
       await action('xr')
       if(!fast)await page.setViewportSize(stereoSize)
-      await pick('button[data-'+mode+']').click()
-      await pick('#game[data-immersive="'+mode+'"]').waitFor({state:'attached'})
-      await frames(page,6)
+      await enter(page,pick,mode,hands,fast)
       const current=await page.evaluate(()=>({rate:session.frameRate,labels:window.labels.join('|')}))
       if(!hands)assert.equal(current.rate,90)
       assert.match(current.labels,mode==='vr'?/Life size/:/Mixed reality/)
@@ -206,15 +220,115 @@ export async function emulation(run,url,fast){
       }
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
+  for(const hands of fast?[false,true]:[false]){
+    await run('The first day teaches walking, tools, paint, furniture and light with '+(hands?'bare hands':'controllers'),async({page,pick,ready,action,shot,sheet})=>{
+      await headsetPage(page,hands?android:quest,hands)
+      await page.goto(url+'#play')
+      await ready()
+      const before=(await sheet()).value
+      await action('xr')
+      if(!fast)await page.setViewportSize(stereoSize)
+      await enter(page,pick,'vr',hands,fast,true)
+      const at=async(step,phase)=>{
+        const now=await page.evaluate(()=>player.lesson())
+        assert.deepEqual([now.on,now.step,...phase===undefined?[]:[now.phase]],[true,step,...phase===undefined?[]:[phase]])
+      }
+      const take=item=>page.evaluate(item=>player.take(player.ITEM[item]),item)
+      await at(0)
+      await take('key');await at(1)
+      // Two notches taller. The view rises and the choice is kept for next time.
+      const eye=await page.evaluate(async()=>{
+        for(let i=0;i<2;i++){await player.point(player.ITEM.arrows+1);await player.press(1);await player.press(0)}
+        await player.until(40)
+        return player.head()[1]
+      })
+      assert.ok(Math.abs(eye-1.65)<0.01,'eyes at '+eye)
+      await shot('xr-lesson-fit'+(hands?'-hands':''))
+      await take('bell');await at(2)
+      if(!fast)return page.evaluate(()=>session.end())
+      await page.evaluate(async()=>{
+        const v=player.plan().pieces[0]
+        await player.aim([v.x,.45,v.z]);await player.press(1);await player.aim([-.95,.45,-.7]);await player.press(0)
+      })
+      await at(3)
+      await page.evaluate(async()=>{
+        const v=player.plan().pieces[0],at=[v.x,.45,v.z]
+        player.rest();await player.aim(at);await player.press(1)
+        for(let i=1;i<6;i++)await player.aim(at,'right',i*.17)
+        await player.press(0)
+      })
+      await at(4)
+      if(hands)await page.evaluate(async()=>{player.rest();await player.tap([1.1,0,-1.02]);await player.until(40)})
+      else{
+        // Walks there: ahead first, then to the side.
+        await page.evaluate(async()=>{
+          const stick=(x,y)=>headset.controllers.left.updateAxes('thumbstick',x,y),end=performance.now()+9000
+          player.rest()
+          while(player.lesson().step===4&&performance.now()<end){
+            const [x,,z]=player.head(),dx=1.1-x,dz=-1.02-z,n=Math.max(.4,Math.hypot(dx,dz))
+            stick(dx/n,dz/n);await player.until(2)
+          }
+          stick(0,0);await player.until(20)
+        })
+      }
+      await at(5,0)
+      await page.evaluate(()=>player.look(0,-.3))
+      await take('hammer');await at(5,1)
+      await shot('xr-lesson-hammer'+(hands?'-hands':''))
+      await page.evaluate(async()=>{
+        player.rest();const v=player.plan().pieces.find(p=>p.id===2);await player.aim([v.x,.5,v.z])
+        for(let i=0;i<5&&player.lesson().step===5;i++){await player.press(1);await player.press(0);await player.until(30)}
+        await player.until(40)
+      })
+      await take('roller');await at(6,1)
+      await page.evaluate(async()=>{await player.point(player.ITEM.wells+2);await player.press(1);await player.press(0)})
+      await at(7)
+      await page.evaluate(async()=>{
+        player.rest();await player.aim([-1.8,1.2,-2.3]);await player.press(1)
+        for(let row=0;row<5&&player.lesson().step===7;row++)for(let i=0;i<5;i++)await player.sweep([(row%2?1:-1)*(i-2)*1.05,.3+row*.5,-2.3])
+        await player.press(0);await player.until(120)
+      })
+      await at(8,0)
+      await take('book');await at(8,1)
+      await shot('xr-lesson-shelf'+(hands?'-hands':''))
+      await page.evaluate(async()=>{
+        player.rest();await player.point(player.ITEM.minis+2);await player.press(1);await player.until(20)
+        await player.aim([2.05,0,-1.75]);await player.press(0);await player.until(10)
+      })
+      await at(9)
+      await page.evaluate(async()=>{
+        player.rest();await player.point(player.ITEM.sun);await player.press(1)
+        const [x,y,z]=player.where(player.ITEM.arc).at
+        await player.aim([x+.16,y+.03,z]);await player.press(0)
+      })
+      await at(10)
+      await page.evaluate(async()=>{
+        player.rest();const v=player.plan().pieces.find(p=>p.power===0)
+        await player.tap([v.x,1.45,v.z]);await player.until(10)
+      })
+      await at(11)
+      await take('house');await at(12);await page.evaluate(()=>player.until(30))
+      await shot('xr-lesson-model'+(hands?'-hands':''))
+      await take('house');await at(13);await page.evaluate(()=>player.until(30))
+      await take('bell')
+      await page.waitForFunction(()=>!player.lesson().on)
+      await page.waitForFunction(()=>window.labels?.includes('Meet your first client'))
+      await page.evaluate(()=>session.end())
+      await pick('#game:not([data-immersive])').waitFor()
+      const {value}=await sheet()
+      assert.equal(value.pieces.length,3)
+      assert.notDeepEqual(value.pieces.map(v=>v.id),before.pieces.map(v=>v.id))
+      await action('xr')
+      assert.equal(await pick('[data-lesson]').isChecked(),false,'the tutorial is offered once')
+    },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
+  }
   await run('A seated player reviews a career offer, paints, presents and reopens the portfolio',async({page,ready,action,pick,shot,sheet})=>{
     await headsetPage(page,quest,false)
     await page.goto(url+'#play')
     await ready()
     await action('xr')
     if(!fast)await page.setViewportSize(stereoSize)
-    await pick('button[data-vr]').click()
-    await pick('#game[data-immersive="vr"]').waitFor({state:'attached'})
-    await frames(page,5)
+    await enter(page,pick,'vr',false,fast)
     const input=driver(page,false)
     assert.match(await input(148,410),/New project/)
     assert.match(await input(243,217),/Review brief/)

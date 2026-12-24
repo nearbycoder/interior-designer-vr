@@ -50,9 +50,26 @@ fn Game.take(mut g: Game,k: u64,id: u32,near: bool) {
     if v.locked || g.plan.complete || g.plan.mode==SHOWCASE { return }
     let heading=bxr.input.heading(a.grip)
     g.xr.hold=Hold {
-        hand:k,near,squeeze:a.grab.down && !a.select.down,start:v,reach:cursor.length,
+        hand:k,near,roll:wrist(a.grip),squeeze:a.grab.down && !a.select.down,start:v,reach:cursor.length,
         point:g.model_point(hit),level:hit.y,heading
     }
+}
+
+/// Turning the wrist like a doorknob turns a piece at the end of the ray. Small tilts do nothing.
+fn wrist(p: bxr.input.Pose) -> f32 {std.f32.asin(clamp(p.rot.mul_vec3(math.Vec3.X).y,-1.0,1.0))}
+fn wrist_turn(p: bxr.input.Pose,start: f32) -> f32 {
+    let turn=degrees(wrist(p)-start)
+    if turn.abs()<11.0 {0.0} else {(turn-std.f32.copysign(11.0,turn))*2.1}
+}
+
+/// A quick tap on a lamp works its switch.
+fn Game.flip_switch(mut g: Game,mut w: bxr.World,k: u64,id: u32) {
+    let .Some(v)=g.plan.find_piece(id) else {return}
+    if v.tag()!=3 && !(v.kind() is FIREPLACE | STOVE) {return}
+    let power=if v.power>0 {0u32} else {80u32}
+    let code=g.edit(14,[v.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),v.finish.to_f32(),v.kelvin.to_f32(),power.to_f32(),0.0])
+    g.xr.sound(mut w,SND_SWITCH,g.xr.cursor[k].target,0.8,if power>0 {1.15} else {0.9})
+    g.xr.message(16,k,code)
 }
 
 fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
@@ -66,7 +83,10 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         let commit=hold.changed && !button.cancelled && h.live && g.preview
         let args=[0.0f32;16]
         let code=g.perform(mut w,if commit {32} else {31},mut args)
-        if commit { g.xr.message(2,k,code) }
+        if commit {
+            g.xr.message(2,k,code)
+            g.xr.sound(mut w,if code==0 {bxr.abi.SND_DROP} else {bxr.abi.SND_FAIL},a.pinch,0.6)
+        } else if !hold.changed && !button.cancelled && h.live && button.time<0.45 {g.flip_switch(mut w,k,hold.start.id)}
         g.xr.hold=Hold {}
         return
     }
@@ -102,6 +122,7 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         hold.both=false
         let change=bxr.input.wrap_angle(bxr.input.heading(a.grip)-hold.heading)
         if hold.near || hold.squeeze { angle+=degrees(change) }
+        if !hold.near { angle+=wrist_turn(a.grip,hold.roll) }
     }
     angle+=hold.turning
     if g.xr.snap>0.0 { angle=round_to(angle,5.0) }
@@ -161,37 +182,6 @@ fn Game.move_model(mut g: Game,k: u64) {
     g.anchor_model()
 }
 
-fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
-    if g.xr.hold.hand<2 || g.xr.panel.held<2 || g.xr.model_hand<2 { return }
-    let left=g.xr.actors[0]
-    let right=g.xr.actors[1]
-    let dt=clamp(f.dt,0.0,0.05)
-    if g.view==3 {
-        if left.stick.length()>0.2 || right.stick.length()>0.2 {
-            g.xr.yaw+=right.stick.x*dt*1.529
-            g.xr.target.y=clamp(g.xr.target.y+left.stick.y*dt*0.5,0.19,1.6)
-            g.mini=clamp(g.mini*(1.0+right.stick.y*dt),0.018,0.27)
-            g.xr.model_origin=f.head.pos
-            g.anchor_model()
-        }
-        return
-    }
-    if g.view==4 || g.xr.ar {return}
-    let turn=g.xr.turn.step(mut w.rig,right.stick.x,f.head.pos,dt)
-    if turn.abs()>0.005 { g.xr.panel.reset=true }
-    if g.xr.walk.speed<=0.0 { return }
-    let initial=w.rig.pos
-    let speed=g.xr.walk.step(mut w.rig,left.stick,f.head,dt)
-    if speed<0.0001 { return }
-    let shift=w.rig.pos.sub(initial)
-    let at=g.plan.advance(f.head.pos,shift.x,shift.z)
-    w.rig.pos=initial.add(at.sub(f.head.pos))
-    let room=g.plan.walkable(at.x,at.z)
-    let before=g.room
-    g.enter_room(room)
-    if g.room!=before {g.xr.message(9,0)}
-}
-
 fn Game.jump(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,target: math.Vec3) {
     if g.xr.ar {
         g.xr.message(7,k,SEALED)
@@ -202,11 +192,9 @@ fn Game.jump(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,target: math
     g.enter_room(room)
     g.view=0
     g.xr.ruler=0
-    let speed=g.xr.walk.speed
     g.xr.walk=bxr.interact.Walk.new()
-    g.xr.walk.speed=speed
-    w.rig.stand(f.head,xyz(target.x,g.xr.lift,target.z),bxr.input.heading(f.head))
-    g.xr.panel.reset=true
+    w.rig.stand(f.head,xyz(target.x,g.xr.fit.lift,target.z),bxr.input.heading(f.head))
+    g.xr.sound(mut w,bxr.abi.SND_WHOOSH,g.xr.actors[k].pinch,0.45)
     g.xr.message(7,k)
     g.dirty=true
 }

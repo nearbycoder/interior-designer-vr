@@ -1,0 +1,238 @@
+/// Getting around on foot, and fitting the room to whoever is in it: how high the eyes are, how far
+/// an arm reaches and how the player walks. Sticks, swinging arms and real steps all end up here.
+namespace maison
+
+/// Lower than this a player is sitting, and stands up in the room unless they choose otherwise.
+const SEATED: f32 = 1.4
+const COMFORT_EYE: f32 = 1.55
+/// Metres from the shoulder where a longer reach begins, so hands near the body stay exact.
+const ELBOW: f32 = 0.27
+
+@derive(Copy)
+struct Fit {
+    // Eye height above the floor. 0 picks one from the posture.
+    eye: f32 = 0.0
+    arm: f32 = 1.0
+    lift: f32 = 0.0
+    tracked: f32 = 0.0
+    unlike: f32 = 0.0
+    // Walking.
+    pace: f32 = 1.4
+    hurry: bool = false
+    clicked: bool = false
+    edges: bool = true
+    narrow: f32 = 0.0
+    step: f32 = 0.0
+    swing: bxr.interact.Swing = bxr.interact.Swing.new()
+    thumbs: [f32;2] = [0.0f32;2]
+    turned: bool = false
+}
+
+fn Fit.wanted(s: Fit) -> f32 {
+    if s.eye>0.0 {clamp(s.eye-s.tracked,-1.2,2.4)} else if s.tracked<SEATED {COMFORT_EYE-s.tracked} else {0.0}
+}
+
+/// Measures the player afresh.
+fn Fit.measure(mut s: Fit,height: f32) {
+    s.tracked=height
+    s.unlike=0.0
+    s.lift=s.wanted()
+}
+
+/// Someone who gets up or sits down keeps the same view. Bending down to look at something does not count.
+fn Fit.follow(mut s: Fit,mut rig: bxr.input.Rig,head: bxr.input.Pose,dt: f32) {
+    let height=rig.to_room(head).pos.y
+    let off=height-s.tracked
+    let patience=if off>0.28 {0.9f32} else if off< -0.33 && height>0.72 {6.0} else {0.0}
+    if patience==0.0 {s.unlike=0.0}
+    else {
+        s.unlike+=dt
+        if s.unlike>patience {s.tracked=height;s.unlike=0.0}
+    }
+    let gap=s.wanted()-s.lift
+    s.lift=if gap.abs()<0.001 {s.wanted()} else {s.lift+gap*(1.0-std.f32.exp(-dt*7.0))}
+    rig.pos.y=s.lift
+}
+
+/// Carries the hands further out than the arms go. Poses are still in the player's own space.
+fn Fit.extend(s: Fit,mut f: bxr.input.Frame) {
+    if s.arm<1.01 {return}
+    let body=math.Quat.from_rotation_y(bxr.input.heading(f.head))
+    for k in 0..2u64 {
+        let h=f.hands[k]
+        let shoulder=f.head.pos.add(body.mul_vec3(xyz(if k==0 {-0.17} else {0.17},-0.25,0.0)))
+        let out=h.grip.pos.sub(shoulder)
+        let long=out.length()
+        if long<=ELBOW || long>1.6 {continue}
+        let add=out.scale((long-ELBOW)/long*(s.arm-1.0))
+        h.grip.pos=h.grip.pos.add(add)
+        h.aim.pos=h.aim.pos.add(add)
+        f.hands[k]=h
+        if f.has_joints(k) {
+            for j in 0..25u64 {
+                let at=(k*25+j)*8
+                f.joint_words[at]+=add.x
+                f.joint_words[at+1]+=add.y
+                f.joint_words[at+2]+=add.z
+            }
+        }
+    }
+}
+
+/// One notch from the signs beside the player.
+fn Game.adjust(mut g: Game,arrow: u32) {
+    let d=if arrow%2==1 {1.0f32} else {-1.0}
+    let s=g.xr.fit
+    if arrow<2 {s.eye=clamp(round_to(s.tracked+s.wanted(),0.05)+0.05*d,0.6,2.4)}
+    else {s.arm=clamp(round_to(s.arm,0.25)+0.25*d,1.0,2.5)}
+    g.xr.fit=s
+}
+
+/// How far a raised thumb leans to the right, or nothing without one.
+fn thumb_lean(t: bxr.input.Tracker,f: bxr.input.Frame,k: u64) -> Option<f32> {
+    let h=t.hands[k]
+    if !h.live || h.source!=.Hand || h.shape.gesture!=.ThumbsUp || !f.has_joints(k) {return .None}
+    let dir=f.joint_pos(k,4).sub(f.joint_pos(k,2)).normalize_or_zero()
+    let right=math.Quat.from_rotation_y(bxr.input.heading(f.head)).mul_vec3(math.Vec3.X)
+    .Some(std.f32.asin(clamp(dir.dot(right),-1.0,1.0)))
+}
+
+/// `busy` is a hand that carries something. Its stick belongs to the thing it carries, and the other
+/// one walks, so a chair can be taken through to the next room.
+fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,busy: u64 = 2) {
+    if g.xr.panel.held<2 || g.xr.model_hand<2 {return}
+    let left=g.xr.actors[0]
+    let right=g.xr.actors[1]
+    let dt=clamp(f.dt,0.0,0.05)
+    if g.view==3 {
+        if busy>1 && (left.stick.length()>0.2 || right.stick.length()>0.2) {
+            g.xr.yaw+=right.stick.x*dt*1.529
+            g.xr.target.y=clamp(g.xr.target.y+left.stick.y*dt*0.5,0.19,1.6)
+            g.mini=clamp(g.mini*(1.0+right.stick.y*dt),0.018,0.27)
+            g.xr.model_origin=f.head.pos
+            g.anchor_model()
+        }
+        return
+    }
+    if g.view==4 || g.xr.ar || dt<=0.0 {return}
+    let walk=left.stick
+    let turn=right.stick.x
+    let clicks=f.hands[0].buttons
+    if busy==0 {walk=right.stick;turn=0.0;clicks=f.hands[1].buttons}
+    else if busy==1 {turn=0.0}
+    else if left.kind==bxr.abi.HAND_NONE || right.kind==bxr.abi.HAND_NONE {
+        // One controller does it all: forwards and back, and turning to the side.
+        let one=if left.kind==bxr.abi.HAND_NONE {1u64} else {0}
+        let stick=g.xr.actors[one].stick
+        walk=if stick.y.abs()>=stick.x.abs() {math.Vec2.new(0.0,stick.y)} else {math.Vec2.ZERO}
+        turn=if stick.x.abs()>stick.y.abs() {stick.x} else {0.0}
+        clicks=f.hands[one].buttons
+    }
+    // Leaning a raised thumb turns, the same way as the stick.
+    for k in 0..2u64 {
+        g.xr.fit.thumbs[k]=if thumb_lean(g.xr.tracker,f,k) is .Some(_) && busy>1 {g.xr.fit.thumbs[k]+dt} else {0.0}
+        if g.xr.fit.thumbs[k]>0.16 && thumb_lean(g.xr.tracker,f,k) is .Some(lean) {turn=if lean.abs()<0.38 {0.0} else {clamp(lean*1.5,-1.0,1.0)}}
+    }
+    if g.xr.turn.step(mut w.rig,turn,f.head.pos,dt)!=0.0 && g.xr.turn.snap>0.0 {
+        g.xr.sound(mut w,bxr.abi.SND_CLICK,g.xr.head.pos,0.12,0.7)
+    }
+    let s=g.xr.fit
+    let click=clicks & bxr.abi.BTN_STICK !=0
+    if click && !s.clicked {s.hurry=!s.hurry}
+    s.clicked=click
+    if walk.length()<0.2 {s.hurry=false}
+    let from=w.rig.pos
+    let pace=0.0f32
+    if s.pace>0.0 {
+        g.xr.walk.speed=s.pace*if s.hurry {1.8} else {1.0}
+        pace=g.xr.walk.step(mut w.rig,walk,f.head,dt)
+        // Bare hands walk by swinging the arms, if they have nothing else to do.
+        let arms=[bxr.interact.Arm {};2]
+        for k in 0..2u64 {
+            let h=g.xr.tracker.hands[k]
+            arms[k]=bxr.interact.Arm {
+                at:f.rig.point_to_room(g.xr.actors[k].grip.pos),seen:g.xr.actors[k].active
+                barred:busy<2 || g.xr.tool!=0 || g.xr.shelf.open || g.xr.panel.visible || (h.source!=.Hand && !(h.source==.None && s.swing.running))
+            }
+        }
+        let run=bxr.interact.Run {top:s.pace*1.9,gain:1.7}
+        let speed=s.swing.step(run,arms,f.rig.to_room(f.head),1.0,dt)
+        if speed>0.0 {
+            w.rig.pos=w.rig.pos.add(math.Quat.from_rotation_y(f.rig.yaw+s.swing.yaw).mul_vec3(xyz(0.0,0.0,-speed*dt)))
+            pace=std.f32.max(pace,0.5)
+        }
+    }
+    let gone=0.0f32
+    if pace>0.0001 {
+        let shift=w.rig.pos.sub(from)
+        let carried=if busy<2 {g.xr.hold.start.id} else {0u32}
+        let at=g.plan.advance(f.head.pos,shift.x,shift.z,carried)
+        gone=xyz(at.x-f.head.pos.x,0.0,at.z-f.head.pos.z).length()
+        w.rig.pos=from.add(at.sub(f.head.pos))
+        if busy>1 {
+            let before=g.room
+            g.enter_room(g.plan.walkable(at.x,at.z))
+            if g.room!=before {g.xr.message(9,0)}
+        }
+        s.step+=gone
+        if s.step>0.68 {
+            s.step=0.0
+            let floor=g.plan.rooms[g.room.to_u64()].sides[4].finish
+            let soft=floor is 1 | 2 | 11 | 30
+            g.xr.sound(mut w,if soft {SND_RUG} else {SND_FOOT},f.head.pos.add(xyz(0.0,-1.5,0.0)),if s.hurry {0.5} else {0.34},0.94+0.12*unit(uint(g.xr.clock*90.0,400000)))
+        }
+    } else {s.step=0.4}
+    s.narrow+=(if s.edges {clamp(gone/dt/2.6,0.0,1.0)} else {0.0}-s.narrow)*(1.0-std.f32.exp(-dt*9.0))
+    g.xr.fit=s
+}
+
+/// Closes in the edges of the view while it slides past, which keeps most stomachs calm.
+fn Headset.blinkers(h: Headset,mut w: bxr.World) {
+    if h.fit.narrow<0.02 || h.hidden {return}
+    let radius=0.6-0.27*h.fit.narrow
+    h.show(mut w,TUNNEL_AT,h.head.pos,h.head.rot,xyz(radius,radius,1.0),0xffffff)
+}
+
+fn tunnel() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=48u64 {
+        let a=i.to_f32()*2.0*PI/48.0
+        let p=xyz(std.f32.cos(a),std.f32.sin(a),0.0)
+        let b=m.vertex(p.add(xyz(0.0,0.0,0.2)),p.neg(),0.0,0.0)
+        let _=m.vertex(p.sub(xyz(0.0,0.0,0.7)),p.neg(),1.0,0.0)
+        if i>0 {
+            m.triangle(b-2,b-1,b+1)
+            m.triangle(b-2,b+1,b)
+        }
+    }
+    m
+}
+
+test "a seated player gets a standing view and keeps it after getting up" {
+    let s=Fit {}
+    s.measure(1.15)
+    assert (s.lift-0.4).abs()<0.001
+    let rig=bxr.input.Rig {}
+    rig.pos.y=s.lift
+    for _ in 0..400u64 {
+        let head=bxr.input.Pose {pos:xyz(0.0,1.65+rig.pos.y,0.0),rot:math.Quat.IDENTITY}
+        s.follow(mut rig,head,0.011)
+    }
+    assert rig.pos.y.abs()<0.001
+    s.eye=1.8
+    s.measure(1.2)
+    assert (s.lift-0.6).abs()<0.001
+}
+
+test "a longer reach leaves hands near the body alone" {
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_HEAD+1]=1.3
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    f.hands[1].grip.pos=xyz(0.17,1.05,-0.5)
+    f.hands[0].grip.pos=xyz(-0.17,1.05,-0.2)
+    let s=Fit {arm:2.0}
+    s.extend(mut f)
+    assert (f.hands[1].grip.pos.z+0.73).abs()<0.001
+    assert (f.hands[0].grip.pos.z+0.2).abs()<0.001
+}

@@ -214,3 +214,7 @@ dialog.project-report[open]{display:flex;flex-direction:column}
  .ps-help{font-size:10px;padding:7px 19px calc(7px + env(safe-area-inset-bottom))}
 }
 @media(max-width:455px){.ps-bar .btn .icon{display:none}.ps-bar{gap:6px}}
+.enter-xr .lesson{display:flex;gap:12px;align-items:flex-start;text-align:left;margin:16px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:11px;cursor:pointer}
+.enter-xr .lesson input{width:18px;height:18px;margin-top:2px;flex:none}
+.enter-xr .lesson strong,.enter-xr .lesson small{display:block}
+.enter-xr .lesson small{margin-top:3px;font-size:12.5px;line-height:1.45}

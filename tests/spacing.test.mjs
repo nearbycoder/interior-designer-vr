@@ -150,6 +150,7 @@ test('preview distances track a drag without changing the original or consuming 
   g.command('guidelines',1)
   assert.ok(f()[OUT_INSTANCES]>count)
   g.command('guidelines',0)
-  assert.equal(f()[OUT_INSTANCES],count)
+  // The frame of a redraw submits everything for the cached shadows, even what is out of view.
+  f();assert.equal(f()[OUT_INSTANCES],count)
   g.free()
 })

@@ -1,0 +1,211 @@
+/// Rolling paint onto a surface. Patches follow the roller, and once most of the surface is
+/// covered the rest fills in by itself and the finish joins the plan as one edit.
+namespace maison
+
+const PATCHES: u64 = 192
+
+struct Stroke {
+    owner: u32 = 0
+    brush: XRBrush = XRBrush {}
+    cols: u64 = 0
+    rows: u64 = 0
+    cells: Vec<u32> = []        // 0 bare, 1 painted, 2 is an opening
+    marks: Vec<bxr.Entity> = []
+    total: u32 = 0
+    done: u32 = 0
+    u: f32 = 0.0
+    v: f32 = 0.0
+    // A touching or triggered roller this frame, and whether the last frame was.
+    wet: bool = false
+    wave: f32 = 0.0
+    noise: f32 = 0.0
+    refused: bool = false
+}
+
+/// Center and axes of one surface: u to the right, v up the wall or towards the south.
+fn surface_pose(r: Room,side: u32) -> bxr.input.Pose {
+    if side<4 {return bxr.input.Pose {pos:wall_at(r,side),rot:math.Quat.from_rotation_y(radians(wall_yaw(side)))}}
+    bxr.input.Pose {pos:xyz(r.x,if side==4 {0.0} else {r.h},r.z),rot:math.Quat.IDENTITY}
+}
+fn extent(r: Room,side: u32) -> math.Vec2 {
+    if side<4 {math.Vec2.new(r.wall_width(side.to_u64()),r.h)} else {math.Vec2.new(r.w,r.d)}
+}
+
+fn Game.drop_stroke(mut g: Game,mut w: bxr.World) {
+    for e in g.xr.stroke.marks {w.despawn(e)}
+    g.xr.stroke=Stroke {}
+}
+
+fn Game.begin_stroke(mut g: Game,mut w: bxr.World,owner: u32) -> u32 {
+    g.drop_stroke(mut w)
+    let room=((owner-SURFACE_ID)/8).to_u64()
+    let side=(owner-SURFACE_ID)%8
+    let brush=g.xr.brush
+    // The same checks as the edit, before the player has done the work.
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    if g.plan.mode==CAREER && brush.finish is 6 | 26 && unlocked(g.firm)==0 {return LOCKED}
+    let test_plan=g.plan.clone()
+    let code=test_plan.apply_finish(room,[side.to_f32(),brush.color.to_f32(),brush.finish.to_f32(),brush.trim.to_f32()])
+    if code!=0 {return code}
+    if g.plan.budget>0 && test_plan.cost(g.firm)>g.plan.budget {return OVER_BUDGET}
+    let r=g.plan.rooms[room]
+    let size=extent(r,side)
+    let cell=std.f32.max(0.4,std.f32.sqrt(size.x*size.y/(PATCHES-28).to_f32()))
+    g.xr.stroke.owner=owner
+    g.xr.stroke.brush=brush
+    g.xr.stroke.cols=std.num.max(1u64,std.f32.round(size.x/cell).to_u64())
+    g.xr.stroke.rows=std.num.max(1u64,std.f32.round(size.y/cell).to_u64())
+    let hole=if side<4 {r.aperture(side.to_u64())} else {Aperture {}}
+    for j in 0..g.xr.stroke.rows {
+        for i in 0..g.xr.stroke.cols {
+            let p=g.xr.stroke.cell(size,i,j)
+            let open=side<4 && hole.span>0.0 && (p.x-hole.offset).abs()<hole.span*0.5 && p.y>hole.sill && p.y<hole.head
+            g.xr.stroke.cells.push(if open {2} else {1-1})
+            if !open {g.xr.stroke.total+=1}
+        }
+    }
+    0
+}
+
+fn Stroke.cell(s: Stroke,size: math.Vec2,i: u64,j: u64) -> math.Vec2 {
+    math.Vec2.new(((i.to_f32()+0.5)/s.cols.to_f32()-0.5)*size.x,((j.to_f32()+0.5)/s.rows.to_f32())*size.y)
+}
+
+fn Game.mark(mut g: Game,mut w: bxr.World,i: u64,j: u64) {
+    let s=g.xr.stroke.owner-SURFACE_ID
+    let r=g.plan.rooms[(s/8).to_u64()]
+    let side=s%8
+    let size=extent(r,side)
+    let p=g.xr.stroke.cell(size,i,j)
+    let at=surface_pose(r,side)
+    let wide=size.x/g.xr.stroke.cols.to_f32()+0.002
+    let high=size.y/g.xr.stroke.rows.to_f32()+0.002
+    let brush=g.xr.stroke.brush
+    let e=w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:PROP+brush.finish},at.point(if side<4 {xyz(p.x,p.y,0.0325)} else {xyz(p.x,if side==4 {0.002} else {-0.002},p.y-size.y*0.5)}))
+    w.set_rot(e,at.rot)
+    w.set_scale(e,if side<4 {xyz(wide,high,0.005)} else {xyz(wide,0.006,high)})
+    w.set_color(e,tint(brush.color))
+    w.set_pickable(e,false)
+    g.xr.stroke.marks.push(e)
+}
+
+/// Another edit cleared the world while paint was still wet.
+fn Game.remark(mut g: Game,mut w: bxr.World) {
+    g.xr.stroke.marks.clear()
+    if g.xr.stroke.owner==0 {return}
+    if ((g.xr.stroke.owner-SURFACE_ID)/8).to_u64()>=g.plan.rooms.len() {g.xr.stroke=Stroke {}; return}
+    for j in 0..g.xr.stroke.rows {
+        for i in 0..g.xr.stroke.cols {
+            if g.xr.stroke.cells[j*g.xr.stroke.cols+i]==1 {g.mark(mut w,i,j)}
+        }
+    }
+}
+
+fn Game.sweep(mut g: Game,mut w: bxr.World,u0: f32,v0: f32,u1: f32,v1: f32,radius: f32) -> u32 {
+    let s=g.xr.stroke.owner-SURFACE_ID
+    let size=extent(g.plan.rooms[(s/8).to_u64()],s%8)
+    let du=u1-u0
+    let dv=v1-v0
+    let n=du*du+dv*dv
+    let added=0u32
+    for j in 0..g.xr.stroke.rows {
+        for i in 0..g.xr.stroke.cols {
+            let slot=j*g.xr.stroke.cols+i
+            if g.xr.stroke.cells[slot]!=0 {continue}
+            let p=g.xr.stroke.cell(size,i,j)
+            let t=if n<0.0001 {0.0f32} else {clamp(((p.x-u0)*du+(p.y-v0)*dv)/n,0.0,1.0)}
+            let x=p.x-u0-du*t
+            let y=p.y-v0-dv*t
+            if x*x+y*y>radius*radius {continue}
+            g.xr.stroke.cells[slot]=1
+            g.xr.stroke.done+=1
+            added+=1
+            g.mark(mut w,i,j)
+        }
+    }
+    added
+}
+
+/// Runs every frame while the roller is out. Returns true when it used the frame.
+fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
+    if g.xr.stroke.wave>0.0 {
+        g.xr.stroke.wave+=f.dt*7.5
+        let u=g.xr.stroke.u
+        let v=g.xr.stroke.v
+        let _=g.sweep(mut w,u,v,u,v,g.xr.stroke.wave)
+        if g.xr.stroke.done<g.xr.stroke.total {return true}
+        let s=g.xr.stroke.owner-SURFACE_ID
+        let b=g.xr.stroke.brush
+        g.enter_room(s/8+1)
+        let status=g.edit(20,[(s%8).to_f32(),b.color.to_f32(),b.finish.to_f32(),b.trim.to_f32()])
+        g.drop_stroke(mut w)
+        let k=std.num.min(g.xr.tray.wield,1u64)
+        g.xr.sound(mut w,if status==0 {bxr.abi.SND_CHIME} else {bxr.abi.SND_FAIL},g.xr.actors[k].pinch,0.5)
+        g.xr.message(8,k,status)
+        return true
+    }
+    let k=g.xr.tray.wield
+    if g.xr.tool!=1 || k>1 || g.view!=0 {g.xr.stroke.wet=false; return false}
+    let a=g.xr.actors[k]
+    if !a.active {g.xr.stroke.wet=false; return false}
+    if !a.select.held {g.xr.tray.primed=true}
+    let cursor=g.xr.cursor[k]
+    let owner=if g.xr.tray.primed && a.select.held && !cursor.panel && cursor.id>=SURFACE_ID && g.xr.tray.hot[k].item==0 {cursor.id} else {0u32}
+    let hit=cursor.target
+    let reach=cursor.length
+    // Contact needs no button at all.
+    let nap=tool_pose(a).point(xyz(0.0,0.0,-NAP))
+    let r=g.plan.rooms[g.room.to_u64()]
+    let dx=nap.x-r.x
+    let dz=nap.z-r.z
+    if dx.abs()<r.w*0.5+0.3 && dz.abs()<r.d*0.5+0.3 && nap.y>0.0 && nap.y<r.h {
+        for side in 0..4u32 {
+            if r.sides[side.to_u64()].opening!=3 && r.near_side(dx,dz,side)<0.11 {
+                owner=SURFACE_ID+g.room*8+side
+                hit=nap
+                reach=0.0
+            }
+        }
+    }
+    if owner==0 {
+        g.xr.stroke.wet=false
+        if !a.select.held {g.xr.stroke.refused=false}
+        return false
+    }
+    if g.xr.stroke.refused {return true}
+    if g.xr.stroke.owner!=owner || g.xr.stroke.brush.color!=g.xr.brush.color || g.xr.stroke.brush.finish!=g.xr.brush.finish {
+        let code=g.begin_stroke(mut w,owner)
+        if code!=0 {
+            g.xr.stroke.refused=true
+            g.xr.sound(mut w,bxr.abi.SND_FAIL,nap)
+            g.xr.message(8,k,code)
+            return true
+        }
+    }
+    let side=(owner-SURFACE_ID)%8
+    let room=g.plan.rooms[((owner-SURFACE_ID)/8).to_u64()]
+    let local=surface_pose(room,side)
+    let p=local.rot.conjugate().mul_vec3(hit.sub(local.pos))
+    let u=p.x
+    let v=if side<4 {p.y} else {p.z+room.d*0.5}
+    let radius=0.33+0.055*clamp(reach,0.0,7.0)
+    let wet=g.xr.stroke.wet
+    let added=g.sweep(mut w,if wet {g.xr.stroke.u} else {u},if wet {g.xr.stroke.v} else {v},u,v,radius)
+    g.xr.stroke.wet=true
+    g.xr.stroke.u=u
+    g.xr.stroke.v=v
+    g.xr.stroke.noise-=f.dt
+    if added>0 {
+        w.haptic(k.to_u32(),0.16,14.0)
+        if g.xr.stroke.noise<=0.0 {
+            g.xr.stroke.noise=0.19
+            g.xr.sound(mut w,SND_SWATH,hit,0.42,0.9+0.2*unit(g.xr.stroke.done))
+        }
+    }
+    let enough=if g.xr.quick {0.0f32} else if side<4 {0.56} else {0.4}
+    if g.xr.stroke.done.to_f32()>=enough*g.xr.stroke.total.to_f32() {
+        g.xr.stroke.wave=0.05
+        g.xr.stroke.wet=false
+    }
+    true
+}

@@ -4,7 +4,9 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
     let cursor=g.xr.cursor[k]
     let id=cursor.id
     let target=g.model_point(cursor.target)
-    let tool=g.xr.tool
+    // Only the hand that holds the tool uses it. The other one stays a pointer.
+    let tool=if g.xr.tray.wield<2 && g.xr.tray.wield!=k {0u32} else {g.xr.tool}
+    if tool==HAMMERING {return}
     if tool==6 && id!=0 {
         let sample=g.xr.brush
         let code=g.eyedropper(id,mut sample)
@@ -54,6 +56,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
         let side=(id-SURFACE_ID)%8
         let room=(id-SURFACE_ID)/8
         if room>=g.plan.rooms.len().to_u32() {return}
+        if tool==1 && g.view==0 {return}
         if tool==1 && g.view!=4 {
             let brush=g.xr.brush
             let args=[side.to_f32(),brush.color.to_f32(),brush.finish.to_f32(),brush.trim.to_f32()]
@@ -61,6 +64,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
             let status=g.edit(20,args)
             g.xr.message(8,k,status)
         } else if side==4 && g.view==0 {
+            if g.xr.lesson.on && g.xr.lesson.step<STEP_IN {return}
             g.jump(mut w,f,k,target)
         } else {
             g.enter_room(room+1)
@@ -82,14 +86,44 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
 }
 
 fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    let dt=clamp(f.dt,0.0,0.06)
     g.xr.event=0
     g.xr.code=0
+    g.xr.clock=std.f32.rem_euclid(g.xr.clock+dt,3600.0)
+    g.xr.head=f.head
+    // A teleport or a turn carries the tablet along instead of leaving it behind.
+    if w.rig!=g.xr.rig {
+        g.xr.panel.pose=w.rig.carry(g.xr.rig,g.xr.panel.pose)
+        g.xr.rig=w.rig
+    }
     let ahead=math.Quat.from_rotation_y(bxr.input.heading(f.head)).mul_vec3(xyz(0.0,0.0,-1.86))
     g.xr.suggested=g.model_point(f.head.pos.add(ahead))
     g.xr.tracker.update(f)
     g.xr.actors=bxr.interact.actors(g.xr.tracker,f)
     g.xr.map_room(f)
     if g.xr.plane_revision && g.view==4 { g.dirty=true }
+    let busy=g.xr.tray.hot[0].item!=0 || g.xr.tray.hot[1].item!=0 || g.xr.tray.sun<2 || g.xr.shelf.hand<2
+    g.xr.stand.follow(w.rig,f.head,dt,busy)
+    g.interact(mut w,f)
+    if g.view==0 && !g.xr.ar {g.xr.fit.follow(mut w.rig,f.head,dt)}
+    g.xr.head=f.head
+    g.xr.rig=w.rig
+    g.lesson_frame(mut w,f)
+    // The day follows the hand a few times a second. Every redraw also renews the cached sunlight.
+    if g.xr.tray.sun<2 {
+        g.xr.tray.clock+=dt
+        if g.xr.tray.clock>0.12 {g.xr.tray.clock=0.0;g.dirty=true}
+    }
+    if g.xr.kit.ready {
+        g.lay_tray(mut w,dt)
+        g.lay_shelf()
+        g.lay_lesson()
+        g.xr.lay_ruler()
+        g.xr.chips(mut w,dt,if g.view==0 {0.0} else {g.anchor.pos.y})
+    }
+}
+
+fn Game.interact(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     for k in 0..2u64 {
         let a=g.xr.actors[k]
         g.xr.cursor[k]=if a.active { g.aim(w,a) } else { Cursor {} }
@@ -97,12 +131,18 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
             let _=g.xr.test_surface(f,k,false)
         }
     }
-    g.xr.panel_input(f)
+    g.xr.panel_input(mut w,f)
     if g.xr.event==1 || g.xr.event==5 || g.xr.panel.held<2 { return }
-    if g.xr.hold.hand<2 { g.holding(mut w,f); return }
+    if g.xr.hold.hand<2 { let k=g.xr.hold.hand; g.holding(mut w,f); g.locomotion(mut w,f,k); return }
     if g.xr.model_hand<2 { g.move_model(g.xr.model_hand); return }
+    if g.showing_draft { g.locomotion(mut w,f); return }
+    if g.tray_input(mut w,f) {
+        if g.xr.shelf.hand<2 {g.locomotion(mut w,f,g.xr.shelf.hand)}
+        return
+    }
     g.locomotion(mut w,f)
-    if g.showing_draft { return }
+    if g.swing(mut w,f) { return }
+    if g.roll(mut w,f) { return }
     let primary=g.xr.tracker.primary()
     if g.xr.ruler==1 && g.xr.cursor[primary].id!=0 && !g.xr.cursor[primary].panel {
         g.xr.b=g.model_point(g.xr.cursor[primary].target)
@@ -111,21 +151,19 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         let a=g.xr.actors[k]
         let cursor=g.xr.cursor[k]
         let down=f.hands[k].buttons & bxr.abi.BTN_PRIMARY != 0
-        let click=down && !g.xr.pressed[k]
+        let click=down && !g.xr.pressed[k] && !g.xr.lesson.on
         g.xr.pressed[k]=down
         if click {
-            if k==0 {
-                g.view=if g.view==3 {if g.xr.ar {4} else {0}} else {3}
-                g.xr.reset=true
-                g.xr.message(10,k)
-            } else {
+            if k==0 { g.toggle_model(mut w,k) } else {
                 let result=g.history(false)
                 g.xr.message(2,k,result)
             }
             return
         }
-        if !a.active || cursor.panel || !(a.select.down || a.grab.down) { continue }
-        if g.xr.tool==0 && a.grab.down {
+        if !a.active || cursor.panel || g.xr.tray.hot[k].item!=0 || !(a.select.down || a.grab.down) { continue }
+        if on_step(g,TAKE_KEY) || on_step(g,FITTING) || on_step(g,REVEAL) { continue }
+        let free=g.xr.tool==0 || (g.xr.tray.wield<2 && g.xr.tray.wield!=k)
+        if free && a.grab.down {
             let near=g.near_piece(a.pinch)
             if near!=0 { g.take(k,near,true); return }
             if g.view==3 && (cursor.id==0 || cursor.id>=SURFACE_ID) {

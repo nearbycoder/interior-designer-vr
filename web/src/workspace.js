@@ -147,6 +147,10 @@ export class Workspace {
       const result=g.command('xr',17,width,depth,height,role,anchor)
       if(result)return this.fail(result)
       this.freshRecord(name||'My room')
+    }else if(options.lesson){
+      g.command('lesson',1)
+      this.freshRecord(name)
+      this.scene.time=11
     }else if(options.remix){
       if(g.write(options.remix,3)!==0)return this.fail(8)
       this.freshRecord(name)

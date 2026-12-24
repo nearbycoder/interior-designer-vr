@@ -192,14 +192,16 @@ function firm(a){
     ${section('Recognition',cost('Flips completed',f.flips)+cost('Highest award',awards[f.trophy]||'None yet')+info('Earn a prize with a client score of 85 or a jury score of 90 on a challenge.'))}
   `
 }
+const rounded=n=>Math.round(n*100)/100
 function settings(a){
   const p=a.prefs
   return `${section('Placement',choose('grid-step','Snap spacing',[{id:0,name:'Free movement'},{id:0.01,name:'1 cm'},{id:0.05,name:'5 cm'},{id:0.1,name:'10 cm'},{id:0.25,name:'25 cm'}],p.snap)+
     check('align','Align matching edges',p.align)+check('grid','Show floor grid',p.grid)+
     choose('units','Measurement display',[{id:'m',name:'Meters'},{id:'ft',name:'Feet and inches'}],p.units)+info('Precision input fields always use metres.'))}
     ${section('Headset comfort',choose('turn','Turning',[{id:30,name:'Snap 30°'},{id:45,name:'Snap 45°'},{id:0,name:'Smooth'}],p.turn)+
-      choose('speed','Locomotion',[{id:0,name:'Teleport only'},{id:0.85,name:'Teleport + slow walk'},{id:1.6,name:'Teleport + smooth walk'},{id:2.3,name:'Teleport + brisk walk'}],p.speed)+
-      range('reach','Ray reach',p.reach,2,30,1,' m')+range('lift','Seated height offset',p.lift,-0.2,0.6,0.01,' m')+
+      choose('pace','Walking with the stick',[{id:0,name:'Off, teleport only'},{id:0.9,name:'Slow · 0.9 m/s'},{id:1.4,name:'Relaxed · 1.4 m/s'},{id:2,name:'Brisk · 2 m/s'},{id:2.8,name:'Fast · 2.8 m/s'}],p.pace)+check('edges','Soften the edges of the view while walking',p.edges)+
+      choose('eye','Eye height in the room',[{id:0,name:'Automatic'},...Array.from({length:23},(_,i)=>({id:rounded(0.9+i*0.05),name:length(rounded(0.9+i*0.05),p)}))],p.eye)+
+      range('arm','Arm reach',p.arm,1,2.5,0.25,'×')+range('reach','Pointer length',p.reach,2,30,1,' m')+
       range('xrScale','Headset menu scale',p.xrScale,0.75,1.3,0.05,'×'))}
     ${section('Picture & audio',choose('quality','Desktop render quality',[{id:'auto',name:'Automatic'},{id:'smooth',name:'Performance'},{id:'sharp',name:'High detail'}],p.quality)+
       check('sound','Interaction sounds',p.sound)+check('ambient','Ambient soundscape',p.ambient)+check('guide','Show control tips',p.guide))}

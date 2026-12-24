@@ -190,7 +190,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
     w.clear()
     g.drawing.owners.clear()
     let view = if g.inspecting {5u32} else {g.view}
-    daylight(mut w,if g.inspecting {13.2} else {g.time},view)
+    daylight(mut w,if g.inspecting {13.2} else if g.xr.lesson.reveal>0.0 {11.0} else {g.time},view)
     g.drawing.cut = g.cut
     g.drawing.root = bxr.input.Pose.IDENTITY
     g.drawing.scale = 1.0
@@ -217,6 +217,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
         if g.distances && !g.before && !g.showing_draft && g.guides {g.guidelines(mut w)}
         if view==4 {g.xr.paint_surfaces(mut w)}
         g.xr.build(mut w)
+        g.remark(mut w)
     }
     g.dirty = false
     g.draw_id += 1

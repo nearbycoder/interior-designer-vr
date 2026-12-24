@@ -166,7 +166,7 @@ void main() {
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
 #if SHADE == UNLIT
-  if(m_info.z==2.)gl_Position.z=-gl_Position.w*0.987;
+  if(m_params.w==8.)gl_Position.z=-gl_Position.w*0.987;
   if(m_params.w==9.)gl_Position.z=-gl_Position.w*0.994;
 #endif
   v_color = m_color * i_tint;
@@ -229,7 +229,7 @@ void main() {
   v_light = light * light;
   v_uv = vec2(floor(a_uv.y / 256.0), mod(a_uv.y, 256.0)) / 255.0;
 #elif defined(NEEDS_UV)
-  v_uv = m_info.z==2. ? vec2(a_uv.x,1.-a_uv.y) : a_uv;
+  v_uv = m_info.z==2. || m_info.z==4. ? vec2(a_uv.x,1.-a_uv.y) : a_uv;
 #endif
 #ifdef GORE
 ${GORE_VERTEX_MAIN}
@@ -753,6 +753,7 @@ void main() {
   float mode=e_rooms[14].y;
   vec3 backdrop=mix(vec3(0.741,0.708,0.652),vec3(0.942,0.914,0.876),clamp(ray.y+1.,0.,1.));
   if(mode==0. || mode==6.) backdrop=encode(landscape(ray,0.));
+  if(mode==3.) backdrop=mix(mix(vec3(0.105,0.098,0.118),vec3(0.2,0.186,0.212),clamp(ray.y+1.,0.,1.)),backdrop,e_rooms[14].x);
   if(mode==5.) backdrop=vec3(0.949,0.937,0.9176);
   color=vec4(backdrop+(noise-0.5)/255.0,1.0);
 }`;

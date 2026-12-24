@@ -3,6 +3,7 @@
 /// changes the live World, selection, light list or the current placement preview.
 namespace maison
 
+@derive(Copy)
 struct SurveyPart {
     id: u32
     shape: u32

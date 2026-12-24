@@ -1,0 +1,288 @@
+/// The catalogue as things on a shelf. Pulling a sample off shows the real piece in the room,
+/// where it follows the hand until it is let go.
+namespace maison
+
+@derive(Copy)
+struct Shelf {
+    open: bool = false
+    category: u32 = 1
+    page: u32 = 0
+    pages: u32 = 1
+    style: u32 = 0
+    styled: bool = false
+    skus: [u32;8] = [0u32;8]
+    sizes: [f32;8] = [0.0f32;8]
+    count: u32 = 0
+    hand: u64 = 2
+    from: u64 = 0
+    piece: Piece = Piece {}
+    code: u32 = 0
+    shown: bool = false
+    sticky: bool = false
+    squeeze: bool = false
+    time: f32 = 0.0
+    roll: f32 = 0.0
+    face: f32 = 0.0
+    spin: f32 = 0.0
+    target: math.Vec3 = math.Vec3.ZERO
+    checked: bool = false
+}
+
+fn Drawing.model(mut d: Drawing,v: Piece) {
+    let scratch=bxr.World.new()
+    d.furniture(mut scratch,v)
+}
+
+/// Eight samples of the chosen category and collection.
+fn Game.stock(mut g: Game,mut w: bxr.World) {
+    if !g.xr.shelf.styled {
+        g.xr.shelf.style=g.plan.style
+        g.xr.shelf.styled=true
+    }
+    let kinds: Vec<u32> = []
+    for i in 0..FAMILY_COUNT {
+        if family(i).tag==g.xr.shelf.category {kinds.push(i)}
+    }
+    let pages=std.num.max(1u32,(kinds.len().to_u32()+7)/8)
+    g.xr.shelf.pages=pages
+    g.xr.shelf.page=g.xr.shelf.page%pages
+    let first=(g.xr.shelf.page*8).to_u64()
+    g.xr.shelf.count=0
+    for i in 0..8u64 {
+        let d=Drawing {survey:true,simple:true,owner:MINIS+i.to_u32()}
+        g.xr.shelf.sizes[i]=0.0
+        if first+i<kinds.len() {
+            let v=piece(kinds[first+i]*64+g.xr.shelf.style*4)
+            g.xr.shelf.skus[i]=v.sku
+            g.xr.shelf.sizes[i]=std.f32.min(0.128/v.h,0.134/std.f32.max(0.02,std.f32.max(v.w,v.d*0.94)))
+            g.xr.shelf.count+=1
+            d.model(v)
+        }
+        g.xr.kit.replace(mut w,MINIS+i.to_u32(),move d)
+    }
+}
+
+fn Game.browse(mut g: Game,mut w: bxr.World,arrow: u32) {
+    let next=arrow%2==1
+    match arrow/2 {
+        0 => {
+            g.xr.shelf.category=(g.xr.shelf.category-1+if next {1} else {15})%16+1
+            g.xr.shelf.page=0
+        }
+        1 => g.xr.shelf.page=(g.xr.shelf.page+if next {1} else {g.xr.shelf.pages-1})%g.xr.shelf.pages
+        _ => g.xr.shelf.style=(g.xr.shelf.style+if next {1} else {15})%16
+    }
+    g.stock(mut w)
+}
+
+fn Game.pull(mut g: Game,mut w: bxr.World,k: u64,i: u64) {
+    let sku=g.xr.shelf.skus[i]
+    let status=if g.plan.complete || g.before || g.plan.mode==SHOWCASE {SEALED} else if !g.plan.tier_ok(g.firm,sku) {LOCKED} else {0u32}
+    if status!=0 {
+        g.xr.sound(mut w,bxr.abi.SND_FAIL,g.xr.actors[k].pinch)
+        g.xr.message(18,k,status)
+        return
+    }
+    let a=g.xr.actors[k]
+    let v=piece(sku)
+    v.room=g.room
+    let tiny=Drawing {survey:true,simple:true,owner:HELD}
+    tiny.model(v)
+    g.xr.kit.replace(mut w,HELD,move tiny)
+    let full=Drawing {survey:true,owner:GHOST}
+    full.model(v)
+    g.xr.kit.replace(mut w,GHOST,move full)
+    g.xr.shelf.hand=k
+    g.xr.shelf.from=i
+    g.xr.shelf.piece=v
+    g.xr.shelf.code=INVALID
+    g.xr.shelf.shown=false
+    g.xr.shelf.sticky=false
+    g.xr.shelf.squeeze=a.grab.down && !a.select.down
+    g.xr.shelf.time=0.0
+    g.xr.shelf.spin=0.0
+    g.xr.shelf.checked=false
+    g.xr.shelf.roll=wrist(a.grip)
+    g.xr.sound(mut w,bxr.abi.SND_GRAB,a.pinch,0.55,1.15)
+    g.xr.message(14,k)
+}
+
+/// Closest free place near the target, so a hand never has to be exact.
+fn Plan.settle(p: Plan,mut v: Piece,x: f32,z: f32,snap: f32,align: bool) -> u32 {
+    let r=p.rooms[v.room.to_u64()]
+    v.y=v.default_height(r)
+    let near=clamp(x,-r.w*0.5+v.span(0.0),r.w*0.5-v.span(0.0))
+    let deep=clamp(z,-r.d*0.5+v.span(90.0),r.d*0.5-v.span(90.0))
+    p.position(mut v,near,deep,snap,align)
+    let code=p.valid(v)
+    if code==0 {return 0}
+    let first=v
+    for ring in 1..=7u64 {
+        let step=ring.to_f32()*0.14
+        let n=8*ring
+        for j in 0..n {
+            let angle=j.to_f32()*2.0*PI/n.to_f32()
+            p.position(mut v,near+step*std.f32.cos(angle),deep+step*std.f32.sin(angle),0.0,false)
+            if p.valid(v)==0 {return 0}
+        }
+    }
+    v=first
+    code
+}
+
+fn Game.room_at(g: Game,p: math.Vec3) -> Option<u32> {
+    for i in 0..g.plan.rooms.len() {
+        let r=g.plan.rooms[i]
+        if (p.x-r.x).abs()<=r.w*0.5+0.08 && (p.z-r.z).abs()<=r.d*0.5+0.08 {return .Some(i.to_u32())}
+    }
+    .None
+}
+
+fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
+    let s=g.xr.shelf
+    let k=s.hand
+    let a=g.xr.actors[k]
+    let hand=g.xr.tracker.hands[k]
+    let button=if s.squeeze {hand.grab} else {hand.select}
+    s.time+=f.dt
+    let place=false
+    if s.sticky {place=a.select.down || a.grab.down}
+    else if button.up || !button.held {
+        // A quick click carries the piece without holding the trigger down.
+        if hand.live && s.time<0.32 {s.sticky=true} else {place=true}
+    }
+    if !hand.live {
+        g.xr.shelf.hand=NO_HAND
+        g.xr.message(14,k)
+        return
+    }
+    if a.active {
+        let cursor=g.xr.cursor[k]
+        let p=g.model_point(cursor.target)
+        let hit=cursor.id!=0 && !cursor.panel
+        if g.view==3 {
+            let inside=g.model_point(a.pinch)
+            if inside.y> -0.6 && inside.y<4.4 && g.room_at(inside) is .Some(_) {p=inside;hit=true}
+        }
+        let room: Option<u32> = if hit {g.room_at(p)} else {.None}
+        if room is .Some(index) {
+            let r=g.plan.rooms[index.to_u64()]
+            let v=s.piece
+            v.room=index
+            if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE {v.h=r.h}
+            // The front turns to the player. The wrist and the stick turn it further.
+            if !s.shown {
+                let eye=g.model_point(g.xr.head.pos)
+                s.face=round_to(degrees(std.f32.atan2(eye.x-p.x,eye.z-p.z)),90.0)
+                s.roll=wrist(a.grip)
+            }
+            s.spin+=a.stick.x*f.dt*110.0
+            v.angle=round_to(s.face+s.spin+wrist_turn(a.grip,s.roll),5.0)
+            v.angle=std.f32.rem_euclid(v.angle+180.0,360.0)-180.0
+            if !s.checked || v.room!=s.piece.room || v.angle!=s.piece.angle || p.sub(s.target).length()>0.02 {
+                let was=s.code
+                s.code=g.plan.settle(mut v,p.x-r.x,p.z-r.z,g.xr.snap,g.xr.align)
+                s.target=p
+                s.piece=v
+                s.checked=true
+                if s.code!=0 && was==0 {w.haptic(k.to_u32(),0.24,18.0)}
+            }
+            s.shown=true
+        } else {s.shown=false;s.checked=false}
+    }
+    if place {
+        g.xr.shelf=s
+        g.xr.shelf.hand=NO_HAND
+        if !s.shown {
+            g.xr.sound(mut w,bxr.abi.SND_DROP,a.pinch,0.35)
+            g.xr.message(14,k)
+            return
+        }
+        let code=if s.code!=0 {s.code} else {g.install(s.piece)}
+        let r=g.plan.rooms[s.piece.room.to_u64()]
+        g.xr.sound(mut w,if code==0 {bxr.abi.SND_IMPACT} else {bxr.abi.SND_FAIL},g.world_point(xyz(r.x+s.piece.x,s.piece.y,r.z+s.piece.z)),0.7)
+        if code==0 {g.xr.shelf.open=false;w.haptic(k.to_u32(),0.6,42.0)}
+        g.xr.message(18,k,code)
+        return
+    }
+    g.xr.shelf=s
+}
+
+fn Game.install(mut g: Game,placed: Piece) -> u32 {
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    if !g.plan.tier_ok(g.firm,placed.sku) {return LOCKED}
+    let p=g.plan.clone()
+    let v=placed
+    let code=p.valid(v)
+    if code!=0 {return code}
+    let id=p.next
+    p.place(mut v)
+    g.commit(move p,id,v.room,if v.mount()==5 {5} else if v.tag()==10 || v.tag()==12 {3} else {1})
+}
+
+fn Game.lay_shelf(mut g: Game) {
+    let s=g.xr.shelf
+    let carrying=s.hand<2
+    let show=s.open && !carrying && !g.xr.hidden && !g.xr.panel.visible
+    let rack=g.xr.ahead(xyz(0.0,-0.155,-0.62),0.0,-5.0)
+    if show {g.xr.kit.put(RACK,rack)} else {g.xr.kit.hide(RACK)}
+    for i in 0..8u32 {
+        let item=MINIS+i
+        let size=s.sizes[i.to_u64()]
+        let label=LABEL_SIGN+14+i
+        if !show || size==0.0 {g.xr.kit.hide(item);g.xr.kit.hide(label);continue}
+        let u=((i%4).to_f32()-1.5)*0.187
+        let y=if i<4 {0.059f32} else {-0.135f32}
+        let bend=u*u*0.44
+        let hot=g.xr.tray.hot[0].item==item || g.xr.tray.hot[1].item==item
+        let v=piece(s.skus[i.to_u64()])
+        let turn=if hot {g.xr.clock*50.0} else {-u*50.0+if v.mount()==2 {0.0} else {24.0}}
+        g.xr.kit.put(item,rack.compose(bxr.input.Pose {pos:xyz(u,y,bend),rot:orientation(turn,0.0,0.0)}),size*if hot {1.13} else {1.0},if hot {0.16} else {0.0})
+        g.xr.kit.put(label,rack.compose(bxr.input.Pose {pos:xyz(u,y-0.029,bend+0.083),rot:orientation(-u*50.0,-6.0,0.0)}),1.42)
+    }
+    let caption=[LABEL_SIGN+11,LABEL_SIGN+12,LABEL_SIGN+13]
+    for t in 0..3u64 {
+        let x=match t {0=>0.0f32,1=>-0.185,_=>0.185}
+        let y=if t==0 {0.243f32} else {-0.209f32}
+        let wide=match t {0=>0.155f32,1=>0.09,_=>0.125}
+        let front=if t==0 {0.02f32} else {0.105f32}
+        if show {g.xr.kit.put(caption[t],rack.compose(bxr.input.Pose {pos:xyz(x,y,front),rot:math.Quat.IDENTITY}),if t==0 {1.9} else {1.35})}
+        else {g.xr.kit.hide(caption[t])}
+        for j in 0..2u64 {
+            let item=ARROWS+(t*2+j).to_u32()
+            if !show || (t==1 && s.pages<2) {g.xr.kit.hide(item);continue}
+            let hot=g.xr.tray.hot[0].item==item || g.xr.tray.hot[1].item==item
+            g.xr.kit.put(item,rack.compose(bxr.input.Pose {pos:xyz(x+sign_at(j)*wide*if t==0 {1.0} else {0.88},y,front),rot:math.Quat.IDENTITY}),if hot {1.18} else {1.0},if hot {0.45} else {0.0})
+        }
+    }
+    if !carrying {
+        g.xr.kit.hide(HELD)
+        g.xr.kit.hide(GHOST)
+        return
+    }
+    let a=g.xr.actors[s.hand]
+    let size=s.sizes[s.from]
+    if a.active {
+        let turn=math.Quat.from_rotation_y(bxr.input.heading_of(a.pinch.sub(g.xr.head.pos))+radians(24.0))
+        g.xr.kit.put(HELD,bxr.input.Pose {pos:a.pinch.add(xyz(0.0,0.03,0.0)),rot:turn},size*if s.shown {0.62} else {1.0})
+    }
+    if s.shown {
+        let r=g.plan.rooms[s.piece.room.to_u64()]
+        let v=s.piece
+        let root=if g.view is 3 | 4 {g.anchor.rot} else {math.Quat.IDENTITY}
+        g.xr.kit.put(GHOST,bxr.input.Pose {pos:g.world_point(xyz(r.x+v.x,v.y,r.z+v.z)),rot:root.mul(math.Quat.from_rotation_y(radians(v.angle)))},if g.view==3 {g.mini} else {1.0},0.1,s.code!=0)
+    } else {g.xr.kit.hide(GHOST)}
+}
+
+test "a sample settles beside an obstacle instead of failing" {
+    let p=Plan {}
+    p.rooms.push(Room {})
+    let v=piece(64)
+    p.place(mut v)
+    let next=piece(64)
+    assert p.settle(mut next,0.05,0.0,0.05,true)==0
+    assert (next.x-v.x).abs()+(next.z-v.z).abs()>0.5
+    let art=piece(ART*64)
+    assert p.settle(mut art,3.3,0.2,0.05,true)==0
+    assert art.angle== -90.0
+}

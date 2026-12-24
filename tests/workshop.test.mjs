@@ -217,7 +217,8 @@ test('headset workshop trials, editing and cancellation do not affect billing or
   assert.equal(g.status().undo,0)
   assert.deepEqual(g.read(),a.plan)
   b.close()
-  assert.equal(frame()[OUT_INSTANCES],before)
+  // The frame of a redraw submits everything for the cached shadows, even what is out of view.
+  frame();assert.equal(frame()[OUT_INSTANCES],before)
   assert.equal(b.install(),true)
   assert.equal(g.status().undo,1)
   assert.equal(a.selected.model,1)

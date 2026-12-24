@@ -108,7 +108,7 @@ export function daily(now=Date.now()){
 export function newSeed(){return 1+Math.floor(Math.random()*14999999)}
 export const defaults={
   snap:0.05,align:true,grid:false,units:'m',time:15.5,quality:'auto',sound:true,ambient:false,
-  turn:30,speed:0,reach:10,lift:0.22,xrScale:1,leftHanded:false,guide:true,
+  turn:30,pace:1.4,edges:true,reach:10,eye:0,arm:1,xrScale:1,leftHanded:false,guide:true,lesson:false,quickPaint:false,
 }
 export const emptyLibrary=()=>({favorites:[],samples:[],arrangements:[],signatures:[],palettes:[],inspiration:[],best:{}})
 function request(req){

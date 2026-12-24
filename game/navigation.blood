@@ -25,7 +25,7 @@ fn Piece.obstructs(v: Piece, x: f32,z: f32,rad: f32) -> bool {
     du*du+dw*dw < rad*rad
 }
 
-fn Plan.walkable(p: Plan,x: f32,z: f32,rad: f32 = 0.162) -> u32 {
+fn Plan.walkable(p: Plan,x: f32,z: f32,rad: f32 = 0.162,carried: u32 = 0) -> u32 {
     for i in 0..p.rooms.len() {
         let r=p.rooms[i]
         let dx=x-r.x
@@ -41,11 +41,16 @@ fn Plan.walkable(p: Plan,x: f32,z: f32,rad: f32 = 0.162) -> u32 {
             if s!=3 && (along-opening.offset).abs()+rad>opening.span*0.5 {return 0}
         }
         for v in p.pieces {
-            if v.room.to_u64()==i && v.obstructs(dx,dz,rad) { return 0 }
+            if v.room.to_u64()==i && (v.id!=carried || carried==0) && v.obstructs(dx,dz,rad) { return 0 }
         }
         return i.to_u32()+1
     }
     0
+}
+
+fn Plan.inside(p: Plan,x: f32,z: f32) -> bool {
+    for r in p.rooms {if (x-r.x).abs()<r.w*0.5-0.12 && (z-r.z).abs()<r.d*0.5-0.12 {return true}}
+    false
 }
 
 fn Plan.start_position(p: Plan,room: u32) -> math.Vec3 {
@@ -73,14 +78,17 @@ fn Plan.start_position(p: Plan,room: u32) -> math.Vec3 {
 
 /// Substeps keep a fast or delayed frame from tunnelling through a thin wall.
 /// Resolve axes independently to slide along cabinet faces instead of getting stuck.
-fn Plan.advance(p: Plan,pos: math.Vec3,dx: f32,dz: f32) -> math.Vec3 {
+/// `carried` is a piece in the player's hands, which cannot stand in their way.
+fn Plan.advance(p: Plan,pos: math.Vec3,dx: f32,dz: f32,carried: u32 = 0) -> math.Vec3 {
     let next=pos
+    // Whoever ends up inside a sofa, or leans through a wall at home, may walk back out.
+    let stuck=p.walkable(pos.x,pos.z,0.162,carried)==0
     let steps=std.num.max(1u32,uint(std.f32.ceil(std.f32.max(dx.abs(),dz.abs())/0.065),64))
     let sx=clamp(dx,-3.0,3.0)/steps.to_f32()
     let sz=clamp(dz,-3.0,3.0)/steps.to_f32()
     for _ in 0..steps.to_u64() {
-        if p.walkable(next.x+sx,next.z)>0 { next.x+=sx }
-        if p.walkable(next.x,next.z+sz)>0 { next.z+=sz }
+        if p.walkable(next.x+sx,next.z,0.162,carried)>0 || (stuck && p.inside(next.x+sx,next.z)) { next.x+=sx }
+        if p.walkable(next.x,next.z+sz,0.162,carried)>0 || (stuck && p.inside(next.x,next.z+sz)) { next.z+=sz }
     }
     next
 }

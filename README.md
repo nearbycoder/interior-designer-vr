@@ -13,7 +13,10 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 - A [furniture workshop](docs/WORKSHOP.md) with an in-room XR preview, editable assemblies, working lights and [portable furniture files](examples/furniture).
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
-- Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.
+- A hands-on headset studio: a tray of real tools, a paint palette over your free hand, furniture samples you take off a shelf, a hammer for walls and a sun you drag across the sky.
+- A guided first day that teaches it all in one small room, for controllers and for bare hands.
+- Walk with the stick, by swinging your arms or by teleporting. Eye height and arm reach adjust to the player, seated or standing.
+- Snap or smooth turning and mixed-reality previews on compatible runtimes.
 - Measured room and opening schedules, itemized spending and an offline, print-ready project report with CSV export.
 - Per-project mood boards with reference photos, palette extraction, material samples, movable cards and full-resolution PNG export.
 - IndexedDB saves, editable layout links, import and export, before-and-after photography, guided films, offline 360° tours and portfolio export.

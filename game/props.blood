@@ -1,0 +1,335 @@
+/// Things in the player's hands: the tray, its tools, furniture samples and signs. They are built
+/// from the same parts as the furniture, then moved as rigid groups. Moving one never redraws a room.
+namespace maison
+
+const TRAY: u32 = 1
+const HOUSE: u32 = 2
+const BOOK: u32 = 3
+const HAMMER: u32 = 4
+const ROLLER: u32 = 5
+const TAPE: u32 = 6
+const TABLET: u32 = 7
+const FIGURE: u32 = 8
+const UNDO: u32 = 9
+const REDO: u32 = 10
+const SUNARC: u32 = 11
+const SUN: u32 = 12
+const SKIP: u32 = 13
+const KEYRING: u32 = 14
+const BELL: u32 = 15
+const RACK: u32 = 16
+const PALETTE: u32 = 17
+const ARROWS: u32 = 18
+const MINIS: u32 = 24
+const HELD: u32 = 32
+const GHOST: u32 = 33
+const WELLS: u32 = 34
+const BEACON: u32 = 42
+const MARKER: u32 = 43
+const NAPKIN: u32 = 44
+const SIGNS: u32 = 48
+const ITEMS: u64 = 84
+// Signs in the order the host prints them.
+const CARD_SIGN: u32 = SIGNS
+const TOAST_SIGN: u32 = SIGNS+1
+const LABEL_SIGN: u32 = SIGNS+2
+const TAPE_LABEL: u32 = 31
+
+@derive(Copy)
+struct Spot {
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    scale: f32 = 0.0
+    glow: f32 = 0.0
+    bad: bool = false
+    fresh: bool = true
+}
+
+struct Kit {
+    parts: Vec<SurveyPart> = []
+    entities: Vec<bxr.Entity> = []
+    spots: [Spot; 84] = [Spot {}; 84]
+    ready: bool = false
+    roller: XRBrush = XRBrush {}
+}
+
+fn Kit.put(mut k: Kit,item: u32,pose: bxr.input.Pose,scale: f32 = 1.0,glow: f32 = 0.0,bad: bool = false) {
+    k.spots[item.to_u64()]=Spot {pose,scale,glow,bad,fresh:true}
+}
+fn Kit.hide(mut k: Kit,item: u32) {
+    let i=item.to_u64()
+    if k.spots[i].scale==0.0 {return}
+    k.spots[i].scale=0.0
+    k.spots[i].fresh=true
+}
+fn Kit.shown(k: Kit,item: u32) -> bool {k.spots[item.to_u64()].scale>0.0}
+fn Kit.at(k: Kit,item: u32) -> bxr.input.Pose {k.spots[item.to_u64()].pose}
+
+fn Kit.spawn(mut k: Kit,mut w: bxr.World,i: u64) {
+    let v=k.parts[i]
+    let soft=v.shape==ROUND || v.shape==ROD
+    // Finishes used by props are separate instances of the material, so they never cast a cached shadow.
+    let mat=if v.finish<FINISH_COUNT {PROP+v.finish+if soft {FINISH_COUNT} else {0u32}} else {v.finish}
+    let e=w.spawn(bxr.MeshId {raw:v.shape},bxr.MaterialId {raw:mat},math.Vec3.ZERO)
+    w.set_pickable(e,false)
+    w.set_shown(e,false)
+    k.entities.push(e)
+    k.spots[v.id.to_u64()].fresh=true
+}
+
+/// A layout rebuild clears every entity. The parts stay, so nothing has to be modeled again.
+fn Kit.respawn(mut k: Kit,mut w: bxr.World) {
+    if !k.ready {k.make()}
+    k.entities.clear()
+    for i in 0..k.parts.len() {k.spawn(mut w,i)}
+}
+
+/// Swaps the parts of one item, such as the sample on a shelf.
+fn Kit.replace(mut k: Kit,mut w: bxr.World,item: u32,move d: Drawing) {
+    let kept: Vec<SurveyPart> = []
+    let live: Vec<bxr.Entity> = []
+    for i in 0..k.parts.len() {
+        if k.parts[i].id==item {
+            if i<k.entities.len() {w.despawn(k.entities[i])}
+            continue
+        }
+        kept.push(k.parts[i])
+        if i<k.entities.len() {live.push(k.entities[i])}
+    }
+    k.parts=move kept
+    k.entities=move live
+    for v in d.parts {
+        k.parts.push(v)
+        k.spawn(mut w,k.parts.len()-1)
+    }
+    k.spots[item.to_u64()].fresh=true
+}
+
+fn blend(a: u32,b: u32,t: f32) -> u32 {if t<=0.0 {a} else {lerp_color(a,b,t)}}
+
+fn Kit.flush(mut k: Kit,mut w: bxr.World) {
+    for i in 0..k.entities.len() {
+        let v=k.parts[i]
+        let s=k.spots[v.id.to_u64()]
+        if !s.fresh {continue}
+        let e=k.entities[i]
+        w.set_shown(e,s.scale>0.0)
+        if s.scale<=0.0 {continue}
+        w.set_pos(e,s.pose.point(v.center.scale(s.scale)))
+        w.set_rot(e,s.pose.rot.mul(v.rot))
+        w.set_scale(e,v.size.scale(s.scale))
+        let c=if s.bad {lerp_color(v.color,0xd63a32,0.62)} else {blend(v.color,0xffd28a,s.glow)}
+        w.set_color(e,tint(c))
+        if v.radius>0.0 {
+            let least=std.f32.min(v.size.z,std.f32.min(v.size.x,v.size.y))
+            w.set_param(e,std.f32.min(v.radius,0.49*least)*s.scale)
+        }
+    }
+    for i in 0..ITEMS {k.spots[i].fresh=false}
+}
+
+fn Kit.sign(mut d: Drawing,mut w: bxr.World,item: u32,mesh: u32,width: f32,height: f32) {
+    d.owner=item
+    d.form(mut w,mesh,if item==CARD_SIGN || item==TOAST_SIGN {CAPTION} else {SIGN},0xffffff,0.0,0.0,0.0,width,height,1.0)
+}
+
+fn Kit.make(mut k: Kit) {
+    let w=bxr.World.new()
+    let d=Drawing {survey:true}
+    let wood=0x6b4128u32
+    let brass=0xc89a55u32
+    let wine=0x73243au32
+    let ivory=0xeee3d0u32
+    let ink=0x2b2320u32
+
+    // A walnut tray lined with leather. Tools rest in it with their handles towards the player.
+    d.owner=TRAY
+    d.box(mut w,5,wood,0.0,-0.012,0.0,0.86,0.016,0.30,0.007)
+    d.box(mut w,3,wine,0.0,-0.002,0.0,0.82,0.006,0.262,0.002)
+    for j in 0..2u64 {
+        let s=sign_at(j)
+        d.box(mut w,5,wood,0.0,0.004,s*0.142,0.86,0.028,0.016,0.006)
+        d.box(mut w,5,wood,s*0.422,0.004,0.0,0.016,0.028,0.284,0.006)
+        d.rod(mut w,8,brass,s*0.436,0.014,0.0,0.012,0.15,0.012,0.004,0.0,90.0)
+        for t in 0..2u64 {d.rod(mut w,8,brass,s*0.43,0.012,sign_at(t)*0.068,0.011,0.024,0.011,0.003,0.0,0.0,90.0)}
+    }
+    // Shallow cradles make it plain where each tool goes back.
+    for j in 0..6u64 {
+        d.box(mut w,2,0x591a2d,-0.35+j.to_f32()*0.14,0.0015,0.0,0.112,0.003,0.19,0.001)
+    }
+
+    d.owner=HOUSE
+    d.box(mut w,28,ivory,0.0,0.028,0.0,0.082,0.056,0.066,0.003)
+    d.box(mut w,5,0x7c3a33,-0.0225,0.074,0.0,0.066,0.006,0.082,0.002,0.0,0.0,42.0)
+    d.box(mut w,5,0x7c3a33,0.0225,0.074,0.0,0.066,0.006,0.082,0.002,0.0,0.0,-42.0)
+    d.box(mut w,28,ivory,0.0,0.063,0.0,0.038,0.022,0.062)
+    d.box(mut w,7,0xb0705a,0.024,0.093,-0.014,0.013,0.034,0.013,0.001)
+    d.box(mut w,5,wine,0.0,0.017,0.034,0.017,0.034,0.004,0.001)
+    d.form(mut w,BALL,8,brass,0.005,0.017,0.037,0.003,0.003,0.003)
+    for j in 0..2u64 {d.box(mut w,21,0xf2c169,sign_at(j)*0.025,0.034,0.034,0.017,0.017,0.003,0.001)}
+
+    d.owner=BOOK
+    d.box(mut w,3,wine,0.0,0.007,0.0,0.092,0.004,0.128,0.002)
+    d.box(mut w,28,ivory,0.002,0.018,0.0,0.084,0.019,0.121,0.001)
+    d.box(mut w,3,wine,0.0,0.029,0.0,0.092,0.004,0.128,0.002)
+    d.rod(mut w,3,wine,-0.045,0.018,0.0,0.026,0.128,0.026,0.004,0.0,90.0)
+    d.box(mut w,8,brass,0.004,0.0315,-0.024,0.05,0.002,0.003)
+    d.box(mut w,2,0x3d5a54,0.004,0.036,0.014,0.044,0.009,0.02,0.004)
+    d.box(mut w,2,0x3d5a54,0.004,0.042,0.005,0.044,0.016,0.006,0.003)
+
+    // Tools point along -Z from a handle at the origin.
+    d.owner=HAMMER
+    d.rod(mut w,4,0xb07c4e,0.0,0.0,-0.06,0.025,0.25,0.025,0.006,0.0,90.0)
+    d.rod(mut w,3,wine,0.0,0.0,0.008,0.031,0.108,0.031,0.007,0.0,90.0)
+    d.rod(mut w,23,0x565b5e,0.0,0.0,-0.187,0.05,0.104,0.05,0.007)
+    d.rod(mut w,8,brass,0.0,0.0,-0.168,0.031,0.012,0.031,0.003,0.0,90.0)
+    d.rod(mut w,23,0x8f9698,0.0,0.055,-0.187,0.056,0.017,0.056,0.004)
+    d.rod(mut w,23,0x8f9698,0.0,-0.055,-0.187,0.056,0.017,0.056,0.004)
+
+    d.owner=ROLLER
+    d.rod(mut w,4,0xb07c4e,0.0,0.0,0.0,0.027,0.116,0.027,0.008,0.0,90.0)
+    d.rod(mut w,8,brass,0.0,0.0,-0.06,0.021,0.014,0.021,0.003,0.0,90.0)
+    d.bar(mut w,23,0xa9adad,xyz(0.0,0.0,-0.06),xyz(0.0,0.0,-0.115),0.009)
+    d.bar(mut w,23,0xa9adad,xyz(0.0,0.0,-0.115),xyz(0.094,0.0,-0.135),0.009)
+    d.bar(mut w,23,0xa9adad,xyz(0.094,0.0,-0.135),xyz(0.094,0.0,-0.196),0.009)
+    d.bar(mut w,23,0xa9adad,xyz(0.094,0.0,-0.196),xyz(0.07,0.0,-0.196),0.009)
+    d.owner=NAPKIN
+    d.rod(mut w,k.roller.finish,k.roller.color,0.0,0.0,-NAP,0.052,0.162,0.052,0.006,0.0,0.0,90.0)
+
+    d.owner=TAPE
+    d.rod(mut w,8,brass,0.0,0.021,0.0,0.077,0.042,0.077,0.01)
+    d.rod(mut w,3,wine,0.0,0.0425,0.0,0.055,0.003,0.055)
+    d.form(mut w,BALL,8,0xe0bc7c,0.0,0.0445,0.0,0.013,0.008,0.013)
+    d.box(mut w,28,0xf2dca4,0.026,0.012,-0.046,0.014,0.002,0.03)
+    d.box(mut w,23,0x8f9698,0.026,0.009,-0.061,0.018,0.012,0.002)
+
+    d.owner=TABLET
+    d.box(mut w,5,wood,0.0,0.006,0.0,0.098,0.01,0.134,0.004)
+    d.box(mut w,28,0xfaf4e8,0.0,0.0125,0.006,0.084,0.003,0.112)
+    d.box(mut w,8,brass,0.0,0.017,-0.056,0.036,0.009,0.014,0.003)
+    for j in 0..4u64 {d.box(mut w,28,if j==0 {wine} else {0xc9bba7},-0.006,0.0145,-0.026+j.to_f32()*0.019,0.056,0.001,0.007)}
+
+    d.owner=FIGURE
+    d.rod(mut w,8,brass,0.0,0.004,0.0,0.04,0.008,0.04,0.003)
+    d.form(mut w,URN,8,brass,0.0,0.031,0.0,0.024,0.054,0.018)
+    d.form(mut w,BALL,8,0xe6c184,0.0,0.066,0.0,0.021,0.024,0.021)
+
+    for j in 0..2u64 {
+        d.owner=UNDO+j.to_u32()
+        let s=sign_at(j)
+        d.rod(mut w,8,brass,0.0,0.005,0.0,0.037,0.01,0.037,0.004)
+        d.rod(mut w,28,ivory,0.0,0.0105,0.0,0.029,0.002,0.029)
+        d.box(mut w,28,wine,s*0.0015,0.0125,-0.0032,0.013,0.002,0.0032,0.0,-s*38.0)
+        d.box(mut w,28,wine,s*0.0015,0.0125,0.0032,0.013,0.002,0.0032,0.0,s*38.0)
+    }
+
+    // The day runs along a brass arc from sunrise on the left to midnight on the right.
+    d.owner=SUNARC
+    let last=xyz(-0.17,0.0,0.0)
+    for i in 1..=18u64 {
+        let a=PI*(1.0-i.to_f32()/18.0)
+        let p=xyz(0.17*std.f32.cos(a),0.095*std.f32.sin(a),0.0)
+        d.bar(mut w,8,if i>12 {0x566173} else {brass},last,p,0.0062)
+        last=p
+    }
+    for j in 0..2u64 {d.form(mut w,BALL,8,brass,sign_at(j)*0.17,0.0,0.0,0.013,0.013,0.013)}
+
+    d.owner=SUN
+    d.form(mut w,BALL,21,0xffc35c,0.0,0.0,0.0,0.034,0.034,0.034)
+    for j in 0..8u64 {
+        let a=j.to_f32()*45.0
+        let r=radians(a)
+        d.box(mut w,8,0xe9b863,0.0255*std.f32.cos(r),0.0255*std.f32.sin(r),0.0,0.011,0.004,0.004,0.0,0.0,0.0,a)
+    }
+
+    d.owner=SKIP
+    d.box(mut w,8,brass,0.0,0.0,0.0,0.118,0.007,0.034,0.003)
+
+    d.owner=KEYRING
+    d.form(mut w,RING,8,brass,0.0,0.052,0.0,0.05,0.18,0.05)
+    d.owner=KEYRING
+    d.rod(mut w,8,0xdcb06a,0.0,-0.006,0.0,0.0105,0.078,0.0105,0.003)
+    d.form(mut w,BALL,8,0xdcb06a,0.0,0.031,0.0,0.019,0.012,0.019)
+    d.box(mut w,8,0xdcb06a,0.0095,-0.036,0.0,0.017,0.008,0.005,0.001)
+    d.box(mut w,8,0xdcb06a,0.0075,-0.024,0.0,0.013,0.006,0.005,0.001)
+    d.box(mut w,3,wine,-0.028,0.012,0.0,0.026,0.044,0.004,0.002,0.0,0.0,-24.0)
+
+    d.owner=BELL
+    d.rod(mut w,5,wood,0.0,0.006,0.0,0.112,0.012,0.112,0.004)
+    d.form(mut w,BALL,8,0xdcb06a,0.0,0.014,0.0,0.092,0.078,0.092)
+    d.rod(mut w,8,brass,0.0,0.013,0.0,0.1,0.006,0.1,0.002)
+    d.rod(mut w,8,0xefcf97,0.0,0.058,0.0,0.015,0.015,0.015,0.004)
+
+    // Two shelves of samples. The curve keeps every one the same distance from the player.
+    d.owner=RACK
+    for t in 0..2u64 {
+        let y=if t==0 {0.052f32} else {-0.142f32}
+        for i in 0..7u64 {
+            let u=(i.to_f32()-3.0)/3.0
+            d.box(mut w,5,wood,u*0.377,y,u*u*0.062,0.137,0.012,0.142,0.004,-u*19.0)
+            d.box(mut w,8,brass,u*0.377+u*0.002,y-0.001,u*u*0.062+0.072,0.139,0.008,0.003,0.001,-u*19.0)
+        }
+    }
+
+    d.owner=PALETTE
+    d.rod(mut w,4,0xb98a5b,0.0,0.0,0.0,0.27,0.011,0.2,0.004)
+    d.rod(mut w,4,0x3c281c,-0.077,0.0058,0.06,0.034,0.0012,0.028)
+    for i in 0..8u64 {
+        let p=well(i)
+        d.rod(mut w,8,brass,p.x,0.007,p.z,0.05,0.007,0.05,0.002)
+    }
+    for i in 0..6u64 {
+        d.owner=ARROWS+i.to_u32()
+        let s=sign_at(i)
+        d.rod(mut w,8,brass,0.0,0.0,0.0,0.047,0.013,0.047,0.004,0.0,90.0)
+        d.box(mut w,28,wine,s*0.002,0.0055,0.0075,0.019,0.0045,0.003,0.0,0.0,0.0,-s*38.0)
+        d.box(mut w,28,wine,s*0.002,-0.0055,0.0075,0.019,0.0045,0.003,0.0,0.0,0.0,s*38.0)
+    }
+
+    d.owner=BEACON
+    d.form(mut w,CONE,MARK,0xf2b451,0.0,0.0,0.0,0.05,0.075,0.05,0.0,180.0)
+    d.owner=MARKER
+    d.form(mut w,HOOP,MARK,0xf2b451,0.0,0.012,0.0,1.0,0.5,1.0)
+    d.form(mut w,HOOP,MARK,0xf2b451,0.0,0.012,0.0,0.72,0.3,0.72)
+
+    Kit.sign(mut d,mut w,CARD_SIGN,CARD,0.86,0.3528)
+    Kit.sign(mut d,mut w,TOAST_SIGN,TOAST,0.66,0.0593)
+    for i in 0..LABELS {
+        Kit.sign(mut d,mut w,LABEL_SIGN+i,LABEL+i,0.12,0.03)
+    }
+    for v in d.parts {k.parts.push(v)}
+    k.ready=true
+}
+
+/// Paint wells around the edge of the palette, clear of the thumb hole.
+fn well(i: u64) -> math.Vec3 {
+    let a=radians(-152.0+i.to_f32()*38.0)
+    xyz(0.093*std.f32.cos(a)+0.008,0.011,0.063*std.f32.sin(a))
+}
+
+/// Paint, paper, timber, tile and stone from one collection.
+fn pigment(style: u32,i: u64) -> XRBrush {
+    let c=collection(style%16).palette
+    match i {
+        0 => XRBrush {color:c[5],finish:0,trim:1}
+        1 => XRBrush {color:c[0],finish:0,trim:1}
+        2 => XRBrush {color:c[1],finish:0,trim:2}
+        3 => XRBrush {color:c[4],finish:0,trim:1}
+        4 => XRBrush {color:lerp_color(c[1],0xffffff,0.12),finish:if style%2==0 {16} else {35},trim:1}
+        5 => XRBrush {color:c[2],finish:18,trim:3}
+        6 => XRBrush {color:c[2],finish:13,trim:1}
+        _ => XRBrush {color:c[4],finish:if style%2==0 {6} else {15},trim:0}
+    }
+}
+
+test "props are finite and every tool on the tray has geometry" {
+    let k=Kit {}
+    k.make()
+    for item in [TRAY,HOUSE,BOOK,HAMMER,ROLLER,TAPE,TABLET,FIGURE,UNDO,REDO,SUNARC,SUN,KEYRING,BELL,RACK,PALETTE,CARD_SIGN,TOAST_SIGN] {
+        let n=0u32
+        for v in k.parts {
+            if v.id==item {n+=1}
+            assert std.f32.is_finite(v.center.length()) && v.size.x>0.0
+        }
+        assert n>0
+    }
+}

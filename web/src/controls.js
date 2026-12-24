@@ -325,7 +325,7 @@ export class Controls {
   }
   walk(right,forward,dt){
     const a=this.app,c=this.camera
-    const speed=Math.max(1.35,a.prefs.speed)*(this.keys.has('ShiftLeft')?1.73:1)*dt
+    const speed=Math.max(1.35,a.prefs.pace)*(this.keys.has('ShiftLeft')?1.73:1)*dt
     const sx=speed/(Math.max(1,Math.hypot(right,forward)))
     const x=sx*(right*Math.cos(c.yaw)+forward*Math.sin(c.yaw)),z=sx*(right*Math.sin(c.yaw)-forward*Math.cos(c.yaw))
     if(c.orbit){c.center[0]+=x*3;c.center[2]+=z*3;return}

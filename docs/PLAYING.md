@@ -4,6 +4,12 @@
 
 On your first visit, you have the keys to a furnished Villa Aurelia in Creative. Play now returns to your latest project on this device. Start a new project from the upper left, the studio menu or the project title. Each project has its own save. Use the title to change projects and view your portfolio.
 
+## Your first day in the headset
+
+The first time you press **Enter XR**, **Start with the tutorial** is ticked. It hands you the keys to one tired room and teaches one thing at a time: set your height and reach, move and turn a chair, walk, knock out an old chest, paint a wall, place something from the catalogue, bring on the evening, light a lamp and see it all in miniature. Each step waits until you have done it. An arrow points at what you need, even when it is behind you. It takes about five minutes and your other projects stay as they were.
+
+Tap **Skip tutorial** twice to leave. Replay it from **Studio → Help** on the tablet, or tick the box again before entering. In mixed reality the lesson leaves out the steps about walls, floors and daylight.
+
 ## Your first commission
 
 1. Choose **New project → Career**. Begin with Willow Cottage or any unlocked property. Read the offer. Shuffle to try a different floor plan, client or style.
@@ -38,19 +44,19 @@ One workday is eight simulated work hours. There is no real-time countdown. Labo
 
 | Task | Desktop or touch | Headset |
 | --- | --- | --- |
-| Look | Drag empty space or drag with the right mouse button | Turn your head or use the right stick |
-| Move | WASD, touch stick, floor click or teleport tool | Aim at the floor and select. Enable left-stick walking in Comfort if desired |
+| Look | Drag empty space or drag with the right mouse button | Turn your head, use the right stick or lean a raised thumb |
+| Move | WASD, touch stick, floor click or teleport tool | Left stick. Click it to hurry. Swing both arms with bare hands, or aim at the floor and select |
 | Inspect | Select a piece or use Build → inventory | Trigger, pinch or Inventory |
-| Move a piece | Drag in 3D or on the plan | Aim and hold the trigger or pinch. Grip nearby objects directly |
-| Turn a piece | R, Shift R, numeric angle or rotation buttons | Twist the grabbing hand, use its stick or use the Piece menu |
+| Move a piece | Drag in 3D or on the plan | Aim and hold the trigger or pinch. Grip nearby objects directly. The other stick still walks |
+| Turn a piece | R, Shift R, numeric angle or rotation buttons | Turn your wrist, use the stick of that hand or use the Piece page |
 | Scale | Exact dimensions or ±10% | Two-hand grab or Precision |
 | Group | Select the link icon and another piece | Piece → Link pieces |
-| Undo and redo | Ctrl or Command Z, add Shift to redo | Menu controls or right primary button for undo |
-| Switch scale | 1 Walk, 2 Room, 3 House, 4 Plan | Left primary button or Life size and Dollhouse |
-| Recenter | C | Recenter |
-| Measure | M, then choose two points | Measure, then point and select twice |
+| Undo and redo | Ctrl or Command Z, add Shift to redo | The two round buttons on the tray, or A for undo |
+| Switch scale | 1 Walk, 2 Room, 3 House, 4 Plan | The little house on the tray, or X |
+| Recenter | C | Tablet → Recenter |
+| Measure | M, then choose two points | Take the tape, then point and select twice |
 | Snap | G, Magnet or Settings | Comfort → Snap |
-| Open and close tools | F opens Furnish. Escape closes panels | B, Y, the floating Menu tab or supported palm gesture |
+| Open and close tools | F opens Furnish. Escape closes panels | Take the tablet or the red catalogue. B, Y or an open palm puts the tray away and brings it back |
 | Photograph | P or Photo studio in the menu | Studio → Photo |
 | Save | Ctrl or Command S, or Save now | Studio → Save |
 
@@ -122,7 +128,31 @@ A flip takes one eighth of the acquisition price as a deposit. At sale, the stud
 
 ## Working in XR
 
-Begin seated in a clear area. Adjust seat lift, reach, snap or smooth turning, and menu scale from Comfort. Leave locomotion on Teleport only if preferred. Use the room selector, ray interactions, model controls and virtual menu to work from one position. Grip the menu to move it. When hidden, the Menu tab follows your view.
+Begin in a clear area, seated or standing. Most of the work happens with your hands. The tablet keeps the lists, numbers and saves.
+
+### The tray
+
+A tray follows you at your lap. Reach for a thing and pull the trigger or pinch, or point at it from further away.
+
+- **Little house** switches between life size and a dollhouse in front of you. In the dollhouse, pick up the brass figure and drop it in a room to stand there.
+- **Catalogue** opens two shelves of furniture samples. Take one, point at the floor and let go. The arrows change category, page and style. Let go away from the room to put the sample back.
+- **Hammer** removes furniture. Four blows on a wall open a doorway to the next room, or a window on an outside wall.
+- **Roller** brings up a palette over your other hand. Dip it in a well, then sweep over a wall, floor or ceiling, either touching or from a distance. Cover about half and the rest fills in. A click of the free hand turns to the next collection of colors.
+- **Tape** measures between two points.
+- **Tablet** opens the full studio: briefs, exact dimensions, projects, photos and Comfort. Tap it with a finger or point. Grip it to move it.
+- **Sun** slides along its arc to change the time of day.
+
+Tap a lamp or a fireplace to switch it on or off. Squeeze to put a tool back.
+
+### Getting around
+
+The left stick walks where you look and slides along walls and furniture. The right stick turns. Doorways lead through the whole house, and you can carry a chair along with the other hand. With a single controller, its stick does both. With bare hands, let both arms swing as if you were walking, or raise a thumb and lean it to turn. Pointing at the floor and selecting always jumps there.
+
+The edges of the view darken a little while it slides, which helps against motion sickness. **Comfort → Walking** sets the speed or leaves only teleporting. **View while walking** turns the edges off. **Turning** offers 30°, 45° or smooth.
+
+### Make it fit
+
+**Comfort → Eye height** sets how high you stand in the room, from 0.6 to 2.4 m. On **Auto**, a seated player gets a standing view of 1.55 m and a standing player keeps their real height. Sit down or stand up at any time and the view adjusts after a moment. **Arm reach** carries your hands up to two and a half times further than your arms go, starting beyond the elbow so close work stays exact. **Pointer length** is the range of the ray. The tutorial asks for the first two, and the same choices are under **Settings** on the desktop.
 
 ### Mixed reality
 

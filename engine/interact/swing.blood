@@ -114,6 +114,8 @@ pub struct Swing {
     priv pace: f32 = 0.0
 }
 
+pub fn Swing.new() -> Swing { Swing {} }
+
 /// Reads one frame and returns the speed to move at along `yaw`. `size` is how big the person's hands
 /// are next to an adult's.
 pub fn Swing.step(mut s: Swing, run: Run, arms: [Arm; 2], head: bxr.input.Pose, size: f32, dt: f32) -> f32 {

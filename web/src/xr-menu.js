@@ -1,3 +1,4 @@
+import { IN_HANDS, HAND_AIM, HAND_STRIDE } from '../../host/abi.js'
 import { categories, families, roles, styles, forms, finishes, sku, unpack } from '../../content/catalog.mjs'
 import { modes, clients, properties } from '../../content/world.mjs'
 import { competition } from '../../content/spotlight.mjs'
@@ -13,18 +14,21 @@ import { clamp } from './camera.js'
 import { openOpening, closeOpening, installOpening, prepareOpening, updateOpening, limits, adjustable, glazed } from './openings.js'
 import { directions, spacing, references, allowed, align } from './spacing.js'
 import {tryScheme,changeScheme,closeScheme,openScheme,applyScheme,sources,channels,schemeSamples,groups} from './scheme.js'
+import { Signs } from './signs.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
 const wrap=(n,count)=>(n%count+count)%count
 const hue=['Main','Accent','Hardware']
 const keys=['color','accent','metal']
-const tools=['Select','Roller','Measure','Teleport','Place','Surface preview','Eyedropper']
 const otherColors=[0xede7dc,0x7d233b,0x2c382b,0x426d82,0xc88642,0x202022]
 const views={0:'Walk',3:'Dollhouse',4:'Mixed reality'}
 const gridSteps=[0,0.01,0.05,0.1,0.25]
 const range=(n,k,step,min,max)=>clamp(Math.round((n+k*step)*1000)/1000,min,max)
+const rounded=m=>Math.round(m*100)/100
 const area=r=>r.w.toFixed(1)+' × '+r.d.toFixed(1)+' m'
+
+export const startLesson=a=>a.start({lesson:true,name:'My first studio'})
 
 /** Canvas is uploaded to Blood XR only when its content changes. Every button has the
  * same bounds for painting and selecting. No DOM overlay or keyboard is required. */
@@ -41,8 +45,12 @@ export class XRMenu {
     this.ctx=this.canvas.getContext('2d',{alpha:false})
     this.page='home'
     this.view=ar?4:0
-    this.visible=true
+    this.visible=false
     this.tool=0
+    this.signs=new Signs(this)
+    this.aimAt=IN_HANDS+HAND_AIM
+    this.handStride=HAND_STRIDE
+    this.painted=0
     this.targets=[]
     this.tip=''
     this.expires=0
@@ -68,7 +76,7 @@ export class XRMenu {
   }
   preferences(){
     const {a}=this,{prefs:p,brush:b}=a
-    a.g.command('comfort',p.reach,p.turn,p.speed,p.lift,p.snap,+p.align,this.tool,b.color,b.finish,b.trim,p.xrScale)
+    a.g.command('comfort',p.reach,p.turn,p.pace,p.eye,p.snap,+p.align,this.tool,b.color,b.finish,b.trim,p.xrScale,+!!p.quickPaint,p.arm,+!p.edges)
     this.refresh()
   }
   projectChanged(concept=false) {
@@ -85,6 +93,8 @@ export class XRMenu {
     this.tip=text
     this.error=type==='error'
     this.expires=performance.now()+3300
+    this.urgent=true
+    if(!this.visible)this.a.g.command('xr',23,1)
     this.refresh()
   }
   beginWorkshop(installed=false){
@@ -118,15 +128,25 @@ export class XRMenu {
     if(tool===4)this.call(16)
     else if(hide)this.call(2,0)
   }
+  /** Bits the simulation packs into every frame, so nothing has to be polled. */
+  read(out){
+    const bits=out[26]
+    return {view:bits&15,visible:!!(bits&16),tool:bits>>>8&15,tray:!!(bits&4096),step:bits>>>16&15,on:!!(bits&1<<20),
+      phase:bits>>>21&3,skip:!!(bits&1<<23),hands:!!(bits&1<<24),shelf:!!(bits&1<<25),distance:out[29]/1000}
+  }
   frame(out,now){
-    const state=out[26],event=out[21],view=state&15,visible=!!(state&16)
+    const state=this.read(out),event=out[21],{view,visible}=state
     const a=this.a
+    this.tool=state.tool
     if(this.visible!==visible||view!==this.view){
       this.visible=visible
       this.view=view
+      this.urgent=true
+      if(visible)a.g.command('xr',23,0)
       this.refresh()
     }
     if(event){
+      this.urgent=true
       const result=out[28],x=out[22],y=out[23]
       if(event===1){
         const hit=this.targets.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
@@ -137,25 +157,37 @@ export class XRMenu {
           this.refresh()
         }
       }else{
-        if(result)a.fail(result)
-        if(event===12&&!result){
+        if(result&&!(event===8&&result===11))a.fail(result)
+        if(event===8&&result===11)this.notice('It already has this finish')
+        if((event===12||event===20)&&!result){
           a.brush={...a.brush,color:x,finish:y&255,trim:y>>>8}
-          this.tool=0
-          this.preferences()
-          this.go('surface')
-          this.notice(finishes[a.brush.finish]+' sampled')
+          if(event===12){
+            this.tool=0
+            this.preferences()
+            this.go('surface')
+            this.notice(finishes[a.brush.finish]+' sampled')
+          }
         }
         if(event===11&&!result){a.sound.play('paint');this.notice('Surface preview only','ok')}
         if(event===6){
           this.distance=out[29]/1000
           this.measuring=!this.measuring
-          this.notice(this.measuring?'Pick second point':length(this.distance,a.prefs))
+          if(!this.measuring)this.notice(length(this.distance,a.prefs))
         }
-        if(event===2||event===8){
-          if(!result)a.sync(event===2?'move':'paint')
+        const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening'}[event]
+        if(edit){
+          if(!result)a.sync(edit)
           else a.read()
           if(this.tool===4&&!result)this.tool=0
+          if(event===18&&!result)this.go('inspect')
+          if(event===19&&!result&&this.page==='inspect')this.go('home')
         }
+        if(event===21){
+          a.g.command('xr',26)
+          a.prefs.eye=rounded(a.g.args[0]);a.prefs.arm=rounded(a.g.args[1])
+          a.savePrefs()
+        }
+        if(event===15){a.scene.time=a.g.status().time;a.save(false)}
         if(event===3||event===7||event===9||event===10){
           a.status=a.g.status()
           if(event===3)this.go('inspect')
@@ -165,10 +197,32 @@ export class XRMenu {
         this.refresh()
       }
     }
-    if(this.tip&&performance.now()>this.expires){this.tip='';this.refresh()}
+    this.follow(state)
+    if(this.tip&&performance.now()>this.expires){this.tip='';this.urgent=true;a.g.command('xr',23,0);this.refresh()}
     if(this.planes!==out[31]){this.planes=out[31];if(this.page==='mixed')this.refresh()}
     if((this.page==='comfort'||this.page==='mixed')&&this.visible&&now>=this.readyAt){this.readyAt=now+950;this.refresh()}
     if(this.changed)this.paint()
+    this.signs.frame(state,now)
+  }
+  /** The lesson runs in the simulation. This remembers that it was finished or skipped. */
+  follow(state){
+    const {a}=this
+    if(state.on){
+      if(this.lessonStep!==state.step)this.urgent=true
+      this.lessonStep=state.step
+    }else if(this.lessonStep!==undefined){
+      this.lessonStep=undefined
+      this.signs.card(state,0)
+      this.signs.dirty=true
+      this.urgent=true
+      a.prefs.lesson=true
+      a.scene.time=a.g.status().time
+      a.read()
+      a.save()
+      a.savePrefs()
+      this.go(state.step===14?'graduate':'home')
+      if(state.step!==14)this.notice('Tutorial skipped. Find it again under Help.')
+    }
   }
   box(x,y,w,h,fill,r=16){
     const c=this.ctx
@@ -252,13 +306,8 @@ export class XRMenu {
     this.changed=false
     this.targets=[]
     const {a,ctx:c}=this,r=a.viewRoom
-    if(!this.visible){
-      c.save()
-      c.scale(1,2.48)
-      this.box(0,0,1024,291,this.error&&this.tip?'#942c35':wine,0)
-      this.text(this.tip||((this.tool?tools[this.tool]+'   ·   ':'')+'Menu'),512,145,80,paper,'center',950)
-      c.restore()
-    }else{
+    if(!this.visible)return
+    {
       this.box(0,0,1024,720,paper,0)
       this.box(0,0,1024,92,ink,0)
       this.text(a.name,31,37,43,paper,'left',465,'Instrument, serif',400)
@@ -266,7 +315,7 @@ export class XRMenu {
       const editor=this.bench||this.mood
       this.button(520,14,135,63,'Undo',()=>editor?editor.history():a.op('undo'),false,editor?!editor.past.length:!a.status.undo||!a.editable)
       this.button(665,14,135,63,'Redo',()=>editor?editor.history(true):a.op('redo'),false,editor?!editor.future.length:!a.status.redo||!a.editable)
-      this.button(810,14,182,63,'Hide menu',()=>this.call(2,0),true)
+      this.button(810,14,182,63,'Put away',()=>this.call(2,0),true)
       if(this.page==='confirm'){
         const {title,detail,yes,action}=this.dialog
         this.text(title,32,167,45,wine)
@@ -303,11 +352,32 @@ export class XRMenu {
     this.row(394,[['Smaller',()=>this.call(7,0.82)],['Larger',()=>this.call(7,1.22)],['Lower',()=>this.call(14,-0.09)],['Raise',()=>this.call(14,0.09)]])
     this.row(482,[['Room inventory',()=>this.go('inventory')],['Return to scale',()=>this.call(this.ar?5:3),true]])
   }
+  page_graduate(){
+    const {a}=this
+    this.text('Your studio is open',32,150,50,wine,'left',960,'Instrument, serif',400)
+    this.paragraph('You moved, tore down, painted, furnished and lit a room. That is the whole job. Everything you need stays on the tray in front of you.',217,955,35,3)
+    this.row(332,[['Meet your first client',()=>this.firstClient(),true]],86)
+    this.row(433,[['Keep decorating this room',()=>this.call(2,0)],['Visit a finished home',()=>a.start({mode:1,property:5,variant:1})]],80)
+    this.text('B or Y puts the tray away and brings it back. With bare hands, open a palm to your face.',34,569,23,grey)
+  }
+  firstClient(){
+    this.mode=0
+    const choices=propertiesFor(0)
+    this.address=Math.max(0,choices.findIndex(p=>!canStart(0,p,this.a.firm)))
+    this.style=choices[this.address].style
+    this.variant=0
+    this.seed=newSeed()
+    this.reviewOffer({mode:0,property:choices[this.address].id,style:this.style,variant:0,seed:this.seed})
+  }
   page_help(){
-    this.text('Design from your seat',32,146,42,wine)
-    const lines=['Trigger or pinch to select and drag. Twist to rotate.','Hold with two hands to resize. Grip a nearby piece to grab it.','Point at the floor to teleport in a full-size virtual room.','Squeeze the menu to move it. B or Y toggles the menu.','A undoes an edit. X switches between full size and miniature.','Use the room selector to visit any room without walking.']
-    lines.forEach((s,i)=>this.text(s,32,212+50*i,26,ink))
-    this.row(529,[['Comfort settings',()=>this.go('comfort')],['Back to studio',()=>this.go('home'),true]])
+    this.text('Your hands do the work',32,142,42,wine)
+    const lines=['Left stick walks, right stick turns. Click the left stick to hurry. Bare hands: swing your arms.',
+      'Take a tool from the tray. Squeeze to put it back.','Point at furniture and hold to carry it. Turn your wrist to rotate it.',
+      'Hold a piece with both hands to resize it. Tap a lamp to switch it.','Dip the roller in the palette. Your free hand flips through collections.',
+      'Swing the hammer at furniture to remove it, or at a wall to open it up.',
+      'Little house: see the whole home. Set the brass figure in a room to go there.','B, Y or an open palm hides the tray. A undoes. X shrinks the house.']
+    lines.forEach((s,i)=>this.text(s,32,199+43*i,25,ink))
+    this.row(529,[['Replay the tutorial',()=>startLesson(this.a),true],['Comfort settings',()=>this.go('comfort')],['Back to studio',()=>this.go('home')]])
   }
   page_catalog(){
     const {a}=this,f=a.filter
@@ -822,19 +892,20 @@ export class XRMenu {
     a.prefs[key]=value
     if(key==='sound'||key==='ambient')a.sound.update()
     this.preferences()
-    if(key==='lift')this.call(1)
     if(key==='xrScale')this.call(9)
     a.savePrefs()
   }
   page_comfort(){
     const {a,quality}=this,p=a.prefs
     const step=(key,values)=>this.choose(p[key],values,v=>this.setting(key,v))
-    this.pair(107,['Turning',p.turn?p.turn+'°':'Smooth',step('turn',[30,45,0])],['Locomotion',p.speed?p.speed+' m/s':'Teleport only',step('speed',[0,0.85,1.6,2.3])])
-    this.pair(201,['Reach',p.reach+' m',k=>this.setting('reach',range(p.reach,k,2,2,30))],['Seat lift',p.lift+' m',k=>this.setting('lift',range(p.lift,k,0.05,-0.2,0.6))])
-    this.pair(295,['Snap',p.snap?p.snap*100+' cm':'Free',step('snap',gridSteps)],['Panel size',Math.round(p.xrScale*100)+'%',k=>this.setting('xrScale',range(p.xrScale,k,0.05,0.75,1.3))])
-    this.row(392,[['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Ambience',()=>this.setting('ambient',!p.ambient),p.ambient],['Center menu',()=>this.call(9)]])
-    this.text(Math.round(quality.fps)+' FPS    ·    '+(this.xr.refreshHz?Math.round(this.xr.refreshHz)+' Hz':'Auto refresh')+'    ·    '+Math.round(quality.scale*100)+'% resolution',33,517,28,wine)
-    this.text('Set seat lift to zero when standing. Menu grip repositions the panel.',33,573,25,grey)
+    a.g.command('xr',26)
+    const eye=a.g.args[2]
+    this.pair(102,['Turning',p.turn?'Snap '+p.turn+'°':'Smooth',step('turn',[30,45,0])],['Walking',p.pace?p.pace+' m/s':'Teleport only',step('pace',[0,0.9,1.4,2,2.8])])
+    this.pair(193,['Eye height',(p.eye?'':'Auto  ·  ')+length(p.eye||eye,p),k=>this.setting('eye',range(p.eye||Math.round(eye*20)/20,k,0.05,0.6,2.4))],['Arm reach',Math.round(p.arm*100)+'%',k=>this.setting('arm',range(p.arm,k,0.25,1,2.5))])
+    this.pair(284,['Pointer length',p.reach+' m',k=>this.setting('reach',range(p.reach,k,2,2,30))],['Snap',p.snap?p.snap*100+' cm':'Free',step('snap',gridSteps)])
+    this.pair(375,['Tablet size',Math.round(p.xrScale*100)+'%',k=>this.setting('xrScale',range(p.xrScale,k,0.05,0.75,1.3))],['View while walking',p.edges?'Soft edges':'Full',()=>this.setting('edges',!p.edges)])
+    this.row(466,[['Auto height',()=>this.setting('eye',0),!p.eye],['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Ambience',()=>this.setting('ambient',!p.ambient),p.ambient],['Quick paint',()=>this.setting('quickPaint',!p.quickPaint),!!p.quickPaint]],66)
+    this.text(Math.round(quality.fps)+' FPS    ·    '+(this.xr.refreshHz?Math.round(this.xr.refreshHz)+' Hz':'Auto refresh')+'    ·    '+Math.round(quality.scale*100)+'% resolution',33,560,26,wine)
   }
   page_mixed(){
     const {a}=this
@@ -843,7 +914,6 @@ export class XRMenu {
     this.text('Your room    ·    '+n+' mapped surfaces',32,140,36,wine)
     const fits=ok&&w>=2&&w<=18&&d>=2&&d<=18
     const measure=use=>{
-      const rounded=m=>Math.round(m*100)/100
       this.dimensions={width:use?rounded(w):4.5,depth:use?rounded(d):4,height:h&&use?rounded(h):2.7,role:0,anchor:use?id:0,inferred:!!(h&&use)}
       this.increment=0.1
       this.go('space')

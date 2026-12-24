@@ -1,0 +1,178 @@
+/// A hammer that does what hammers do. Pieces break in one to three hits. Four hits on a plain wall open it.
+namespace maison
+
+const CHIPS: u64 = 40
+
+@derive(Copy)
+struct Chip {
+    pos: math.Vec3 = math.Vec3.ZERO
+    vel: math.Vec3 = math.Vec3.ZERO
+    size: f32 = 0.0
+    color: u32 = 0
+    life: f32 = 0.0
+    turn: f32 = 0.0
+    scale: f32 = 1.0
+}
+
+struct Wreck {
+    id: u32 = 0
+    hits: u32 = 0
+    last: math.Vec3 = math.Vec3.ZERO
+    live: bool = false
+    rest: f32 = 0.0
+    nod: f32 = 0.0
+    seed: u32 = 1
+    chips: [Chip;40] = [Chip {};40]
+    next: u64 = 0
+    pieces: Vec<bxr.Entity> = []
+}
+
+fn Piece.toughness(v: Piece) -> u32 {
+    let size=v.w*v.h*v.d
+    if size>0.85 {3} else if size>0.16 {2} else {1}
+}
+
+fn Headset.debris(mut h: Headset,at: math.Vec3,color: u32,count: u64,size: f32,scale: f32) {
+    for i in 0..count {
+        h.wreck.seed+=1
+        let a=unit(h.wreck.seed)*2.0*PI
+        let b=unit(h.wreck.seed+7001)
+        let c=unit(h.wreck.seed+13007)
+        let toward=h.head.pos.sub(at).normalize_or_zero()
+        h.wreck.chips[h.wreck.next]=Chip {
+            pos:at,vel:xyz(std.f32.cos(a)*(0.4+b),1.1+1.7*c,std.f32.sin(a)*(0.4+b)).add(toward.scale(0.9)).scale(scale),
+            size:size*(0.4+0.9*b)*scale,color:lerp_color(color,if i%3==0 {0xf0e6d6} else {0x3a2c22},0.22*c),life:0.8+0.5*b,turn:a,scale
+        }
+        h.wreck.next=(h.wreck.next+1)%CHIPS
+    }
+}
+
+fn Headset.chips(mut h: Headset,mut w: bxr.World,dt: f32,floor: f32) {
+    if h.wreck.pieces.len()<CHIPS {return}
+    for i in 0..CHIPS {
+        let c=h.wreck.chips[i]
+        if c.life<=0.0 {continue}
+        c.life-=dt
+        c.vel.y-=8.6*dt*c.scale
+        c.pos=c.pos.add(c.vel.scale(dt))
+        if c.pos.y<floor+c.size*0.4 {
+            c.pos.y=floor+c.size*0.4
+            c.vel=xyz(c.vel.x*0.6,-c.vel.y*0.28,c.vel.z*0.6)
+        }
+        c.turn+=dt*(4.0+c.vel.length()*3.0)
+        h.wreck.chips[i]=c
+        let e=h.wreck.pieces[i]
+        let s=c.size*clamp(c.life*4.0,0.0,1.0)
+        w.set_shown(e,c.life>0.0)
+        if c.life<=0.0 {continue}
+        w.set_pos(e,c.pos)
+        w.set_rot(e,orientation(c.turn*57.0,c.turn*31.0,0.0))
+        w.set_scale(e,xyz(s,s*0.45,s*0.72))
+        w.set_color(e,tint(c.color))
+    }
+}
+
+fn Game.swing(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
+    g.xr.wreck.rest=std.f32.max(0.0,g.xr.wreck.rest-f.dt)
+    g.xr.wreck.nod=std.f32.max(0.0,g.xr.wreck.nod-f.dt)
+    let k=g.xr.tray.wield
+    if g.xr.tool!=HAMMERING || k>1 {g.xr.wreck.live=false; return false}
+    let a=g.xr.actors[k]
+    if !a.active {g.xr.wreck.live=false; return false}
+    let head=tool_pose(a).point(xyz(0.0,0.0,-STRIKE))
+    let last=g.xr.wreck.last
+    let ready=g.xr.wreck.live && g.xr.wreck.rest==0.0
+    g.xr.wreck.last=head
+    g.xr.wreck.live=true
+    let cursor=g.xr.cursor[k]
+    if !ready || cursor.panel || g.xr.tray.hot[k].item!=0 {return false}
+    if a.select.down {
+        g.xr.wreck.nod=0.16
+        if cursor.id!=0 {g.strike(mut w,k,cursor.id,cursor.target); return true}
+        g.xr.sound(mut w,bxr.abi.SND_WHOOSH,head,0.4)
+        return true
+    }
+    let path=head.sub(last)
+    let speed=path.length()/std.f32.max(f.dt,0.004)
+    if speed<1.15 || path.length()>0.9 {return false}
+    // The head sweeps a short segment every frame. Test both what it entered and what it crossed.
+    let id=g.near_piece(head)
+    let at=head
+    if w.pick(last,path.normalize_or_zero(),path.length()+0.07) is .Some(hit) {
+        let i=hit.entity.slot.to_u64()
+        if i<g.drawing.owners.len() && g.drawing.owners[i]!=0 {
+            id=g.drawing.owners[i]
+            at=last.add(path.normalize_or_zero().scale(hit.distance))
+        }
+    }
+    if id!=0 && !(id>=SURFACE_ID && (id-SURFACE_ID)%8>=4) {
+        g.strike(mut w,k,id,at)
+        return true
+    }
+    // A flick of the wrist reaches what the arm cannot from a chair.
+    if a.angular_vel.length()>7.5 && cursor.id!=0 && cursor.id<SURFACE_ID && cursor.length<4.0 {
+        g.strike(mut w,k,cursor.id,cursor.target)
+        return true
+    }
+    false
+}
+
+fn Game.strike(mut g: Game,mut w: bxr.World,k: u64,id: u32,at: math.Vec3) {
+    let scale=if g.view==3 {std.f32.max(0.16,g.mini*1.6)} else {1.0f32}
+    g.xr.wreck.rest=0.24
+    let wall=id>=SURFACE_ID
+    let side=if wall {(id-SURFACE_ID)%8} else {0}
+    if wall && side>=4 {return}
+    let hall=g.lesson_on() && id!=g.xr.lesson.junk
+    let color=0xe8ddcbu32
+    let need=4u32
+    let code=if g.plan.complete || g.before || g.plan.mode==SHOWCASE {SEALED} else {0u32}
+    if !wall {
+        let .Some(v)=g.plan.find_piece(id) else {return}
+        color=v.color
+        need=v.toughness()
+        if code==0 && (hall || g.plan.preserve(v)) {code=LOCKED}
+    } else if code==0 {
+        let r=g.plan.rooms[((id-SURFACE_ID)/8).to_u64()]
+        color=r.sides[side.to_u64()].color
+        if hall || r.sides[side.to_u64()].opening!=0 {code=UNCHANGED}
+    }
+    w.haptic(k.to_u32(),0.95,46.0)
+    g.xr.sound(mut w,bxr.abi.SND_IMPACT,at,0.95,if wall {0.7} else {1.0})
+    if code!=0 {
+        g.xr.debris(at,color,3,0.014,scale)
+        if !hall {g.xr.message(19,k,code)}
+        return
+    }
+    if g.xr.wreck.id!=id {g.xr.wreck.id=id;g.xr.wreck.hits=0}
+    g.xr.wreck.hits+=1
+    g.xr.debris(at,color,if g.xr.wreck.hits>=need {26} else {9},if g.xr.wreck.hits>=need {0.075} else {0.034},scale)
+    if g.xr.wreck.hits<need {return}
+    g.xr.wreck.id=0
+    g.xr.wreck.hits=0
+    if wall {code=g.break_wall(id,g.model_point(at))}
+    else {
+        let _=g.select_id(id)
+        code=g.edit(12,[0.0f32;16])
+    }
+    g.xr.sound(mut w,if code==0 {SND_CRUMBLE} else {bxr.abi.SND_FAIL},at,0.9)
+    g.xr.message(19,k,code)
+}
+
+/// A shared wall gets a doorway where it was struck, an outside wall gets a window.
+fn Game.break_wall(mut g: Game,id: u32,p: math.Vec3) -> u32 {
+    let room=(id-SURFACE_ID)/8
+    let side=(id-SURFACE_ID)%8
+    g.enter_room(room+1)
+    let r=g.plan.rooms[room.to_u64()]
+    let shared=g.plan.neighbor(room.to_u64(),side) is .Some(_)
+    let q=r.standard(side.to_u64(),if shared {1} else {5})
+    if !shared {q.span=std.f32.min(q.span,1.9)}
+    let width=r.wall_width(side.to_u64())
+    let local=surface_pose(r,side)
+    let x=local.rot.conjugate().mul_vec3(p.sub(local.pos)).x
+    let room_left=std.f32.max(0.0,(width-0.25-q.span)*0.5)
+    q.offset=round_to(clamp(x,-room_left,room_left),0.05)
+    if q.offset.abs()>room_left {q.offset=0.0}
+    g.edit(21,[side.to_f32(),if shared {1.0} else {5.0},q.span,q.offset,q.sill,q.head])
+}

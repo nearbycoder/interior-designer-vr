@@ -8,19 +8,35 @@ const module=await WebAssembly.compile(readFileSync(new URL('../.build/maison.wa
 async function ready(){
   const g=await Studio.load(module)
   g.command('begin',1,1,0,2,2,99)
-  g.command('comfort',12,30,1.6,0.19,0.05,1,0,0x123456,0,1,1)
+  g.command('comfort',12,30,1.6,0,0.05,1,0,0x123456,0,1,1)
   return g
 }
-test('a seated controller hits the middle of the panel and a single trigger produces one action',async()=>{
+test('the tablet stays away until it is asked for, then answers to a ray and to a finger',async()=>{
   const g=await ready()
   const frame=rig(g)
-  const hand={yaw:0.4224,pitch:-0.0675}
+  // Straight at the middle of the glass from the position of the head.
+  const hand={yaw:Math.atan2(0.17,0.545),pitch:-Math.atan2(0.145,Math.hypot(0.17,0.545))}
   for(let i=0;i<4;i++)frame([hand])
+  assert.equal(frame([hand])[26]&16,0)
+  g.command('xr',2,1)
+  for(let i=0;i<3;i++)frame([hand])
   const out=frame([{...hand,trigger:1}])
   assert.equal(out[21],1)
   assert.ok(Math.abs(out[22]-512)<5 && Math.abs(out[23]-360)<5)
   assert.equal(frame([{...hand,trigger:1}])[21],0)
-  assert.equal(out[2],1)
+  frame([hand])
+  // The same spot, touched. No button is pressed. One touch is one action.
+  const near=d=>({x:-0.17+Math.sin(17*Math.PI/180)*Math.cos(15*Math.PI/180)*d,y:1.33-0.145+Math.sin(15*Math.PI/180)*d,z:-0.545+Math.cos(17*Math.PI/180)*Math.cos(15*Math.PI/180)*d})
+  // Aim is steadied, so give each position a few frames.
+  const settle=d=>Array.from({length:9},()=>frame([near(d)])).filter(out=>out[21])
+  assert.equal(settle(0.04).length,0)
+  const touch=settle(-0.003)
+  assert.deepEqual(touch.map(out=>out[21]),[1])
+  assert.ok(Math.abs(touch[0][22]-512)<20&&Math.abs(touch[0][23]-360)<20)
+  assert.equal(settle(-0.008).length,0)
+  assert.equal(settle(0.012).length,0)
+  settle(0.03)
+  assert.equal(settle(0).length,1)
   frame([hand])
   const toggle=frame([{...hand,extra:abi.BTN_SECONDARY}])
   assert.equal(toggle[21],5)

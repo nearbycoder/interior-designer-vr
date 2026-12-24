@@ -327,6 +327,9 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   if(mode>0. && mode<4.) window=1.01;
   vec3 indirect=mix(e_below.rgb,e_above.rgb,0.5+n.y*0.44)*window*0.808;
   indirect+=vec3(0.209,0.117,0.066)*day*max(0.,0.62-n.y*0.28);
+  // Things in the player's hands, and a model on the table, never disappear into the dark.
+  if(m_params.y>0.) indirect=max(indirect,vec3(0.47,0.42,0.37)*m_params.y);
+  if(mode==3.) indirect=max(indirect,vec3(0.21,0.21,0.25));
   vec3 brdf=mix(vec3(0.033),albedo,metal);
   vec3 h=normalize(v+sun);
   float nh=max(dot(n,h),0.0);

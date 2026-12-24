@@ -300,6 +300,10 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
     if op==53 { return g.tripod(mut a) }
     if op>=50 && op<=52 { return g.navigate(op,mut a) }
     if op==60 { g.xr.settings(a); return 0 }
+    if op==62 {
+        if a[0]>0.0 {g.begin_lesson()} else if g.xr.lesson.on {g.end_lesson(mut w,SKIPPED)}
+        return 0
+    }
     if op==61 { return g.xr_action(mut w,mut a) }
     if op == 40 {
         let status = g.settle()
