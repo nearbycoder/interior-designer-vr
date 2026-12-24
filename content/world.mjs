@@ -51,8 +51,8 @@ export const clients = [
 ].map(([name,role,brief,title],id)=>({id,name,role,brief,title}))
 
 export const projects = [
- {property:5, art:'hero', style:4, title:'Villa Aurelia',location:'Lake Como, Italy', room:'Lakeside salon', spots:[[75,64,32],[67,23,18],[52,76,2]]},
- {property:4, art:'paris',style:5,title:'Maison Rivoli',location:'Paris, France',room:'The marble kitchen',spots:[[62,68,22],[76,31,7],[43,82,35]]},
- {property:18,art:'kyoto',style:3,title:'Moss House',location:'Kyoto, Japan',room:'Garden suite',spots:[[68,67,12],[73,26,7],[48,79,4]]},
- {property:3,art:'newyork',style:9,title:'The Meridian',location:'New York, NY',room:'City dining room',spots:[[67,67,10],[68,23,18],[81,77,11]]}
+ {property:5, art:'hero', style:4, title:'Villa Aurelia',location:'Lake Como, Italy', room:'Lakeside salon', spots:[[82,69,32],[68,24,18],[54,77,2]]},
+ {property:4, art:'paris',style:5,title:'Maison Rivoli',location:'Paris, France',room:'The marble kitchen',spots:[[74,72,22],[67,19,7],[48,80,35]]},
+ {property:18,art:'kyoto',style:3,title:'Moss House',location:'Kyoto, Japan',room:'Garden suite',spots:[[66,71,12],[65,22,7],[50,84,4]]},
+ {property:3,art:'newyork',style:9,title:'The Meridian',location:'New York, NY',room:'City dining room',spots:[[73,62,10],[69,19,18],[85,77,11]]}
 ]

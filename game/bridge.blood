@@ -108,6 +108,8 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         a[6] = if g.before { 1.0 } else { 0.0 }
         a[7] = if g.preview { g.invalid.to_f32()+1.0 } else { 0.0 }
         a[8] = g.time
+        a[9] = g.cut.to_f32()
+        a[10] = g.xr.tool.to_f32()
         return 0
     }
     if op == 1 {

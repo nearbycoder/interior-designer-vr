@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import {readFileSync,statSync,readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {families,styles,forms} from '../content/catalog.mjs'
+import {properties,projects} from '../content/world.mjs'
+
+const check=(name,min=0)=>assert.ok(statSync('dist/'+name).size>min,name+' is empty')
+const html=readFileSync('dist/index.html','utf8')
+assert.ok(!html.includes('<!--symbols-->')&&html.includes('id="i-mark"'))
+for(const name of ['app.js','app.css','maison.wasm'])check(name,500)
+check('icon.svg',120)
+for(const p of properties){
+  check('assets/rooms/'+p.id+'.webp',5000)
+  check('assets/art/'+p.view+'.webp',5000)
+}
+for(const p of projects){
+  check('assets/art/'+p.art+'.webp',5000)
+  check('assets/rooms/before-'+p.property+'.webp',5000)
+}
+for(const track of ['paint','place','select','ambience','reveal'])check('assets/audio/'+track+'.mp3',1000)
+for(const size of ['','-mobile'])check('assets/film/rooms'+size+'.mp4',500000)
+for(let i=0;i<styles.length;i++)for(let j=0;j<forms.length;j++)check('assets/catalog/'+i+'-'+j+'.webp',2000)
+for(const name of ['instrument','italic','manrope','cormorant'])check('assets/fonts/'+name+'.woff2',1000)
+const source=readFileSync('dist/maison.wasm')
+const module=await WebAssembly.compile(source)
+const exports=WebAssembly.Module.exports(module).map(e=>e.name)
+for(const name of ['bxr_frame','bxr_studio','bxr_write','bxr_read'])assert.ok(exports.includes(name))
+assert.deepEqual(WebAssembly.Module.imports(module),[])
+const paths=readdirSync('dist',{recursive:true}).map(p=>join('dist',p))
+assert.ok(!paths.some(p=>p.endsWith('.map')||p.includes('/.env')||p.endsWith('.so')))
+console.log('Verified',paths.length,'paths,',source.length,'bytes of Blood WebAssembly,',families.length*forms.length*styles.length,'catalog entries.')

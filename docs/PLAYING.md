@@ -1,0 +1,90 @@
+# Playing Interior Designer VR
+
+[Open the studio](https://nearbycoder.github.io/interior-designer-vr/#play) in a modern WebGL 2 browser. For an immersive session, use a supported headset browser and press **Enter XR**. A secure origin is required for WebXR.
+
+On your first visit, you have the keys to a furnished Villa Aurelia in Creative. Play now returns to your latest project on this device. Start a new project from the upper left, the studio menu or the project title. Each project has its own save. Use the title to change projects and view your portfolio.
+
+## Your first commission
+
+1. Choose **New project → Career**. Begin with Willow Cottage or any unlocked property. Read the offer. Shuffle to try a different floor plan, client or style.
+2. Accept the brief. Check the inspiration picture, palette, requests and remaining funds. Each request opens the relevant catalog section.
+3. Use **Room** to rotate a cutaway. Select an old piece to reuse, refinish or remove it. **Build** lists every piece, including those hidden behind others.
+4. Open **Finishes**, choose a surface and a sample, then press **Apply finish**. Use **Roller** to apply the same sample to multiple surfaces or pieces. Use **All walls** to work around a room in one step.
+5. Choose **Furnish**. Change the collection or silhouette, select a piece and drag it into position. New and refinished items count toward client requests. Lights have to be on.
+6. Switch to **Walk**. Check traffic paths and sightlines. Set the sun to Night and check the lamp temperatures. Use **Before** to see the original property.
+7. Check the score breakdown from the brief. Presenting or selling closes the project. The studio keeps its final state and a record of the outcome. Use **Remix design** to keep editing a separate Creative copy.
+
+One workday is eight simulated work hours. There is no real-time countdown. Labor accrues with work, so looking around, taking photographs and thinking about materials cost no time. A late finish reduces the score. The budget is a hard spending limit. Removing a purchase frees the associated item spend. Undo and redo carry both the job ledger and the design together. Project history lasts until you switch projects, reload or close the job.
+
+## Ways to play
+
+| Mode | What to do |
+| --- | --- |
+| Career | Earn fees and reputation from increasingly valuable contracts. |
+| Creative | Pick any property, furniture and finish. Start furnished, empty or in need of work. |
+| House Flipper | Buy with a deposit. Weigh your valuation against acquisition and renovation costs, then sell. |
+| Luxury Designer | Work with ambitious briefs on the most expensive homes. |
+| Design Challenges | Complete a single-room brief within tight limits. |
+| Dream Home Builder | Start from an empty room and extend it in four directions. |
+| Room Makeover | Tackle a short list of requests in one space. |
+| Commercial Design | Take on a café, hotel, restaurant, retail space or office. |
+| Daily Design Challenge | Play the same seeded job as everyone else. A new one begins at midnight UTC. |
+| Relaxation | Experiment freely without scoring, deadlines or bills. |
+| Showcase | Explore staged spaces. Photograph them, take a guided tour or edit a copy. |
+
+## Controls
+
+| Task | Desktop or touch | Headset |
+| --- | --- | --- |
+| Look | Drag empty space or drag with the right mouse button | Turn your head or use the right stick |
+| Move | WASD, touch stick, floor click or teleport tool | Aim at the floor and select. Enable left-stick walking in Comfort if desired |
+| Inspect | Select a piece or use Build → inventory | Trigger, pinch or Inventory |
+| Move a piece | Drag in 3D or on the plan | Aim and hold the trigger or pinch. Grip nearby objects directly |
+| Turn a piece | R, Shift R, numeric angle or rotation buttons | Twist the grabbing hand, use its stick or use the Piece menu |
+| Scale | Exact dimensions or ±10% | Two-hand grab or Precision |
+| Group | Select the link icon and another piece | Piece → Link pieces |
+| Undo and redo | Ctrl or Command Z, add Shift to redo | Menu controls or right primary button for undo |
+| Switch scale | 1 Walk, 2 Room, 3 House, 4 Plan | Left primary button or Life size and Dollhouse |
+| Recenter | C | Recenter |
+| Measure | M, then choose two points | Measure, then point and select twice |
+| Snap | G, Magnet or Settings | Comfort → Snap |
+| Open and close tools | F opens Furnish. Escape closes panels | B, Y, the floating Menu tab or supported palm gesture |
+| Photograph | P or Photo studio in the menu | Studio → Photo |
+| Save | Ctrl or Command S, or Save now | Studio → Save |
+
+Use Shift and drag to pan a model. Scroll or pinch to zoom. Shift and arrow keys nudge a selected piece. H shows the controls. The editor accepts metric coordinates even when readouts use feet and inches. Across and Depth are measured from the middle of the current room. Positive X goes east and positive Z goes south. Elevations start at the floor.
+
+## Buildings and furniture
+
+Rooms are rectangular modules. The Plan view shows clear internal dimensions, openings and furniture footprints. Pan by dragging, change the scale with the wheel or the zoom buttons, or download a printable SVG. Tap a wall to edit its finish. Select an adjacent room from the room selector at any time.
+
+In Build, edit the dimensions, set an opening or add a connected room. Width changes propagate through a shared column, depth changes through a row. If furniture would protrude or block a doorway, move it first. To remove a room that connects other rooms, remove its branches first. The starting room stays in the plan. The current limits are 12 rooms and 180 pieces per project.
+
+Wall objects align to the nearest wall. Small accessories can rest on supported furniture and travel with it. Kitchen modules use flush edge alignment. You can switch off alignment and grid snapping independently. Enter numeric values for precise work. Use locks to protect pieces during a clear or rearrangement.
+
+## Your firm
+
+Open **Studio** to check cash, awards and hiring. The starting balance is $18,000. A designer reduces hours, a contractor reduces costs and a stylist improves aesthetics on professional jobs. Each studio expansion adds another staff slot. Register a signature piece from Edit piece after your first expansion to increase commission fees.
+
+Career opens mid-tier properties at 45 reputation. Prestige contracts require 175 reputation and an expanded studio. Arc and Line furniture unlock as the firm grows, followed by Grand. Creative is open from the start.
+
+A flip takes one eighth of the acquisition price as a deposit. At sale, the studio receives the valuation minus unpaid acquisition cost and work. Cancelling from the brief returns 95% of the deposit. All costs and valuations are fictional game values.
+
+## Working in XR
+
+Begin seated in a clear area. Adjust seat lift, reach, snap or smooth turning, and menu scale from Comfort. Leave locomotion on Teleport only if preferred. Use the room selector, ray interactions, model controls and virtual menu to work from one position. Grip the menu to move it. When hidden, the Menu tab follows your view.
+
+Mixed reality is optional. The headset controls passthrough and permissions. Preview a selected piece or place new furniture, then use Room scan to align to a detected floor or choose a manual origin. Surface color previews require exposed planes. Approximations may extend beyond physical edges. The game cannot see every obstacle. Confirm real measurements independently and keep your headset boundary enabled.
+
+## Save, export and share
+
+Projects, studio progress, your design board and media use browser storage on the active device. Private browsing and clearing site data can erase them. If storage is unavailable the interface reports **In memory**. Export important work regularly.
+
+- The **heart** pins a catalog item. Save material samples, a named palette, a furniture group or the whole arrangement on the Design board.
+- **Export JSON** keeps an editable layout. A shared link contains the design in its fragment. Open a copy to import it into Creative. The link excludes your other projects, wallet and photographs.
+- Import a custom piece, palette or arrangement from the board. Installation checks the receiving room, current prices and unlocks. A failed placement keeps the previous arrangement.
+- **Photo studio** captures JPEG or PNG stills. The before-and-after slider uses your own room. Save a comparison, watch a guided tour or record a short film if MediaRecorder is available. Tours are silent.
+- **Portfolio** downloads an offline HTML document with saved stills and links to the included layout data. Print it to PDF using your browser if desired.
+- **Community gallery** includes starter rooms and open submissions from the public GitHub repository. A public submission opens a prefilled issue for you to review. Posting and voting require GitHub. Use only material you have the right to publish. Never include sensitive floor plans, personal details or private photos.
+
+There is no mandatory account, subscription or external backend to play. Links can be long. Use JSON if a messaging service truncates them.

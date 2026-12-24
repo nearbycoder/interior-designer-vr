@@ -1,3 +1,4 @@
+import { families, finishes } from '../../content/catalog.mjs'
 import { deflateSync, Inflate, strToU8, strFromU8 } from 'fflate'
 import { properties } from '../../content/world.mjs'
 
@@ -7,6 +8,16 @@ const version=1
 const invalid=()=>new Error('That file is not a supported Interior Designer project.')
 export function documentFor(kind,name,value){
   return {format:schema,version,kind,name:String(name||'Untitled').slice(0,72),value}
+}
+function validatePiece(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))throw invalid()
+  const within=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi
+  if(!Number.isInteger(p.sku)||p.sku<0||p.sku>=families.length*64||
+    !Number.isInteger(p.finish)||p.finish<0||p.finish>=finishes.length||
+    ![p.color,p.accent,p.metal].every(c=>Number.isInteger(c)&&within(c,0,0xffffff))||
+    !within(p.w,0.02,16)||!within(p.h,0.01,6)||!within(p.d,0.01,16)||
+    !within(p.angle??0,-7200,7200)||!within(p.x??0,-24,24)||!within(p.z??0,-24,24)||
+    !within(p.y??0,-0.001,6)||!within(p.power??80,0,100)||!within(p.kelvin??3000,1800,7000))throw invalid()
 }
 export function parseDesign(json) {
   if(typeof json!=='string'||json.length>maxPayload)throw invalid()
@@ -19,6 +30,8 @@ export function parseDesign(json) {
     if(v.rooms.some(r=>!r||!Array.isArray(r.sides)||r.sides.length!==6)||!Number.isInteger(v.property)||!properties[v.property])throw invalid()
   }else if(data.kind==='arrangement'||data.kind==='piece'){
     if(!Array.isArray(v.pieces)||v.pieces.length<1||v.pieces.length>(data.kind==='piece'?1:180))throw invalid()
+    for(const piece of v.pieces){validatePiece(piece);piece.angle??=0}
+    if(v.link!=null&&typeof v.link!=='boolean')throw invalid()
   }else if(data.kind==='palette'){
     if(!Array.isArray(v.samples)||!v.samples.length||v.samples.length>36||v.samples.some(s=>!s||!Number.isInteger(s.color)||s.color<0||s.color>0xffffff||!Number.isInteger(s.finish)||s.finish<0||s.finish>31))throw invalid()
   }else throw invalid()

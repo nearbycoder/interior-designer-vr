@@ -1,3 +1,4 @@
+import {tourFrame} from '../web/src/tour.js'
 // Build-time viewport. The catalog photographs are rendered from the actual game geometry.
 import { Studio } from '../web/src/studio.js'
 import { Scene } from '../web/src/scene.js'
@@ -53,4 +54,4 @@ async function home(property,variant=1,room=0,time=15.5,style) {
   return image(scene.canvas,0.897)
 }
 
-window.bake={catalog,home,scene,g,prepare,image}
+window.bake={tourFrame,catalog,home,scene,g,prepare,image}

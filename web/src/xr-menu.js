@@ -1,0 +1,597 @@
+import { categories, families, roles, styles, forms, finishes, sku, unpack } from '../../content/catalog.mjs'
+import { modes, clients, properties } from '../../content/world.mjs'
+import { competition } from '../../content/spotlight.mjs'
+import { money, moneyDelta, productName, color } from './ui.js'
+import { newSeed, daily, documentFor } from './storage.js'
+import { teams, studioNames, expansionCosts, propertiesFor, canStart, facts, typeOf, awards, clock, length, walls, trims, openings } from './workspace.js'
+import { defaultFinish } from './panels.js'
+import { messages } from './studio.js'
+import { clamp } from './camera.js'
+
+const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
+const wrap=(n,count)=>(n%count+count)%count
+const hue=['Main','Accent','Hardware']
+const keys=['color','accent','metal']
+const tools=['Select','Roller','Measure','Teleport','Place','Surface preview']
+const otherColors=[0xede7dc,0x7d233b,0x2c382b,0x426d82,0xc88642,0x202022]
+const views={0:'Walk',3:'Dollhouse',4:'Mixed reality'}
+const gridSteps=[0,0.01,0.05,0.1,0.25]
+const range=(n,k,step,min,max)=>clamp(Math.round((n+k*step)*1000)/1000,min,max)
+const area=r=>r.w.toFixed(1)+' × '+r.d.toFixed(1)+' m'
+
+/** Canvas is uploaded to Blood XR only when its content changes. Every button has the
+ * same bounds for painting and selecting. No DOM overlay or keyboard is required. */
+export class XRMenu {
+  constructor(a,xr,quality,ar){
+    this.a=a
+    this.xr=xr
+    this.session=xr.session
+    this.quality=quality
+    this.ar=ar
+    this.canvas=document.createElement('canvas')
+    this.canvas.width=1024
+    this.canvas.height=720
+    this.ctx=this.canvas.getContext('2d',{alpha:false})
+    this.page='home'
+    this.view=ar?4:0
+    this.visible=true
+    this.tool=0
+    this.targets=[]
+    this.tip=''
+    this.expires=0
+    this.changed=true
+    this.groups={}
+    this.mode=0
+    this.address=0
+    this.style=0
+    this.variant=1
+    this.seed=newSeed()
+    this.channel=0
+    this.side=0
+    this.extent=4.5
+    this.role=2
+    this.shutter=false
+    this.distance=0
+    this.planes=0
+    this.measuring=false
+    this.readyAt=0
+    this.sheet=null
+    this.images=[]
+    this.refresh=()=>this.changed=true
+  }
+  preferences(){
+    const {a}=this,{prefs:p,brush:b}=a
+    a.g.command('comfort',p.reach,p.turn,p.speed,p.lift,p.snap,+p.align,this.tool,b.color,b.finish,b.trim,p.xrScale)
+    this.refresh()
+  }
+  projectChanged() {
+    this.groups={}
+    this.tool=0
+    this.side=0
+    this.preferences()
+    this.a.g.command('view',this.a.time,this.view,0,0,1)
+    this.a.g.command('xr',1)
+    this.go(this.a.priced?'brief':'home')
+  }
+  notice(text,type='info'){
+    this.tip=text
+    this.error=type==='error'
+    this.expires=performance.now()+3300
+    this.refresh()
+  }
+  go(page){
+    this.page=page
+    this.refresh()
+  }
+  call(action,arg=0){
+    const code=this.a.g.command('xr',action,arg)
+    if(code)this.a.fail(code)
+    this.refresh()
+    return !code
+  }
+  use(tool,hide=true){
+    this.tool=tool
+    this.preferences()
+    if(tool===2){this.distance=0;this.measuring=false;this.call(10)}
+    if(tool===4)this.call(16)
+    else if(hide)this.call(2,0)
+  }
+  frame(out,now){
+    const state=out[26],event=out[21],view=state&15,visible=!!(state&16)
+    const a=this.a
+    if(this.visible!==visible||view!==this.view){
+      this.visible=visible
+      this.view=view
+      this.refresh()
+    }
+    if(event){
+      const result=out[28],x=out[22],y=out[23]
+      if(event===1){
+        const hit=this.targets.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
+        if(hit){
+          a.sound.play('select')
+          this.tip=''
+          try{Promise.resolve(hit.fn()).catch(e=>this.notice(e.message,'error'))}catch(e){this.notice(e.message,'error')}
+          this.refresh()
+        }
+      }else{
+        if(result)a.fail(result)
+        if(event===6){
+          this.distance=out[29]/1000
+          this.measuring=!this.measuring
+          this.notice(this.measuring?'Pick second point':length(this.distance,a.prefs))
+        }
+        if(event===2||event===8){
+          if(!result)a.sync(event===2?'move':'paint')
+          else a.read()
+          if(this.tool===4&&!result)this.tool=0
+        }
+        if(event===3||event===7||event===9||event===10){
+          a.status=a.g.status()
+          if(event===3)this.go('inspect')
+          if(event===9&&this.page==='inspect'&&!a.selected)this.go('home')
+          if(event===7||event===9)a.save(false)
+        }
+        this.refresh()
+      }
+    }
+    if(this.tip&&performance.now()>this.expires){this.tip='';this.refresh()}
+    if(this.planes!==out[31]){this.planes=out[31];if(this.page==='mixed')this.refresh()}
+    if(this.page==='comfort'&&this.visible&&now>=this.readyAt){this.readyAt=now+950;this.refresh()}
+    if(this.changed)this.paint()
+  }
+  box(x,y,w,h,fill,r=16){
+    const c=this.ctx
+    c.fillStyle=fill
+    c.beginPath()
+    if(c.roundRect)c.roundRect(x,y,w,h,r)
+    else c.rect(x,y,w,h)
+    c.fill()
+  }
+  text(value,x,y,size=30,fill=ink,align='left',max=960,font='Manrope, sans-serif',weight=650){
+    const c=this.ctx
+    c.font=weight+' '+size+'px '+font
+    c.textAlign=align;c.textBaseline='middle';c.fillStyle=fill
+    let label=String(value)
+    if(c.measureText(label).width>max*1.27){
+      while(label.length&&c.measureText(label+'…').width>max*1.12)label=label.slice(0,-1)
+      label+='…'
+    }
+    c.fillText(label,x,y,max)
+  }
+  button(x,y,w,h,label,fn,active=false,disabled=false){
+    this.box(x,y,w,h,disabled?'#eee9e3':active?wine:sand,16)
+    this.text(label,x+w/2,y+h/2,27,disabled?'#948d84':active?'white':ink,'center',w-25)
+    if(!disabled)this.targets.push({x,y,w,h,fn,label})
+  }
+  row(y,entries,h=72){
+    const gap=12,w=(960-gap*(entries.length-1))/entries.length
+    entries.forEach(([label,fn,active,disabled],i)=>this.button(32+i*(w+gap),y,w,h,label,fn,active,disabled))
+  }
+  step(x,y,w,title,value,fn){
+    this.box(x,y,w,82,'#f2ece2')
+    this.button(x+5,y+5,72,72,'−',()=>fn(-1))
+    this.button(x+w-77,y+5,72,72,'+',()=>fn(1))
+    this.text(title,x+w/2,y+21,19,grey,'center',w-165)
+    this.text(value,x+w/2,y+54,28,ink,'center',w-165)
+  }
+  pair(y,left,right){
+    this.step(32,y,474,...left)
+    this.step(518,y,474,...right)
+  }
+  choose(value,values,set){return k=>set(values[wrap(values.indexOf(value)+k,values.length)])}
+  colors(y,colorNow,fn){
+    const {a}=this
+    const colors=[...styles[a.plan.style].palette,...otherColors]
+    colors.forEach((c,i)=>{
+      const x=32+81*i
+      this.box(x,y,69,69,colorNow===c?wine:'#d8cabb')
+      this.box(x+4,y+4,61,61,color(c),13)
+      if(colorNow===c)this.box(x+28,y+28,13,13,'white',8)
+      this.targets.push({x,y,w:69,h:69,label:color(c),fn:()=>fn(c)})
+    })
+  }
+  paragraph(value,y,width=950,line=35,max=3){
+    this.ctx.font='550 26px Manrope, sans-serif'
+    const words=value.split(' ')
+    let text='',count=0
+    for(const word of words){
+      const next=text?text+' '+word:word
+      if(this.ctx.measureText(next).width>width&&text){
+        this.text(text,34,y+count*line,26,grey,'left',width,'Manrope, sans-serif',550)
+        text=word
+        if(++count>=max)return
+      }else text=next
+    }
+    this.text(text,34,y+count*line,26,grey,'left',width,'Manrope, sans-serif',550)
+  }
+  paginate(key,list,n,y,label){
+    const pages=Math.max(1,Math.ceil(list.length/n))
+    const page=wrap(this.groups[key]||0,pages)
+    this.button(32,y,166,65,'‹  Prev',()=>this.groups[key]=wrap(page-1,pages),false,pages===1)
+    this.button(826,y,166,65,'Next  ›',()=>this.groups[key]=wrap(page+1,pages),false,pages===1)
+    this.text((label||'Page')+'   '+(page+1)+' / '+pages,512,y+33,25,grey,'center',600)
+    return list.slice(page*n,page*n+n)
+  }
+  confirm(title,detail,yes,action){
+    this.returnPage=this.page
+    this.dialog={title,detail,yes,action}
+    this.go('confirm')
+  }
+  paint(){
+    this.changed=false
+    this.targets=[]
+    const {a,ctx:c}=this,r=a.viewRoom
+    if(!this.visible){
+      c.save()
+      c.scale(1,2.48)
+      this.box(0,0,1024,291,this.error&&this.tip?'#942c35':wine,0)
+      this.text(this.tip||((this.tool?tools[this.tool]+'   ·   ':'')+'Menu'),512,145,80,paper,'center',950)
+      c.restore()
+    }else{
+      this.box(0,0,1024,720,paper,0)
+      this.box(0,0,1024,92,ink,0)
+      this.text(a.name,31,37,43,paper,'left',465,'Instrument, serif',400)
+      this.text(views[this.view]+'    ·    '+roles[r.use_id]+'    ·    '+area(r),33,72,20,gold,'left',480)
+      this.button(520,14,135,63,'Undo',()=>a.op('undo'),false,!a.status.undo||!a.editable)
+      this.button(665,14,135,63,'Redo',()=>a.op('redo'),false,!a.status.redo||!a.editable)
+      this.button(810,14,182,63,'Hide menu',()=>this.call(2,0),true)
+      if(this.page==='confirm'){
+        const {title,detail,yes,action}=this.dialog
+        this.text(title,32,167,45,wine)
+        this.paragraph(detail,246)
+        this.row(445,[['Cancel',()=>this.go(this.returnPage)],[yes,()=>{this.go(this.returnPage);return action()},true]],96)
+      }else if(typeof this['page_'+this.page]==='function')this['page_'+this.page]()
+      else this.page_home()
+      this.box(0,628,1024,92,'#e3dace',0)
+      const nav=[['home','Studio'],['catalog','Furnish'],['inspect','Piece'],['surface','Finish'],['build','Build'],['projects','Projects']]
+      this.row(640,nav.map(([id,label])=>[label,()=>this.go(id),id===this.page,!a.editable&&['catalog','surface','build'].includes(id)]),68)
+      if(this.tip){
+        this.box(12,8,493,76,this.error?'#8d2540':'#476249')
+        this.text(this.tip,258,45,24,'white','center',464)
+      }
+    }
+    a.scene.renderer.setTexture(2,this.canvas)
+  }
+  page_home(){
+    const {a}=this,{status:s}=a
+    const room=k=>a.op('room',wrap(s.room+k,a.plan.rooms.length))
+    this.pair(111,['Room '+(s.room+1)+' / '+a.scope.rooms.length,roles[a.viewRoom.use_id],k=>{if(!s.before)room(k)}],['Time of day',clock(a.time),k=>a.adjustTime(wrap(a.time+k*1.5,24))])
+    this.row(207,[[this.ar?'Mixed reality':'Life size',()=>this.call(this.ar?5:3),this.view!==3],['Dollhouse',()=>this.call(4),this.view===3],['Recenter',()=>this.call(1)],[s.before?'After':'Before',()=>a.op('before',+!s.before),s.before]])
+    this.row(291,[['Pointer',()=>this.use(0,false),this.tool===0],['Measure',()=>this.use(2),this.tool===2],this.ar?['Room scan',()=>this.go('mixed')]:['Teleport',()=>this.use(3),this.tool===3],['Photo',()=>{this.call(15,1);this.shutter=true}]])
+    this.row(375,[[a.priced?'Client brief':'New project',()=>this.go(a.priced?'brief':'modes'),true],['Your firm',()=>this.go('firm')],['Board',()=>this.go('board')],['Comfort',()=>this.go('comfort')]])
+    this.row(459,[[this.view===3?'Model tools':'Inventory',()=>this.go(this.view===3?'model':'inventory')],['Help',()=>this.go('help')],['Save',async()=>this.notice(await a.save()?'Project saved':'In memory only')],['Exit XR',()=>this.xr.end()]])
+    this.text(a.priced?money(a.report.cost)+' of '+money(a.plan.budget)+'    ·    '+a.report.hours+' h    ·    '+a.mode.name:a.mode.name+'    ·    '+(a.selected?productName(a.selected.sku):'Select a piece to edit'),34,575,28,wine)
+  }
+  page_model(){
+    this.text('Dollhouse',32,151,44,wine)
+    this.paragraph('Squeeze away from furniture to move the house. Use both grips to turn or resize it.',222)
+    this.row(308,[['Turn left',()=>this.call(6,-30)],['Turn right',()=>this.call(6,30)],['Center',()=>this.call(1)]])
+    this.row(394,[['Smaller',()=>this.call(7,0.82)],['Larger',()=>this.call(7,1.22)],['Lower',()=>this.call(14,-0.09)],['Raise',()=>this.call(14,0.09)]])
+    this.row(482,[['Room inventory',()=>this.go('inventory')],['Return to scale',()=>this.call(this.ar?5:3),true]])
+  }
+  page_help(){
+    this.text('Design from your seat',32,146,42,wine)
+    const lines=['Trigger or pinch to select and drag. Twist to rotate.','Hold with two hands to resize. Grip a nearby piece to grab it.','Point at the floor to teleport in a full-size virtual room.','Squeeze the menu to move it. B or Y toggles the menu.','A undoes an edit. X switches between full size and miniature.','Use the room selector to visit any room without walking.']
+    lines.forEach((s,i)=>this.text(s,32,212+50*i,26,ink))
+    this.row(529,[['Comfort settings',()=>this.go('comfort')],['Back to studio',()=>this.go('home'),true]])
+  }
+  page_catalog(){
+    const {a}=this,f=a.filter
+    const vary=(key,value)=>{f[key]=value;this.groups.catalog=0;f.stars=false}
+    this.pair(104,['Category',categories[f.category],k=>vary('category',wrap(f.category+k,categories.length))],
+      ['Collection',styles[f.style].name,k=>vary('style',wrap(f.style+k,styles.length))])
+    this.row(197,forms.map((name,i)=>[name,()=>vary('form',i),i===f.form]),57)
+    const items=families.filter(item=>!f.category||item.tag===f.category)
+    const list=this.paginate('catalog',items,8,550,'Catalog')
+    const url='assets/catalog/'+f.style+'-'+f.form+'.webp'
+    if(this.sheet?.getAttribute('src')!==url){
+      this.sheet=new Image()
+      this.sheet.onload=this.refresh
+      this.sheet.src=url
+    }
+    for(const [i,item] of list.entries()){
+      const id=sku(item.id,f.style,f.form)
+      const info=a.g.info(id)
+      const locked=a.plan.mode===0&&a.status.tier<info.tier
+      const x=32+(i%4)*243,y=265+Math.floor(i/4)*141
+      this.box(x,y,231,132,'#f2ebe0')
+      const image=this.sheet
+      if(image?.naturalWidth){
+        const c=this.ctx,w=image.naturalWidth/10,h=image.naturalHeight/Math.ceil(families.length/10)
+        c.save();c.globalCompositeOperation='multiply'
+        c.drawImage(image,item.id%10*w,Math.floor(item.id/10)*h,w,h,x+55,y,121,87)
+        c.restore()
+      }
+      this.text(item.name,x+115,y+92,23,ink,'center',216)
+      this.text(locked?'Level '+(info.tier+1):a.priced?money(info.price):length(info.w,a.prefs),x+115,y+117,20,wine,'center',218)
+      this.targets.push({x,y,w:231,h:132,label:item.name,fn:()=>{
+        if(locked){this.go('firm');return}
+        if(a.buy(id))this.go('inspect')
+      }})
+    }
+  }
+  page_inventory(){
+    const {a}=this
+    const pieces=a.plan.pieces.filter(p=>p.room===a.status.room)
+    this.text('In this room  ·  '+pieces.length,32,141,36,wine)
+    const list=this.paginate('inventory',pieces,10,544,'Furniture')
+    if(!list.length)this.text('Furnish this room from the catalog.',32,298)
+    list.forEach((p,i)=>this.button(32+(i%2)*486,180+Math.floor(i/2)*71,474,61,productName(p.sku)+(p.locked?' · Locked':''),()=>{
+      a.pick(p.id)
+      this.go('inspect')
+    },a.selected?.id===p.id))
+  }
+  page_inspect(){
+    const {a}=this,v=a.selected
+    if(!v){
+      this.text('Choose a piece',32,154,42,wine)
+      this.paragraph('Point into the room and pinch or press the trigger. To reach furniture behind other pieces use Inventory.',221)
+      this.row(399,[['Inventory',()=>this.go('inventory'),true],['Catalog',()=>this.go('catalog'),false,!a.editable]])
+      return
+    }
+    const blocked=!a.editable||v.locked
+    this.text(productName(v.sku),32,144,38,wine,'left',640)
+    this.text(a.priced?(v.original?'On site':money(v.price)):length(v.w,a.prefs)+' wide',990,144,26,grey,'right',284)
+    this.row(190,[['Place',()=>this.use(4),true,blocked],['Rotate −15°',()=>a.move({angle:v.angle-15}),false,blocked],['Rotate +15°',()=>a.move({angle:v.angle+15}),false,blocked],[v.locked?'Unlock':'Lock',()=>a.op('lock'),false,!a.editable]])
+    this.row(276,[['Materials',()=>this.go('materials'),false,blocked],['Precision',()=>this.go('dimensions'),false,blocked],['Duplicate',()=>a.op('copy'),false,blocked],['Remove',()=>{if(a.op('remove'))this.go('inventory')},false,blocked]])
+    this.row(362,[['Save piece',()=>this.keep('piece')],['Register · $850',()=>this.keep('signature'),false,blocked],[v.group?'Unlink':'Link pieces',()=>v.group?a.op('unlink'):this.go('link'),false,blocked]])
+    if(typeOf(v).tag===3&&!blocked){
+      this.pair(451,['Light',v.power+'%',k=>a.finish({power:range(v.power,k,10,0,100)})],['Temperature',v.kelvin+' K',k=>a.finish({kelvin:range(v.kelvin,k,250,1800,7000)})])
+    }else this.text('Grip to drag. Use both hands to resize.',32,492,27,grey)
+    this.row(548,[['Inventory',()=>this.go('inventory')],['Design board',()=>this.go('board')]],63)
+  }
+  page_link(){
+    const {a}=this
+    this.text('Choose a piece to link',32,143,37,wine)
+    const pieces=a.plan.pieces.filter(p=>p.id!==a.status.selected&&p.room===a.status.room&&!p.locked)
+    const list=this.paginate('link',pieces,10,542,'Room')
+    if(!list.length)this.text('Place a second unlocked piece in this room.',32,271)
+    list.forEach((p,i)=>this.button(32+(i%2)*486,181+Math.floor(i/2)*70,474,60,productName(p.sku),()=>{if(a.op('link',p.id))this.go('inspect')}))
+  }
+  page_dimensions(){
+    const {a}=this,v=a.selected
+    if(!v)return this.page_inspect()
+    const dim=(key,name,step=.05)=>[name,length(v[key],a.prefs),k=>a.move({[key]:v[key]+k*step})]
+    const delta=a.prefs.snap||0.01
+    this.pair(108,dim('x','Across',delta),dim('z','Depth position',delta))
+    this.pair(200,dim('w','Width'),dim('d','Depth'))
+    this.pair(292,dim('h','Height'),['Angle',Math.round(v.angle)+'°',k=>a.move({angle:v.angle+k*5})])
+    this.pair(384,[typeOf(v).mount===2?'Height above floor':'Grid',typeOf(v).mount===2?length(v.y,a.prefs):delta+' m',k=>{
+      if(typeOf(v).mount===2)a.move({y:Math.max(0,v.y+k*0.05)})
+      else this.choose(a.prefs.snap,gridSteps,value=>this.setting('snap',value))(k)
+    }],['Transfer',roles[a.r.use_id],k=>a.move({room:wrap(v.room+k,a.plan.rooms.length),x:0,z:0})])
+    this.row(503,[['10% smaller',()=>a.move({w:v.w*0.9,h:v.h*0.9,d:v.d*0.9})],['10% larger',()=>a.move({w:v.w*1.1,h:v.h*1.1,d:v.d*1.1})],['Done',()=>this.go('inspect'),true]])
+  }
+  page_materials(){
+    const {a}=this,v=a.selected
+    if(!v)return this.page_inspect()
+    const id=unpack(v.sku)
+    this.pair(112,['Collection',styles[id.style].name,k=>a.op('substitute',sku(id.family,wrap(id.style+k,styles.length),id.form))],
+      ['Form',forms[id.form],k=>a.op('substitute',sku(id.family,id.style,wrap(id.form+k,4)))])
+    this.step(32,208,960,'Finish',finishes[v.finish],k=>a.finish({finish:wrap(v.finish+k,finishes.length)}))
+    this.row(312,hue.map((name,i)=>[name,()=>this.channel=i,i===this.channel]),69)
+    const key=keys[this.channel]
+    this.colors(404,v[key],i=>a.finish({[key]:i}))
+    this.row(510,[['Mix color',()=>{this.mixTarget=key;this.go('mix')}],['Save sample',()=>this.sample(v[key],v.finish)],['Done',()=>this.go('inspect'),true]])
+  }
+  page_mix(){
+    const {a}=this,key=this.mixTarget
+    const current=key==='brush'?a.brush.color:a.selected?.[key]
+    if(current===undefined)return this.page_inspect()
+    this.box(32,112,960,106,color(current))
+    const step=(index,name)=>{
+      const bits=(2-index)*8,v=current>>bits&255
+      return [name,v,k=>{
+        const next=(current&~(255<<bits))|(clamp(v+k*(this.fine?1:12),0,255)<<bits)
+        if(key==='brush'){a.brush.color=next;this.preferences()}
+        else a.finish({[key]:next})
+      }]
+    }
+    this.step(32,231,960,...step(0,'Red'))
+    this.step(32,327,960,...step(1,'Green'))
+    this.step(32,423,960,...step(2,'Blue'))
+    this.row(533,[['Fine steps',()=>this.fine=!this.fine,!!this.fine],['Done · '+color(current),()=>this.go(key==='brush'?'surface':'materials'),true]])
+  }
+  page_surface(){
+    const {a}=this,b=a.brush
+    this.pair(107,['Surface',walls[a.wall],k=>{
+      a.wall=wrap(a.wall+k,7)
+      if(a.wall<6)a.brush={...a.r.sides[a.wall]}
+      this.preferences()
+    }],['Finish',finishes[b.finish],k=>{
+      b.finish=wrap(b.finish+k,finishes.length)
+      b.color=defaultFinish(b.finish,a.plan.style)
+      this.preferences()
+    }])
+    this.colors(207,b.color,c=>{b.color=c;this.preferences()})
+    this.pair(293,['Trim',trims[b.trim],k=>{b.trim=wrap(b.trim+k,4);this.preferences()}],['Inspiration',styles[a.filter.style].name,k=>{
+      a.filter.style=wrap(a.filter.style+k,16)
+      b.color=styles[a.filter.style].palette[5];this.preferences()
+    }])
+    this.row(391,[['Mix color',()=>{this.mixTarget='brush';this.go('mix')}],['Pin sample',()=>this.sample(b.color,b.finish)],['Board',()=>this.go('board')]])
+    this.row(479,[[a.priced?'Apply · '+moneyDelta(a.brushCost):'Apply to '+walls[a.wall],()=>a.applyBrush(),true],['Use roller',()=>this.use(1)],['Pointer',()=>this.use(0,false),this.tool===0]])
+    this.text('Point the roller at a surface or a piece, then press the trigger.',34,587,24,grey)
+  }
+  sample(color,finish){
+    const {a}=this
+    if(!a.library.samples.some(s=>s.color===color&&s.finish===finish))a.library.samples.push({color,finish})
+    if(a.library.samples.length>36)a.library.samples.shift()
+    a.savePrefs();this.notice('Sample saved')
+  }
+  page_build(){
+    const {a}=this,r=a.r,side=this.side
+    const dim=(key,title)=>{
+      const pos=['w','d','h'].indexOf(key)
+      return [title,length(r[key],a.prefs),k=>{
+        const values=[r.w,r.d,r.h]
+        values[pos]=range(r[key],k,0.1,2,18)
+        a.op('resize',...values)
+      }]
+    }
+    this.pair(105,dim('w','Width'),dim('d','Depth'))
+    this.pair(198,dim('h','Height'),['Room use',roles[r.use_id],k=>a.op('role',wrap(r.use_id+k,roles.length))])
+    const current=r.sides[side].opening
+    this.pair(291,['Wall',walls[side],k=>{this.side=wrap(side+k,4);a.wall=this.side}],['Opening',openings[current],k=>a.op('opening',side,wrap(current+k,openings.length))])
+    this.pair(385,['New room',roles[this.role],k=>this.role=wrap(this.role+k,roles.length)],['Extension',length(this.extent,a.prefs),k=>this.extent=range(this.extent,k,0.25,2.5,12)])
+    this.row(483,[['Add room',()=>{if(a.op('extend',side,this.role,this.extent))this.call(4)},true],['Clear furniture',()=>this.confirm('Clear this room?','Remove all unlocked pieces from this room. You can undo this change.','Clear room',()=>a.op('clear'))],['Remove room',()=>this.confirm('Remove room?','This removes the room and its contents. You can undo this change.','Remove',()=>a.op('demolish')),false,a.status.room===0]])
+    this.text('Connections follow the chosen wall. Shared walls resize together.',34,587,24,grey)
+  }
+  page_projects(){
+    const {a}=this,records=a.vault.list()
+    this.row(108,[['New project',()=>this.go('modes'),true],['Remix current',()=>a.start({remix:a.plan,name:a.name+' · Remix'})],['Your firm',()=>this.go('firm')]])
+    const page=this.paginate('projects',records,8,548,'Saved projects')
+    page.forEach((r,i)=>{
+      const x=32+i%2*486,y=198+Math.floor(i/2)*86
+      this.button(x,y,474,75,r.name+(r.settlement?' · '+r.settlement.score+'/100':''),()=>r===a.record?this.go('home'):a.start({},r),a.record===r)
+    })
+  }
+  page_modes(){
+    this.text('New project',32,145,40,wine)
+    const entries=modes.map(m=>[m.name,()=>{
+      if(m.id===8)return this.a.openDaily()
+      this.mode=m.id
+      const choices=propertiesFor(this.mode)
+      this.address=Math.max(0,choices.findIndex(p=>!canStart(m.id,p,this.a.firm)))
+      this.style=choices[this.address].style
+      this.variant=[1,9,10].includes(m.id)?1:m.id===5?2:0
+      this.seed=[1,5,9,10].includes(m.id)?0:newSeed()
+      this.go('offer')
+    }])
+    entries.push(['Monthly theme',()=>this.a.start(competition().settings)])
+    entries.forEach(([name,fn],i)=>this.button(32+(i%2)*486,188+Math.floor(i/2)*70,474,61,name,fn))
+  }
+  page_offer(){
+    const {a}=this,m=this.mode,homes=propertiesFor(m),p=homes[this.address]
+    const reason=canStart(m,p,a.firm)
+    this.text(modes[m].name,32,144,39,wine)
+    this.step(32,197,960,p.place,p.name+' · '+p.type,k=>{
+      this.address=wrap(this.address+k,homes.length);this.style=homes[this.address].style
+    })
+    this.pair(298,['Style',styles[this.style].name,k=>this.style=wrap(this.style+k,styles.length)],
+      ['Starting point',['Needs work','Furnished','Empty'][this.variant],k=>{if([1,9].includes(m))this.variant=wrap(this.variant+k,3)}])
+    const receipt=m===2?'Deposit '+money(Math.floor(Math.floor(p.value*0.72)/8))+' · Studio cash '+money(a.firm.cash):modes[m].description
+    this.paragraph(reason||receipt,431)
+    this.row(525,[['Change mode',()=>this.go('modes')],['Shuffle',()=>{this.seed=newSeed();this.style=wrap(this.style+1,styles.length)}],[m===2?'Purchase':'Begin',()=>a.start({mode:m,property:p.id,style:this.style,variant:this.variant,seed:this.seed}),true,!!reason]])
+  }
+  page_brief(){
+    const {a}=this,r=a.report,p=a.plan,c=clients[p.client]
+    if(!a.priced)return this.page_modes()
+    this.text(c.name+'    ·    '+styles[p.style].name,32,139,32,wine)
+    this.paragraph('“'+c.brief+'”',197,950,32,3)
+    const requests=facts(p)
+    requests.forEach((q,i)=>this.button(32+(i%2)*486,283+Math.floor(i/2)*77,474,66,categories[q.tag]+'    '+q.have+' / '+q.count,()=>{
+      a.filter={category:q.tag,style:p.style,form:0,query:'',stars:false}
+      this.groups.catalog=0
+      this.go('catalog')
+    },q.have>=q.count,!a.editable))
+    this.text(money(r.cost)+' of '+money(p.budget)+'    ·    '+r.hours+' / '+p.days*8+' h    ·    '+r.score+'/100',32,468,28,ink)
+    this.row(519,[[p.complete?'Results':'Design review',()=>this.go('review'),true],['Inspiration',()=>this.go('board')],['Studio',()=>this.go('home')]])
+  }
+  page_review(){
+    const {a}=this,r=a.report,p=a.plan,flip=p.mode===2
+    this.text('Design review    ·    '+r.score+' / 100',32,143,38,wine)
+    const scores=[['Client requests',r.requirements],['Function',r.function],['Aesthetics',r.beauty],['Budget and time',r.economy],['Client satisfaction',r.delight]]
+    scores.forEach(([key,value],i)=>{
+      const y=211+45*i
+      this.text(key,32,y,26)
+      this.box(340,y-6,552,14,sand,6)
+      if(value>0)this.box(340,y-6,5.52*value,14,wine,6)
+      this.text(value,984,y,26,ink,'right')
+    })
+    const fee=flip?'Profit '+moneyDelta(r.value-p.acquisition-r.cost):'Fee '+money(r.fee)
+    this.text(fee+'    ·    +'+r.rep+' reputation'+(r.award?'    ·    '+awards[r.award]:''),32,458,27,wine)
+    if(p.complete)this.row(521,[[a.status.before?'After':'Before',()=>a.op('before',+!a.status.before)],['Portfolio',()=>this.go('projects')],['Next job',()=>this.go('modes'),true]])
+    else this.row(522,[['Keep editing',()=>this.go('brief')],...(flip?[['Cancel deal',()=>this.confirm('Cancel the purchase?','Recover 95% of your deposit.','Cancel deal',()=>{if(a.op('withdraw')){a.record.cancelled=true;a.save();this.go('firm')}})]]:[]),
+      [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{if(a.portfolio())this.go('review')}),true,!a.editable]])
+  }
+  page_firm(){
+    const {a}=this,f=a.firm
+    this.text(studioNames[f.studio]+'    ·    '+money(f.cash),32,143,39,wine)
+    this.text(f.reputation+' reputation   ·   '+f.projects+' projects   ·   '+f.awards+' awards   ·   '+f.designs+' signatures',32,201,25,grey)
+    const employed=teams.filter((_,i)=>f.team&(1<<i)).length
+    teams.forEach(([name,reason,cost],i)=>{
+      const hired=!!(f.team&(1<<i))
+      const y=248+i*82
+      this.text(name,32,y+31,26,ink,'left',227)
+      this.text(reason,244,y+31,22,grey,'left',475)
+      this.button(738,y,254,66,hired?'Hired':money(cost),()=>this.confirm('Hire '+name+'?',reason,'Hire · '+money(cost),()=>a.op('invest',i)),false,hired||employed>=f.studio+1||f.cash<cost)
+    })
+    const amount=expansionCosts[f.studio]
+    this.row(516,[[amount?'Expand · '+money(amount):'Fully expanded',()=>this.confirm('Expand the studio?','Increase your fee and make room for another member of the team.','Expand · '+money(amount),()=>a.op('invest',3)),true,!amount||f.cash<amount],['Find work',()=>this.go('modes')],['Collection',()=>this.go('board')]])
+  }
+  keep(kind){
+    const {a}=this,all=kind==='all',v=a.selected
+    const pieces=a.collectPieces(all)
+    if(!pieces.length)return this.notice('No pieces to save','error')
+    const group=pieces.length>1||all
+    const name=group?a.name+' grouping':productName(v.sku)
+    const save=()=>{
+      a.library[group?'arrangements':'signatures'].push(documentFor(group?'arrangement':'piece',name,{pieces,link:!all&&group}))
+      a.savePrefs()
+      this.notice('Saved on your design board')
+    }
+    if(kind==='signature'){
+      if(group)return this.notice('Ungroup to register one piece')
+      return this.confirm('Register '+name+'?','Requires a studio. Each registered piece adds $90 to the base fee of future commissions.','Register · $850',()=>{if(a.op('invest',4))save()})
+    }
+    save()
+  }
+  page_board(){
+    const {a}=this,l=a.library
+    this.row(109,[['Save arrangement',()=>this.keep('all')],['Saved pieces',()=>this.go('recipes')],['Inventory',()=>this.go('inventory')]])
+    this.text('Inspiration    ·    '+styles[a.plan.style].name,32,228,31,wine)
+    this.colors(272,a.brush.color,c=>{a.brush.color=c;this.preferences();if(a.editable)this.go('surface')})
+    this.text('Material samples',32,387,27,ink)
+    const samples=this.paginate('samples',l.samples,4,546,'Board')
+    if(!samples.length)this.text('Pin a finish to add it here.',32,460,26,grey)
+    samples.forEach((s,i)=>{
+      const x=32+243*i
+      this.button(x,426,231,95,finishes[s.finish],()=>{Object.assign(a.brush,s);this.preferences();if(a.editable)this.go('surface')})
+      this.box(x+6,429,219,18,color(s.color),8)
+    })
+  }
+  page_recipes(){
+    const {a}=this,l=a.library
+    this.text('My collection',32,145,37,wine)
+    const list=[...l.signatures,...l.arrangements,...l.favorites.map(id=>({name:productName(id),sku:id}))]
+    if(!list.length)this.paragraph('Save a piece, a room arrangement or a signature design to use it in a new project.',240)
+    this.paginate('recipes',list,8,540,'Collection').forEach((d,i)=>{
+      this.button(32+i%2*486,176+Math.floor(i/2)*86,474,74,d.name,()=>{
+        if(d.sku!==undefined){if(a.buy(d.sku))this.go('inspect')}
+        else if(d.kind==='piece'){if(a.applyLayout(d))this.go('inspect')}
+        else this.confirm('Replace furniture?','Install the saved arrangement at current catalog prices. Locked furniture stays.','Install',()=>{if(a.applyLayout(d,true))this.go('inspect')})
+      },false,!a.editable)
+    })
+  }
+  setting(key,value){
+    const {a}=this
+    a.prefs[key]=value
+    if(key==='sound'||key==='ambient')a.sound.update()
+    this.preferences()
+    if(key==='lift')this.call(1)
+    if(key==='xrScale')this.call(9)
+    a.savePrefs()
+  }
+  page_comfort(){
+    const {a,quality}=this,p=a.prefs
+    const step=(key,values)=>this.choose(p[key],values,v=>this.setting(key,v))
+    this.pair(107,['Turning',p.turn?p.turn+'°':'Smooth',step('turn',[30,45,0])],['Locomotion',p.speed?p.speed+' m/s':'Teleport only',step('speed',[0,0.85,1.6,2.3])])
+    this.pair(201,['Reach',p.reach+' m',k=>this.setting('reach',range(p.reach,k,2,2,30))],['Seat lift',p.lift+' m',k=>this.setting('lift',range(p.lift,k,0.05,-0.2,0.6))])
+    this.pair(295,['Snap',p.snap?p.snap*100+' cm':'Free',step('snap',gridSteps)],['Panel size',Math.round(p.xrScale*100)+'%',k=>this.setting('xrScale',range(p.xrScale,k,0.05,0.75,1.3))])
+    this.row(392,[['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Ambience',()=>this.setting('ambient',!p.ambient),p.ambient],['Center menu',()=>this.call(9)]])
+    this.text(Math.round(quality.fps)+' FPS    ·    '+(this.xr.refreshHz?Math.round(this.xr.refreshHz)+' Hz':'Auto refresh')+'    ·    '+Math.round(quality.scale*100)+'% resolution',33,517,28,wine)
+    this.text('Set seat lift to zero when standing. Menu grip repositions the panel.',33,573,25,grey)
+  }
+  page_mixed(){
+    const {a}=this
+    const ok=!a.g.command('xr',11)
+    const [w,d,n,samples]=a.g.args
+    this.text('Your room    ·    '+this.planes+' mapped surfaces',32,146,37,wine)
+    this.paragraph(ok?'Floor estimate '+length(w,a.prefs)+' × '+length(d,a.prefs)+'. Place pieces in passthrough. Check the fit against the actual room.':'Use manual placement or grant access to supported room mapping. The app can align a design to a recognized floor.',214)
+    this.row(311,[['Use floor',()=>this.call(12),false,!ok],['Manual origin',()=>this.call(13)],['Dollhouse',()=>this.call(4)]])
+    this.row(396,[['Paint real surface',()=>this.use(5),true,this.planes===0],['Clear previews · '+samples,()=>this.call(8)],['Finishes',()=>this.go('surface'),false,!a.editable]])
+    this.text('Room surfaces stay in this session. Keep the real space clear.',32,511,24,grey)
+    this.row(549,[['New furniture',()=>this.go('catalog'),false,!a.editable],['Select',()=>this.use(0)]],62)
+  }
+}

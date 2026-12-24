@@ -26,6 +26,9 @@ export class Camera {
     this.center=[0,0,0]
     this.radius=8
     this.shift=0
+    this.shiftY=0
+    this.fitWidth=1
+    this.fitHeight=1
     this.orbit=false
     this.axes()
   }
@@ -68,7 +71,7 @@ export class Camera {
     this.yaw=-26*rad
     this.pitch=-38*rad
     this.fov=39
-    this.radius=this.fit(b,1.065)
+    this.radius=this.fit(b,1.255)
     return this.axes()
   }
   product(info,angle=-0.49,pitch=-0.31){
@@ -88,7 +91,7 @@ export class Camera {
     let dist=0
     for(const x of [-w/2,w/2])for(const z of [-d/2,d/2])for(const y of [-this.center[1],h-this.center[1]]) {
       const p=[x,y,z]
-      const half=Math.max(Math.abs(dot(p,this.right))/this.aspect,Math.abs(dot(p,this.up)))
+      const half=Math.max(Math.abs(dot(p,this.right))/(this.aspect*this.fitWidth),Math.abs(dot(p,this.up))/this.fitHeight)
       dist=Math.max(dist,half*padding/this.spread-dot(p,this.forward))
     }
     return dist
@@ -100,13 +103,13 @@ export class Camera {
   }
   ray(u,v) {
     const dx=(u*2-1+this.shift)*this.spread*this.aspect
-    const dy=(1-v*2)*this.spread
+    const dy=(1-v*2+this.shiftY)*this.spread
     return normalized(scaledAdd(scaledAdd(this.forward,this.right,dx),this.up,dy))
   }
   project(position) {
     const q=difference(position,this.pos),depth=dot(q,this.forward)
     return [(1-this.shift+dot(q,this.right)/(depth*this.spread*this.aspect))/2,
-      (1-dot(q,this.up)/(depth*this.spread))/2,depth]
+      (1+this.shiftY-dot(q,this.up)/(depth*this.spread))/2,depth]
   }
   floor(u,v,y=0) {
     const dir=this.ray(u,v)
@@ -128,6 +131,6 @@ export class Camera {
     const {right:r,up:u,forward:f,pos,near,far,spread,aspect}=this
     const o=a.IN_VIEWS
     input.set([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(pos,r),-dot(pos,u),dot(pos,f),1],o)
-    input.set([1/(spread*aspect),0,0,0, 0,1/spread,0,0, this.shift,0,(near+far)/(near-far),-1, 0,0,2*near*far/(near-far),0],o+16)
+    input.set([1/(spread*aspect),0,0,0, 0,1/spread,0,0, this.shift,this.shiftY,(near+far)/(near-far),-1, 0,0,2*near*far/(near-far),0],o+16)
   }
 }

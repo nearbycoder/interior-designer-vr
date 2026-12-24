@@ -1,25 +1,60 @@
 # Interior Designer VR
 
-An open-source home renovation simulator for seated WebXR, desktop and touch. The game is written in [Blood](https://github.com/anomalyco/blood) and runs on [Blood XR](https://github.com/nearbycoder/blood-xr). Prices and valuations are fictional gameplay values.
+[Play in your browser](https://nearbycoder.github.io/interior-designer-vr/#play) · [Visit the gallery](https://nearbycoder.github.io/interior-designer-vr/) · [Player guide](docs/PLAYING.md) · [Contribute](CONTRIBUTING.md)
 
-![Concept for Villa Aurelia on Lake Como](web/assets/art/hero.webp)
+Design a house on the lake, run a renovation business or spend a quiet evening trying out furniture. The simulation, contracts, procedural architecture, furniture geometry, placement rules and tracked interactions are written in [Blood](https://github.com/anomalyco/blood) on [Blood XR](https://github.com/nearbycoder/blood-xr). The game runs as WebAssembly in a WebGL 2 browser with WebXR for headsets.
 
-## Building the simulation
+![The Villa Aurelia living room as rendered by the game](web/assets/rooms/5.webp)
 
-Use Blood 0.0.19 with Clang, wasm-ld and Node 22 or later. From the root of the checkout, run
+## What's here
+
+- Eleven modes, nineteen starting properties, seeded floor plans, twelve client profiles and daily briefs.
+- Eighty model families in sixteen style collections and four forms, yielding 5,120 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and thirty-two surface treatments.
+- A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
+- A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
+- Controller and hand input, seated reach, teleportation, optional smooth movement, snap turning and mixed-reality previews on compatible runtimes.
+- IndexedDB saves, editable layout links, import and export, before-and-after photography, guided tours and offline portfolio export.
+
+The target devices are Meta Quest 3, Quest 3S and Android XR through their WebXR browsers. The automated headset suite uses IWER. Physical hardware validation is still needed, including sustained frame rate, tracking comfort and real-world room mapping. The Android work is an ARM64 library investigation. Installable store packages are outside the current distribution.
+
+## Build and run
+
+Use Blood 0.0.19, Clang and LLD 19 or later, Node 22 or later and npm. The optional installer checks pinned hashes on supported Linux and macOS hosts. If you already have Blood on your PATH you can skip it.
 
 ```sh
+.github/install-blood.sh
 npm ci
-node tools/catalog.mjs
 node tools/blood.mjs pkg fetch
-npm run test:blood
-mkdir -p .build
-node tools/blood.mjs build game --target wasm32-unknown-unknown --emit cdylib -o .build/maison.wasm
-npm test
+npm run build
+npm run dev -- --built
 ```
 
-The simulation lives in [game](game). Its public contract extends the engine with three exports called by the [studio host](web/src/studio.js). The core packages under [engine](engine) and WebXR and WebGL host files under [host](host) are from Blood XR at [5dfcc10](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc), under the [MIT license](engine/LICENSE).
+Open [localhost on port 4173](http://localhost:4173/). Use HTTPS when testing across a network. The static site is in `dist`. To build and serve with source maps, run `npm run dev` directly. The downloadable site has no server-side application dependency.
 
-## License
+## Verify
 
-[MIT](LICENSE). The editorial images in web/assets/art were made for this project with OpenAI ImageGen. The original sound effects and lake ambience in web/assets/audio were made with OpenAI Sound.
+```sh
+npm run test:blood
+npm test
+node tools/check-site.mjs
+npx playwright-core install chromium
+npm run test:e2e
+```
+
+Build first so the tests exercise the same Wasm as the published game. Set `CHROME` to a local Chrome binary to use it instead of the downloaded browser. The browser suite runs real interactions on the built site, including a virtual controller and a tracked pinch. The publishing workflow verifies a clean build, then publishes its artifact to GitHub Pages.
+
+## Source map
+
+| Directory | Responsibility |
+| --- | --- |
+| [game](game) | Blood simulation, project data, scoring, architecture, model generators, interaction and engine exports |
+| [engine](engine) | Blood XR engine packages with local extensions |
+| [host](host) | Blood XR browser runtime, WebGL renderer, light and reflection caches, WebXR device support |
+| [content](content) | Stable catalog IDs, style palettes, client and property definitions, featured designs |
+| [web](web) | Magazine site, flat and immersive menus, camera, persistent storage, sharing and photography |
+| [tools](tools) | Project builds, catalog code generation, asset photography, film production and local serving |
+| [tests](tests) | Wasm, renderer, persistence, navigation, sharing, mobile and XR regressions |
+
+## License and credits
+
+[MIT](LICENSE). Blood XR is vendored from [5dfcc10](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc) under [MIT](engine/LICENSE). The [editorial illustrations and scenic backdrops](web/assets/art) were made for this project with OpenAI ImageGen. The [interaction sounds and ambience](web/assets/audio) were generated with OpenAI Sound. Property photographs, catalog thumbnails and the gallery film come from the game renderer. The [font licenses](web/assets/fonts) and [third-party notices](web/assets/licenses) travel with the site.

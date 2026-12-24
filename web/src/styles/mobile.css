@@ -1,0 +1,272 @@
+.playing>#notice{bottom:108px}
+body.playing .notice:not(#notice){bottom:24px}
+#game .panel-scroll{touch-action:pan-y}
+#game .panel-scroll button{touch-action:pan-y}
+.playing #game .panel-scroll input[type=range]{touch-action:none}
+#game .panel-scroll select{touch-action:manipulation}
+#game .panel-scroll .ib[aria-label="Remove from board"]{color:var(--wine)}
+@media(min-width:1201px) and (max-width:1310px){
+  .view-switch .tool{padding-inline:11px}
+  .top-controls .ib{width:34px}
+  .top-controls .btn{padding:0 13px}
+}
+@media(max-width:1200px){
+  #game{--bar:64px;--drawer:324px;--pad:13px;--dock-size:62px}
+  .top-line{padding:0 12px 0 17px;gap:6px}
+  .project-label{gap:12px}
+  .project-button strong{font-size:24px}
+  .project-button small{font-size:10px}
+  .game-logo{width:28px}
+  .view-switch{left:48%}
+  .view-switch .tool{min-height:34px;padding:0 11px;font-size:12px}
+  .top-controls .btn{margin-inline:3px;min-height:37px;padding:0 13px}
+  .top-controls .ib{width:33px;height:33px;font-size:13px}
+  .top-controls .sep{margin-inline:4px}
+  .tool-dock .tool{min-width:65px;font-size:10.5px;padding:0 11px;gap:4px}
+  .tool-dock .tool .icon{width:20px;height:20px}
+  .with-panel .commission .btn{padding:0 11px}
+  .with-panel .brief-link{gap:0}
+  .with-panel .brief-link span,.with-panel .commission .btn .icon{display:none}
+  .panel-head{height:57px;padding-left:18px}
+  .panel-head h2{font-size:28px}
+  .panel-inset,.sub{padding-inline:15px}
+  .tones{gap:5px}
+  .tone input[type=color]{width:31px}
+  .swatches{gap:8px}
+}
+@media(max-width:1060px){
+  .top-controls>[data-action=share]{display:none}
+  .view-switch .tool{padding:0 10px}
+  .view-switch{left:49%}
+  .top-controls .btn{width:40px;padding:0}
+  .top-controls .btn span{display:none}
+  .with-panel .quick-help,.with-panel .snap-control{display:none}
+  .with-panel .room-bar{left:auto;right:var(--pad);transform:none}
+  .with-panel .sun-time{display:none}
+  .with-panel .canvas-tools button:first-child[data-action=sun]{display:flex}
+  .with-panel .commission{font-size:12px;gap:5px}
+}
+@media(max-width:935px){
+  .top-line{padding-inline:12px}
+  .view-switch .tool{min-width:40px}
+  .view-switch .tool span{display:none}
+  .project-button strong span{max-width:25vw}
+  .top-controls .ib{width:35px;height:35px}
+  .room-name{min-width:93px;padding:0 7px}
+  .room-name>span{font-size:12px}
+  .room-bar .ib{width:31px;height:31px}
+  .room-name small{font-size:9px}
+  .workflow>.btn,.sun-time{min-height:39px;height:39px;padding-inline:13px;font-size:12px}
+  .commission .btn .icon{display:none}
+  .commission{font-size:12px}
+  .with-panel .tool-dock .tool{min-width:54px;font-size:10px;max-width:72px;padding-inline:5px}
+  .with-panel .tool-dock .sep{margin:0 2px}
+  .with-panel .tool-dock .tool[data-action=board] span{font-size:0}
+  .with-panel .tool-dock .tool[data-action=board] span:after{content:'Board';font-size:10px}
+  .canvas-tools{gap:6px}
+  .canvas-tools>.ib,.quick-help .ib{width:38px;height:38px}
+  .tool-pair .ib,.snap-control .ib{width:34px;height:34px;font-size:13px}
+  .top-controls .btn{width:39px}
+  dialog.library,dialog.help-modal{padding:27px}
+  .project-builder{grid-template-columns:248px minmax(0,1fr)}
+  .mode-nav{padding:29px 12px 20px}
+  .proposal-body{padding:22px}
+  .options-grid{grid-template-columns:1fr 1fr}
+  .offer-image>div{padding:22px}
+  .offer-image>span{font-size:10px}
+  .photo-layout{grid-template-columns:minmax(0,1fr) 320px}
+  .photo-side{padding:29px 20px 19px}
+  .photo-side h2{font-size:34px}
+  .verdict .summary-score{width:48%;gap:10px}
+}
+@media(pointer:coarse){
+  .joystick{display:flex;align-items:center;justify-content:center;left:calc(var(--pad) + 12px);bottom:calc(var(--pad) + var(--dock-size) + 20px);width:84px;height:84px;border-radius:50%;background:#28211c4d;backdrop-filter:blur(7px);touch-action:none;border:1px solid #fff9}
+  .joystick span{width:37px;height:37px;border-radius:50%;background:#fffbeece;box-shadow:0 3px 10px #23191242;pointer-events:none}
+  .joystick:active{background:#40201b9c}
+}
+@media(max-width:760px) and (orientation:portrait),(max-width:670px){
+  #game{--bar:101px;--pad:10px;--dock-size:62px;--drawer:100%;--safe:max(10px,env(safe-area-inset-bottom))}
+  #game.drawer-on{--side:0px;--bottom:min(51dvh,490px)}
+  .top-line{align-items:flex-start;height:var(--bar);padding:8px 9px 0 14px;background:var(--ui)}
+  .project-label{height:39px;gap:9px;flex:1}
+  .game-logo{width:24px;height:35px}
+  .project-button strong{font-size:22px;gap:6px}
+  .project-button strong span{max-width:calc(100vw - 252px)}
+  .project-button strong .icon{width:13px}
+  .project-button small{font-size:9px;max-width:calc(100vw - 235px);text-overflow:ellipsis;overflow:hidden;margin-top:2px}
+  .top-controls{gap:0;min-height:39px}
+  .top-controls .ib,.top-controls .btn{width:35px;height:35px;min-height:35px;margin:0;font-size:13px}
+  .top-controls .btn{width:37px;margin:0 0 0 3px}
+  .top-controls .btn .icon{width:20px}
+  .top-controls .sep,.top-controls>[data-action=share]{display:none}
+  .top-controls>[data-action=photos]{display:none}
+  .view-switch{top:52px;left:12px;width:calc(100% - 24px);height:41px;transform:none;gap:0;justify-content:space-between}
+  .view-switch .tool{padding:0 6px;font-size:12px;min-height:33px;flex:1;gap:5px}
+  .view-switch .tool span{display:block}
+  .view-switch .tool .icon{width:16px;height:16px}
+  .room-bar,.with-panel .room-bar{gap:0;left:auto;right:var(--pad);transform:none}
+  .room-bar .ib{width:29px;height:31px}
+  .room-name{padding:1px 4px;min-width:93px}
+  .room-name>span{font-size:12px;gap:3px}
+  .room-name small{font-size:9px;margin-top:2px}
+  .sun-time,.quick-help,.snap-control{display:none}
+  .workflow>.btn{font-size:12px;min-height:39px;gap:5px;padding:0 13px}
+  .commission{gap:3px;font-size:11px;white-space:nowrap}
+  .commission .btn,.with-panel .commission .btn{padding:0 10px;gap:0;font-size:11px;min-height:31px}
+  .commission .brief-link{height:31px;gap:0;padding:0 6px}
+  .commission small,.commission .btn .icon,.brief-link span{display:none}
+  .bottom-tools{bottom:var(--safe);width:max-content;max-width:calc(100% - 14px)}
+  .tool-dock{border-radius:18px;gap:0;justify-content:space-around;padding:5px;max-width:100%}
+  .tool-dock .sep{display:none}
+  .tool-dock .tool{min-width:0;width:calc((100vw - 24px)/6);max-width:85px;padding:0 2px;gap:5px;font-size:10px;border-radius:13px}
+  .tool-dock .tool[data-action=board] span{font-size:0}
+  .tool-dock .tool[data-action=board] span:after{content:'Board';font-size:10px}
+  .with-panel .bottom-tools,.with-panel .joystick{display:none}
+  .canvas-tools{gap:8px;top:47%}
+  .canvas-tools button:first-child[data-action=sun]{display:flex}
+  .canvas-tools .tool-pair:nth-child(2){display:none}
+  .tip{padding-left:10px;gap:5px;bottom:calc(var(--safe) + var(--dock-size) + 12px);font-size:10px;white-space:normal;line-height:1.4;max-width:calc(100% - 28px);width:max-content}
+  .tip>span{max-width:230px}
+  .with-panel .tip{bottom:10px}
+  .joystick{left:14px;bottom:calc(var(--safe) + var(--dock-size) + 62px);width:75px;height:75px}
+  .joystick span{width:34px;height:34px}
+  .panel{inset:auto 0 0;width:100%;height:var(--bottom);border-radius:23px 23px 0 0;box-shadow:0 -8px 25px #3422142a}
+  .panel-head{height:52px;padding:0 14px 0 21px}
+  .panel-head h2{font-size:27px}
+  .panel-scroll{padding-bottom:calc(16px + var(--safe))}
+  .panel-inset,.sub{padding-inline:20px}
+  .panel-head .ib{width:35px;height:35px}
+  .catalog-filter{padding:11px 16px 7px}
+  .catalog-select{margin:8px 0}
+  .catalog-filter select{min-height:35px}
+  .search-inline input{min-height:34px}
+  .range-strip{margin-top:9px}
+  .catalog-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .catalog-card{max-width:210px}
+  .object-row{padding-block:8px 5px}
+  .object-row .product-photo{width:75px}
+  .item-actions{margin-bottom:9px}
+  .item-actions .ib{flex:1;max-width:62px}
+  .spin{margin-bottom:9px}
+  .drawing-frame{inset:69px 52px calc(var(--dock-size) + 28px) 11px}
+  .blueprint-on.drawer-on .drawing-frame{bottom:12px}
+  .plan-buttons{right:7px}
+  .plan-buttons .ib{width:32px;height:34px;font-size:13px}
+  .tour-bar{width:calc(100vw - 24px);gap:12px;justify-content:space-between;bottom:calc(9px + var(--safe));padding:11px 11px 11px 19px}
+  .tour-bar>div{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .tour-bar strong{font-size:21px}
+  .tour-bar i{display:none}
+  .tour-bar .btn{min-height:39px;padding:0 15px;font-size:12px}
+  .playing>#notice{bottom:calc(87px + env(safe-area-inset-bottom));font-size:12px;padding:10px 16px}
+  .playing:has(#game.drawer-on)>#notice{bottom:calc(min(51dvh,490px) + 12px)}
+}
+@media(max-width:760px){
+  dialog{max-width:calc(100vw - 18px);max-height:calc(100dvh - 24px);border-radius:16px}
+  dialog>.close{top:10px;right:10px;width:35px;height:35px}
+  dialog.confirm,dialog.library,dialog.help-modal{padding:25px 21px}
+  dialog h2{font-size:36px;margin:12px 0}
+  dialog p{font-size:14px;line-height:1.55}
+  dialog .btn,.library-head .btn,.compare-copy .btn{font-size:12px;min-height:43px;padding:0 17px;gap:8px}
+  .project-builder{display:block}
+  .mode-nav{padding:16px 13px 11px}
+  .mode-nav h2{font-size:32px;margin:0 4px 9px}
+  .mode-nav .kicker{display:none}
+  .mode-options{overflow:auto;scrollbar-width:none;gap:4px;flex-direction:row}
+  .mode-options button{min-height:38px;font-size:12px;background:#fff9}
+  .mode-options button .icon:last-child{display:none}
+  .mode-options button .icon:first-child{width:16px}
+  .offer-image{height:135px}
+  .offer-image>div{padding:16px;gap:5px}
+  .offer-image h3{font-size:33px}
+  .offer-image small{font-size:9px}
+  .offer-image>span{display:none}
+  .proposal-body{padding:16px}
+  .proposal-title h3{font-size:26px}
+  .proposal-body p{font-size:12px}
+  .options-grid{gap:10px;grid-template-columns:1fr 1fr;margin:12px 0}
+  .field select{font-size:12px}
+  .proposal-actions{gap:7px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .proposal-actions .btn{padding-inline:16px;font-size:12px}
+  .proposal-actions .btn[data-roll]{font-size:0;gap:0;padding:0 13px}
+  .proposal-actions .btn[data-roll] .icon{width:17px;height:17px}
+  .offer .dots{gap:4px}
+  .offer .dots i{width:18px;height:18px}
+  .offer strong{font-size:14px}
+  .lib-tabs{gap:15px}
+  .lib-tabs button{font-size:12px}
+  .library-head,.competition,.verdict,.photo-layout{display:block}
+  .library-head{padding-right:0}
+  .library-head .actions{margin:6px 0 10px}
+  .project-grid,.feature-cards,.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .project-caption strong,.feature-card strong{font-size:23px}
+  .project-caption small,.feature-card small{font-size:10px}
+  .project-art em{font-size:8px;left:7px;bottom:7px}
+  .project-caption{padding:10px}
+  .record-actions .ib{width:27px;height:29px;font-size:12px}
+  .record-actions{padding-inline:4px;gap:1px}
+  .help-grid{grid-template-columns:1fr}
+  .summary-score{gap:13px;margin:14px 0}
+  .summary-score>strong{font-size:45px}
+  .summary-score>strong small{font-size:14px}
+  .verdict .summary-score{width:100%;margin-top:15px}
+  .compare-copy{padding:18px 20px}
+  .compare-copy h2{font-size:30px}
+  .compare-copy .actions{gap:7px;justify-content:flex-start}
+  .compare-copy .btn{padding:0 14px}
+  .compare-plot>span{bottom:9px;left:11px;padding:4px 11px;font-size:11px}
+  .compare-plot>span+span{left:auto;right:11px}
+  .photo-stage{min-height:150px}
+  .photo-stage img{max-height:34vh}
+  .photo-side{padding-top:19px}
+  .photo-side h2{font-size:32px;margin:9px 0 15px}
+  .photo-side .menu-list{padding-top:8px;margin-top:12px}
+  .photo-side .menu-list button{padding:9px}
+  .competition{padding:20px}
+  .competition h3{font-size:31px}
+  .competition .btn{margin-top:16px}
+  .feature-cards{grid-template-columns:1fr}
+  .entry .share-photo,.entry .share-samples{width:61px;height:54px}
+  .entry .chip{font-size:10px;padding-inline:9px}
+  .entry>button{font-size:13px}
+  .entry small{font-size:10px}
+  .share-body{padding:18px}
+}
+@media(max-width:370px){
+  .top-controls .history-group .ib{width:30px}
+  .project-button strong span{max-width:calc(100vw - 234px)}
+  .project-button small{max-width:calc(100vw - 222px)}
+  .room-bar .ib{width:23px}
+  .commission .btn,.with-panel .commission .btn{padding:0 7px}
+  .commission{font-size:10px;gap:1px}
+  .tool-dock .tool span{font-size:9px}
+  .project-grid,.gallery-grid{grid-template-columns:1fr}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #game{--bar:50px;--dock-size:47px;--pad:8px;--drawer:285px}
+  #game.drawer-on{--side:calc(var(--drawer) + var(--pad));--bottom:0px}
+  .top-line{padding:0 10px;align-items:center}
+  .view-switch{width:auto;left:48%;transform:translateX(-50%);top:auto;height:39px}
+  .view-switch .tool{min-width:34px}
+  .view-switch .tool span{display:none}
+  .project-button strong{font-size:20px}
+  .project-button strong span,.project-button small{max-width:22vw}
+  .project-button small{font-size:9px;margin-top:2px}
+  .top-controls .ib{width:32px;height:32px}
+  .tool-dock .tool{min-width:56px;font-size:10px;gap:3px}
+  .tool-dock .tool .icon{width:17px;height:17px}
+  .tool-dock{border-radius:16px}
+  .tip{display:none}
+  .panel{height:auto;top:calc(var(--bar) + var(--pad));bottom:var(--pad);left:var(--pad);border-radius:16px}
+  .panel-head{height:48px}
+  .panel-head h2{font-size:24px}
+  .panel-inset,.sub{padding-inline:12px}
+  .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .with-panel .canvas-tools{display:none}
+  .with-panel .bottom-tools{display:none}
+  .with-panel .commission>span{display:none}
+  .canvas-tools{gap:4px}
+  .canvas-tools .tool-pair:nth-child(2){display:none}
+  .joystick{width:62px;height:62px;bottom:calc(var(--dock-size) + 22px)}
+  .joystick span{width:27px;height:27px}
+  .playing>#notice{bottom:68px}
+}
