@@ -144,12 +144,12 @@ export class StreamMesh {
         for (let slot = 3; slot < 7; slot++) gl.vertexAttribDivisor(slot, 1);
         return vao;
       });
-      return { vertexBuffer, indexBuffer, vaos, firsts: new Int32Array(instanceBuffers.length), vertexBytes: 0, indexBytes: 0 };
+      return { vertexBuffer, indexBuffer, vaos, firsts: new Int32Array(instanceBuffers.length), vertexBytes: 0, indexBytes: 0, joined: -1 };
     });
     gl.bindVertexArray(null);
     this.#use(this.copies[0]);
     // After a lost context, what was last sent is still in the module's memory.
-    if (this.vertices?.length) this.set(gl, this.vertices, this.words, this.indices, this.count);
+    if (this.vertices?.length) this.set(gl, this.vertices, this.words, this.indices, this.count, this.joined);
     else this.count = 0;
   }
 
@@ -168,7 +168,8 @@ export class StreamMesh {
   }
 
   /** Sends the first `words` of `vertices` and the first `count` of `indices`. Makes no objects. */
-  set(gl, vertices, words, indices, count) {
+  set(gl, vertices, words, indices, count, joined) {
+    this.joined = joined;
     this.vertices = vertices;
     this.indices = indices;
     this.words = words;
@@ -183,6 +184,8 @@ export class StreamMesh {
       gl.bufferData(gl.ARRAY_BUFFER, copy.vertexBytes, gl.DYNAMIC_DRAW);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, words);
+    if (copy.joined === joined && joined !== undefined) return this.#use(copy);
+    copy.joined = joined;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, copy.indexBuffer);
     if (copy.indexBytes !== indices.byteLength) {
       copy.indexBytes = indices.byteLength;

@@ -171,12 +171,13 @@ export class GLRenderer {
 
   /**
    * Sets a mesh that changes all the time: the first `words` floats of `vertices` and the first
-   * `count` of `indices`. The arrays keep their size from call to call.
+   * `count` of `indices`. The arrays keep their size from call to call. While `joined` stays the same,
+   * so do the indices.
    */
-  streamMesh(id, vertices, words, indices, count) {
+  streamMesh(id, vertices, words, indices, count, joined) {
     const { gl } = this;
     this.#vao = null;
-    this.#mesh(id, StreamMesh).set(gl, vertices, words, indices, count);
+    this.#mesh(id, StreamMesh).set(gl, vertices, words, indices, count, joined);
   }
 
   // A mesh can change kind when an edit to the experience renumbers them.

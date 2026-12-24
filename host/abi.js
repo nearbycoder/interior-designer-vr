@@ -252,9 +252,11 @@ export const ENV_ROOMS = 32;
 export const ROOM_STRIDE = 8;
 export const MAX_ROOMS = 8;
 export const VERTEX_STRIDE = 8;
-export const MESH_INFO_WORDS = 5;
+export const MESH_INFO_WORDS = 6;
 export const MESH_VERTEX_ROOM = 3;
 export const MESH_INDEX_ROOM = 4;
+/** Changes when a streamed mesh joins its vertices differently. */
+export const MESH_INDEX_REV = 5;
 export const EVENT_STRIDE = 8;
 export const EV_KIND = 0;
 export const EVENT_SOUND = 1;

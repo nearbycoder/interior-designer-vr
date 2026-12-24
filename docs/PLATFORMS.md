@@ -45,6 +45,7 @@ The desktop parity test passed locally on Linux x86-64. Android NDK r29 produced
 Start from a seated position in a clear play area. Log the exact browser, device, refresh rate offered, render scale, input profile and any missing optional features.
 
 0. Finish the tutorial once with controllers and once with bare hands, seated and standing. Check that each card is readable, the tray and shelf are within reach, and eye height settles after sitting down or getting up. Walk through every doorway with the stick, and by swinging the arms.
+   Check that the gloves line up with your own hands and close naturally on each tool, that a carried chair feels weighted and never late, and that echo, birds and crickets sit behind the other sounds.
 1. Open a furnished villa. Enter VR and recenter. Reach the catalog, color controls, time-of-day controls, project browser and studio menu without walking. Test right and left dominant hands.
 2. Buy, grab, resize, release, undo and redo furniture. Try a blocked door, an overlapping footprint and a tall cabinet. Verify valid and invalid feedback, scale, wall snaps and floor contact.
 3. Toggle the tabletop. Rotate and resize the model, use a tape, apply a finish and return to full scale. Teleport to another room. Exercise snap turning first and smooth movement separately.

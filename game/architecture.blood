@@ -155,7 +155,7 @@ fn Drawing.item(mut d: Drawing,mut w: bxr.World, plan: Plan,r: Room,v: Piece,hig
 }
 
 fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u32,
-        selected: u32, grid: bool, show_ghost: bool, ghost: Piece, bad: bool) {
+        selected: u32, grid: bool, show_ghost: bool, ghost: Piece, bad: bool, lifted: u32 = 0) {
     let focus = std.num.min(room,plan.rooms.len().to_u32()-1)
     let r = plan.rooms[focus.to_u64()]
     d.focus = focus
@@ -166,6 +166,13 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
     let held=Piece {}
     if show_ghost {
         if plan.find_piece(ghost.id) is .Some(found) { held=found }
+    }
+    d.beam=0
+    let up=if lifted>0 && plan.find_piece(lifted) is .Some(found) {found} else {Piece {}}
+    if lifted>0 {
+        let home=plan.rooms[up.room.to_u64()]
+        d.at(xyz(home.x+up.x,up.y,home.z+up.z),up.angle,0)
+        d.lifted=d.local
     }
     for i in 0..plan.rooms.len() {
         let idx = i.to_u32()
@@ -181,7 +188,9 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
                 let side=b.nearest(v.x,v.z)
                 if (d.cut & (1u32 << side))!=0 { continue }
             }
-            d.item(mut w,plan,b,v,v.id==selected,bad && v.id==ghost.id)
+            d.mute=lifted>0 && (v.id==lifted || plan.follows(up,original))
+            d.item(mut w,plan,b,if d.mute {original} else {v},v.id==selected,bad && v.id==ghost.id)
+            d.mute=false
         }
     }
 }
@@ -189,6 +198,8 @@ fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u3
 fn Game.draw(mut g: Game,mut w: bxr.World) {
     w.clear()
     g.drawing.owners.clear()
+    g.drawing.handles.clear()
+    g.drawing.tints.clear()
     let view = if g.inspecting {5u32} else {g.view}
     daylight(mut w,if g.inspecting {13.2} else if g.xr.lesson.reveal>0.0 {11.0} else {g.time},view)
     g.drawing.cut = g.cut
@@ -211,7 +222,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
         }
         if g.before { g.drawing.compose(mut w,g.start,g.room,view,0,false,false,g.ghost,false) }
         else if g.showing_draft { g.drawing.compose(mut w,g.draft,g.room,view,0,g.grid,false,g.ghost,false) }
-        else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0) }
+        else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0,g.xr.lift.id) }
     }
     if g.xr.active {
         if g.distances && !g.before && !g.showing_draft && g.guides {g.guidelines(mut w)}

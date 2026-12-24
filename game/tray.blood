@@ -375,7 +375,7 @@ fn Game.lay_palette(mut g: Game,mut w: bxr.World,tray: bxr.input.Pose,visible: b
         g.xr.tray.mixed=true
         for i in 0..8u64 {
             let paint=pigment(g.xr.tray.collection,i)
-            let d=Drawing {survey:true,owner:WELLS+i.to_u32()}
+            let d=Drawing {survey:true,fine:true,owner:WELLS+i.to_u32()}
             let scratch=bxr.World.new()
             d.rod(mut scratch,paint.finish,paint.color,0.0,0.0,0.0,0.043,0.006,0.043,0.002)
             g.xr.kit.replace(mut w,WELLS+i.to_u32(),move d)

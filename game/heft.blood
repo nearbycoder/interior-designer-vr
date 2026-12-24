@@ -1,0 +1,274 @@
+/// Weight. A carried piece leaves the drawing of the room and moves as one solid thing: it lags a
+/// little behind the hand, leans into its own speed and lands with a thud. The room and its cached
+/// light are drawn once when a piece goes up and once when it comes down, however far it travels.
+namespace maison
+
+const LANDING: f32 = 0.17
+const RETURN: f32 = 0.3
+const CLEARANCE: f32 = 0.055
+
+@derive(Copy)
+struct Lift {
+    // The piece in the air, or 0.
+    id: u32 = 0
+    held: Piece = Piece {}
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    speed: math.Vec3 = math.Vec3.ZERO
+    rise: f32 = 0.0
+    mass: f32 = 0.0
+    // Seconds until it touches down, and whether it only goes back to where it came from.
+    landing: f32 = 0.0
+    returning: bool = false
+    hand: u64 = 0
+    bad: bool = false
+    scrape: f32 = 0.0
+}
+
+/// A rough weight from 0 for a vase to 1 for a wardrobe.
+fn Piece.heft(v: Piece) -> f32 {clamp((v.w*v.h*v.d-0.01)/1.1,0.0,1.0)}
+
+fn Game.piece_pose(g: Game,v: Piece) -> bxr.input.Pose {
+    let r=g.plan.rooms[v.room.to_u64()]
+    let root=if g.view is 3 | 4 {g.anchor.rot} else {math.Quat.IDENTITY}
+    bxr.input.Pose {pos:g.world_point(xyz(r.x+v.x,v.y,r.z+v.z)),rot:root.mul(math.Quat.from_rotation_y(radians(v.angle)))}
+}
+
+/// Builds the solid copy: the piece, whatever stands on it, its contact shadow and a gilt frame that
+/// shows where it will land.
+fn Game.model_lift(mut g: Game,mut w: bxr.World,original: Piece,ghost: Piece) {
+    let d=Drawing {survey:true}
+    let scratch=bxr.World.new()
+    d.at(math.Vec3.ZERO,0.0,GHOST)
+    if ghost.model>0 {d.custom(mut scratch,ghost,g.plan.models[ghost.model.to_u64()-1],false,0)}
+    else {d.furniture(mut scratch,ghost)}
+    let away=math.Quat.from_rotation_y(-radians(ghost.angle))
+    for v in g.plan.pieces {
+        if v.id==original.id || v.room!=original.room || !g.plan.follows(original,v) {continue}
+        let b=accompany(original,ghost,v)
+        let from=d.parts.len()
+        if b.model>0 {d.custom(mut scratch,b,g.plan.models[b.model.to_u64()-1],false,0)}
+        else {d.furniture(mut scratch,b)}
+        let shift=away.mul_vec3(xyz(b.x-ghost.x,b.y-ghost.y,b.z-ghost.z))
+        let turn=math.Quat.from_rotation_y(radians(b.angle-ghost.angle))
+        for i in from..d.parts.len() {
+            let part=d.parts[i]
+            part.center=shift.add(turn.mul_vec3(part.center))
+            part.rot=turn.mul(part.rot)
+            d.parts[i]=part
+        }
+    }
+    g.xr.kit.replace(mut w,GHOST,move d)
+    let f=Drawing {survey:true,owner:FOOTPRINT}
+    if !(ghost.mount() is 2 | 3) && ghost.y<0.05 {
+        f.form(mut scratch,QUAD,CONTACT,0x1d0f09,0.0,0.024,0.0,ghost.w*1.37+0.24,ghost.d*1.37+0.24,1.0,0.0,-90.0)
+        for j in 0..2u64 {
+            f.box(mut scratch,MARK,0xebae51,sign_at(j)*(ghost.w+0.092)*0.5,0.033,0.0,0.011,0.007,ghost.d+0.103)
+            f.box(mut scratch,MARK,0xebae51,0.0,0.033,sign_at(j)*(ghost.d+0.092)*0.5,ghost.w+0.081,0.007,0.011)
+        }
+    }
+    g.xr.kit.replace(mut w,FOOTPRINT,move f)
+}
+
+/// Takes a piece out of the room's drawing. Its new copy starts exactly where it stood.
+fn Game.heave(mut g: Game,mut w: bxr.World,original: Piece,k: u64) {
+    g.model_lift(mut w,original,g.ghost)
+    let mass=original.heft()
+    g.xr.lift=Lift {id:original.id,held:g.ghost,pose:g.piece_pose(original),mass,hand:k}
+    w.haptic(k.to_u32(),0.25+0.45*mass,24.0+44.0*mass)
+    g.xr.sound(mut w,bxr.abi.SND_GRAB,g.xr.lift.pose.pos,0.4+0.3*mass,1.12-0.4*mass)
+    g.dirty=true
+}
+
+/// How far along a ray the piece in the air is, so a quick hand can catch it again before it lands.
+fn Game.catch_lift(g: Game,from: math.Vec3,dir: math.Vec3) -> f32 {
+    let s=g.xr.lift
+    if s.id==0 || s.landing<=0.0 {return 999.0}
+    let scale=if g.view==3 {g.mini} else {1.0f32}
+    let inv=s.pose.rot.conjugate()
+    let o=inv.mul_vec3(from.sub(s.pose.pos)).scale(1.0/scale).sub(xyz(0.0,s.held.h*0.5,0.0))
+    let d=inv.mul_vec3(dir)
+    let near=0.0f32
+    let far=999.0f32
+    for axis in 0..3u64 {
+        let (p,v,half)=match axis {0=>(o.x,d.x,s.held.w*0.5),1=>(o.y,d.y,s.held.h*0.5),_=>(o.z,d.z,s.held.d*0.5)}
+        if v.abs()<0.00001 {
+            if p.abs()>half {return 999.0}
+            continue
+        }
+        let a=(-half-p)/v
+        let b=(half-p)/v
+        near=std.f32.max(near,std.f32.min(a,b))
+        far=std.f32.min(far,std.f32.max(a,b))
+    }
+    if near>far {999.0} else {near*scale}
+}
+
+/// Lets go. The piece falls where it was let go, or glides home if it cannot stand there.
+fn Game.release(mut g: Game,returning: bool,home: Piece) {
+    if g.xr.lift.id==0 {return}
+    g.xr.lift.returning=returning
+    g.xr.lift.landing=if returning {RETURN} else {LANDING}
+    g.xr.lift.bad=false
+    if returning {g.xr.lift.held=home}
+    g.dirty=true
+}
+
+/// Puts everything back at once, before the view changes.
+fn Game.unlift(mut g: Game) {
+    if g.xr.lift.id==0 {return}
+    g.xr.lift=Lift {}
+    g.xr.kit.hide(GHOST)
+    g.xr.kit.hide(FOOTPRINT)
+    g.dirty=true
+}
+
+fn Game.float(mut g: Game,mut w: bxr.World,dt: f32) {
+    let s=g.xr.lift
+    if s.id==0 {return}
+    let scale=if g.view==3 {g.mini} else {1.0f32}
+    if s.landing==0.0 {
+        // Someone else may have changed the plan under the hand.
+        if g.xr.hold.hand>1 || g.plan.find_piece(s.id) is .None {g.unlift(); return}
+        let v=g.ghost
+        if v.w!=s.held.w || v.h!=s.held.h || v.d!=s.held.d {
+            if g.plan.find_piece(s.id) is .Some(original) {g.model_lift(mut w,original,v)}
+        }
+        let moved=(v.x-s.held.x).abs()+(v.z-s.held.z).abs()
+        if moved>0.001 || v.angle!=s.held.angle {
+            // Furniture bumps over the floor a step at a time.
+            s.scrape+=moved+(if v.angle!=s.held.angle {0.05f32} else {0.0})
+            if s.scrape>0.045 {s.scrape=0.0;w.haptic(s.hand.to_u32(),0.07+0.2*s.mass,7.0+7.0*s.mass)}
+        }
+        s.held=v
+        s.bad=g.invalid!=0
+    }
+    let goal=g.piece_pose(s.held)
+    let quick=if s.landing>0.0 {if s.returning {13.0f32} else {30.0}} else {19.0-9.0*s.mass}
+    let k=1.0-std.f32.exp(-dt*quick)
+    let next=s.pose.pos.lerp(goal.pos,k)
+    let speed=if dt>0.0001 {next.sub(s.pose.pos).scale(1.0/dt)} else {math.Vec3.ZERO}
+    s.speed=s.speed.lerp(speed,1.0-std.f32.exp(-dt*12.0))
+    s.pose.pos=next
+    s.pose.rot=s.pose.rot.nlerp(goal.rot,k)
+    let up=if s.held.mount() is 2 | 3 || s.landing>0.0 {0.0f32} else {CLEARANCE*(1.0-0.45*s.mass)}
+    if s.landing>0.0 {
+        // It drops faster and faster, the way things do.
+        let t=clamp(1.0-s.landing/LANDING,0.0,1.0)
+        if !s.returning {s.rise=std.f32.max(0.0,s.rise*(1.0-t*t))} else {s.rise+=(0.0-s.rise)*k}
+        s.landing=std.f32.max(0.0,s.landing-dt)
+    } else {s.rise+=(up-s.rise)*(1.0-std.f32.exp(-dt*11.0))}
+    let shown=s.pose
+    shown.pos.y+=s.rise*scale
+    let flat=xyz(s.speed.x,0.0,s.speed.z)
+    let lean=clamp(flat.length()/scale*0.05,0.0,0.095)*(1.0-0.5*s.mass)
+    if lean>0.002 && !(s.held.mount()==2) {
+        shown.rot=math.Quat.from_axis_angle(math.Vec3.Y.cross(flat).normalize_or_zero(),-lean).mul(shown.rot)
+    }
+    g.xr.kit.put(GHOST,shown,scale,if s.landing>0.0 {0.0} else {0.5},s.bad)
+    let floor=goal
+    floor.pos=goal.pos.add(g.anchor_up().scale(-s.held.y*scale))
+    if s.landing==0.0 || !s.returning {g.xr.kit.put(FOOTPRINT,floor,scale,0.0,s.bad)} else {g.xr.kit.hide(FOOTPRINT)}
+    // A lamp keeps lighting the room from the hand.
+    if g.drawing.beam>0 {w.env.rooms[g.drawing.beam].center=shown.point(g.drawing.beam_at.scale(scale))}
+    g.xr.lift=s
+    if s.landing>0.0 {return}
+    if up==0.0 && s.rise<0.02 && g.xr.hold.hand>1 {
+        if !s.returning {
+            let v=s.held
+            let hard=!(g.plan.rooms[v.room.to_u64()].sides[4].finish is 1 | 2 | 11 | 30)
+            g.xr.sound(mut w,if s.mass>0.22 {SND_THUD} else {bxr.abi.SND_DROP},s.pose.pos,0.45+0.5*s.mass,(if hard {1.12f32} else {0.86})-0.3*s.mass)
+            w.haptic(s.hand.to_u32(),0.35+0.6*s.mass,30.0+50.0*s.mass)
+        }
+        g.unlift()
+    }
+}
+
+fn Game.anchor_up(g: Game) -> math.Vec3 {if g.view is 3 | 4 {g.anchor.rot.mul_vec3(math.Vec3.Y)} else {math.Vec3.Y}}
+
+/// A soft edge of light on whatever a hand is about to take.
+@derive(Copy)
+struct Hover {
+    id: u32 = 0
+    glow: f32 = 0.0
+}
+
+fn Drawing.shine(d: Drawing,mut w: bxr.World,id: u32,glow: f32) {
+    if id==0 {return}
+    let bits=uint(255.0-215.0*glow,255)<<24
+    for i in 0..d.handles.len() {
+        if d.owners[i]==id && d.tints[i]!=0 {w.set_color(d.handles[i],(d.tints[i]&0xffffff) | bits)}
+    }
+}
+
+fn Game.hover(mut g: Game,mut w: bxr.World,dt: f32) {
+    for k in 0..2u64 {
+        let s=g.xr.hover[k]
+        let a=g.xr.actors[k]
+        let id=0u32
+        if a.active && !g.xr.cursor[k].panel && g.xr.tray.hot[k].item==0 && g.xr.hold.hand>1 && g.xr.shelf.hand>1 && g.xr.model_hand>1 && !g.xr.hidden && !g.before {
+            id=if g.xr.cursor[k].id<SURFACE_ID {g.xr.cursor[k].id} else {0}
+            if g.xr.tool==0 || g.xr.tray.wield!=k {
+                let near=g.near_piece(a.pinch)
+                if near!=0 {id=near}
+            }
+        }
+        if id!=s.id {
+            g.drawing.shine(mut w,s.id,0.0)
+            if id!=0 {w.haptic(k.to_u32(),0.05,5.0)}
+            s.id=id
+            s.glow=0.0
+        }
+        if s.id!=0 {
+            s.glow+=(1.0-s.glow)*(1.0-std.f32.exp(-dt*13.0))
+            g.drawing.shine(mut w,s.id,s.glow)
+        }
+        g.xr.hover[k]=s
+    }
+}
+
+/// The dark between two places. It is there at once and lifts slowly, so nothing ever jumps in view.
+@derive(Copy)
+struct Veil {
+    dark: f32 = 1.0
+    rate: f32 = 0.85
+    hold: f32 = 0.35
+}
+
+fn Veil.close(mut v: Veil,rate: f32,hold: f32 = 0.03) {
+    v.dark=1.0
+    v.rate=rate
+    v.hold=hold
+}
+
+fn Veil.step(mut v: Veil,dt: f32) {
+    if v.hold>0.0 {v.hold-=dt}
+    else {v.dark=std.f32.max(0.0,v.dark-dt*v.rate)}
+}
+
+fn Headset.curtain(mut h: Headset,mut w: bxr.World,dt: f32) {
+    h.veil.step(dt)
+    if h.veil.dark<=0.0 || h.hidden || h.ar {return}
+    let e=h.entities[VEIL_AT]
+    h.show(mut w,VEIL_AT,h.head.pos,math.Quat.IDENTITY,math.Vec3.splat(4.0),0)
+    w.set_color(e,uint(255.0*std.f32.smoothstep(0.0,1.0,h.veil.dark),255)<<24)
+}
+
+/// The model rises to the table when it appears. The player's frame moves, so the house is not redrawn.
+fn Game.arrive(mut g: Game,mut w: bxr.World,dt: f32,head: bxr.input.Pose) {
+    if g.xr.arrival<=0.0 {return}
+    if g.view!=3 {g.xr.arrival=0.0; return}
+    g.xr.arrival=std.f32.max(0.0,g.xr.arrival-dt/1.05)
+    let e=g.xr.arrival*g.xr.arrival*g.xr.arrival
+    let ahead=math.Quat.from_rotation_y(bxr.input.heading(head)).mul_vec3(xyz(0.0,0.0,-0.3))
+    w.rig.pos=xyz(-ahead.x*e,0.26*e,-ahead.z*e)
+}
+
+test "a heavy piece lags more than a light one and both reach their place" {
+    let small=Piece {w:0.2,h:0.3,d:0.2}
+    let big=Piece {w:2.2,h:0.9,d:1.0}
+    assert small.heft()<0.02 && big.heft()>0.9
+    let v=Veil {}
+    v.close(5.0)
+    for _ in 0..60u64 {v.step(0.011)}
+    assert v.dark==0.0
+}

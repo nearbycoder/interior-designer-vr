@@ -42,10 +42,12 @@ fn setup(mut w: bxr.World) -> Game {
 }
 
 fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
-    if g.dirty { g.draw(mut w) }
+    if g.dirty && g.xr.lift.landing<=0.0 { g.draw(mut w) }
     if g.xr.active {
         g.xr_frame(mut w,f)
-        if g.dirty { g.draw(mut w) }
+        // A falling piece finishes its fall before the room is drawn with it.
+        if g.dirty && g.xr.lift.landing<=0.0 { g.draw(mut w) }
+        g.hover(mut w,clamp(f.dt,0.0,0.06))
         g.xr.tools(mut w,g.view,g.mini,g.anchor,f)
         if g.xr.event!=0 {
             w.haptic(g.xr.action_hand,if g.xr.code==0 {0.21} else {0.42},if g.xr.code==0 {21.0} else {48.0})

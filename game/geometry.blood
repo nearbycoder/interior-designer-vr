@@ -29,11 +29,16 @@ const CAPTION: u32 = MARK+7
 // sun and occlusion maps, so a tool never stamps its shadow on the floor.
 const PROP: u32 = MARK+8
 const EDGES: u32 = PROP+FINISH_COUNT*2
+// Kid leather, and the dark between two places.
+const KID: u32 = EDGES+1
+const VEIL: u32 = EDGES+2
 const CONE: u32 = 20
 const CARD: u32 = 21
 const TOAST: u32 = 22
 const LABEL: u32 = 23
 const LABELS: u32 = 32
+const CUFF: u32 = LABEL+LABELS+1
+const GLOVES: u32 = CUFF+1
 const MARK: u32 = FINISH_COUNT*2
 const PANEL: u32 = MARK+1
 const LATTICE: u32 = MARK+2
@@ -169,6 +174,8 @@ fn materials(mut w: bxr.World) {
     let _ = w.mesh(printed(0.0,420.0,1024.0,92.0))
     for i in 0..LABELS { let _ = w.mesh(printed((i%4).to_f32()*256.0,512.0+(i/4).to_f32()*64.0,256.0,64.0)) }
     let _ = w.mesh(tunnel())
+    let _ = w.mesh(cuff())
+    for _ in 0..2u64 { let _ = w.stream_mesh(GLOVE_VERTS,GLOVE_WORDS,0.34) }
     finishes(mut w,0.0)
     let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.splat(2.0) })
     let _ = w.material(bxr.Material { shade: 0, texture: 2, params: math.Vec4.new(1.0,0.0,0.0,0.0), flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 10 })
@@ -180,6 +187,8 @@ fn materials(mut w: bxr.World) {
     let _ = w.material(bxr.Material { shade: 0, texture: 4, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE, layer: 11, params: math.Vec4.new(1.0,0.0,0.0,8.0) })
     finishes(mut w,1.0)
     let _ = w.material(bxr.Material { shade: bxr.abi.SHADE_GRID, color: math.Vec3.ZERO, layer: 15, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE, params: math.Vec4.new(0.00005,0.00005,0.41,0.6) })
+    let _ = w.material(bxr.Material { roughness: 0.5, params: math.Vec4.new(50.0,0.62,0.0,1.0) })
+    let _ = w.material(bxr.Material { shade: 0, color: math.Vec3.ZERO, layer: 15, flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE, params: math.Vec4.new(0.0,0.0,0.0,9.0) })
 }
 
 /// One rectangle of the sign sheet, in its pixels, on a unit quad.

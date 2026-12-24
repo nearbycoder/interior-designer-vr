@@ -112,8 +112,9 @@ fn Headset.shape(mut h: Headset,mut w: bxr.World,mesh: u32,material: u32) {
 
 const RULER: u64 = 9
 const HANDS: u64 = 12
-const TUNNEL_AT: u64 = 62
-const POOL: u64 = 63
+const TUNNEL_AT: u64 = 20
+const VEIL_AT: u64 = 21
+const POOL: u64 = 22
 
 fn Headset.build(mut h: Headset,mut w: bxr.World) {
     h.entities.clear()
@@ -127,11 +128,23 @@ fn Headset.build(mut h: Headset,mut w: bxr.World) {
     h.shape(mut w,STEM,MARK)
     h.shape(mut w,BALL,MARK)
     h.shape(mut w,BALL,MARK)
-    for _ in 0..2u64 {
-        for _ in 0..24u64 { h.shape(mut w,SEGMENT,PROP) }
-        h.shape(mut w,STEM,PROP+2)
+    for k in 0..2u32 {
+        h.shape(mut w,GLOVES+k,KID)
+        h.shape(mut w,CUFF,PROP+2)
+        h.shape(mut w,RING,PROP+8)
+        h.shape(mut w,BALL,PROP+8)
     }
     h.shape(mut w,LABEL+LABELS,EDGES)
+    h.shape(mut w,BALL,VEIL)
+    if h.skin.at.len()==0 {
+        h.skin.make()
+        for k in 0..2u32 {
+            w.write_stream(bxr.MeshId {raw:GLOVES+k}) { mut _verts,mut indices =>
+                h.skin.join(k==0,mut indices)
+                (h.skin.at.len(),h.skin.indices.len())
+            }
+        }
+    }
     h.wreck.pieces.clear()
     for _ in 0..CHIPS {
         let e=w.spawn(bxr.MeshId {raw:BLOCK},bxr.MaterialId {raw:PROP},math.Vec3.ZERO)
@@ -163,7 +176,7 @@ fn Headset.load_roller(mut h: Headset,mut w: bxr.World) {
     let old=h.kit.roller
     if h.kit.ready && (b.color!=old.color || b.finish!=old.finish) {
         h.kit.roller=b
-        let d=Drawing {survey:true,owner:NAPKIN}
+        let d=Drawing {survey:true,fine:true,owner:NAPKIN}
         let scratch=bxr.World.new()
         d.rod(mut scratch,b.finish,b.color,0.0,0.0,-NAP,0.052,0.162,0.052,0.006,0.0,0.0,90.0)
         h.kit.replace(mut w,NAPKIN,move d)
@@ -183,13 +196,25 @@ fn Headset.lay_ruler(mut h: Headset) {
     h.kit.put(label,bxr.input.Pose {pos:mid.add(xyz(0.0,0.03*size,0.0)).add(to.normalize_or_zero().scale(0.05)),rot:math.Quat.from_rotation_y(std.f32.atan2(to.x,to.z))},size)
 }
 
+/// What the fingers of a controller hand are doing.
+fn Headset.hand_shape(h: Headset,k: u64,holding: bool) -> u32 {
+    if holding {return FIST}
+    if h.tray.figure==k || h.tray.sun==k || h.shelf.hand==k {return PINCHED}
+    if h.hold.hand==k {return if h.hold.near {FIST} else {PINCHED}}
+    let t=h.tray.hot[k]
+    if t.near && key(t.item) {return POKING}
+    if h.panel.visible && h.panel.finger(h.actors[k]) is .Some(_) {return POKING}
+    EMPTY_HAND
+}
+
 fn Headset.tools(mut h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose,f: bxr.input.Frame) {
     if h.entities.len()<POOL { return }
     for e in h.entities { w.set_shown(e,false) }
     h.load_roller(mut w)
-    h.kit.flush(mut w)
+    h.kit.flush(mut w,clamp(f.dt,0.0,0.06))
     if h.hidden { return }
     h.blinkers(mut w)
+    h.curtain(mut w,clamp(f.dt,0.0,0.06))
     let panel=h.panel
     if panel.visible {h.show(mut w,0,panel.pose.pos,panel.pose.rot,xyz(panel.w,panel.h,1.0),0xffffff)}
     for k in 0..2u64 {
@@ -210,15 +235,16 @@ fn Headset.tools(mut h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr
             let size=clamp(point.length*0.0085,0.006,0.04)
             if live {h.show(mut w,if point.panel || item {at+1} else {at+2},end,math.Quat.IDENTITY,math.Vec3.splat(size),color)}
         } else if point.panel {h.show(mut w,at+1,end,math.Quat.IDENTITY,math.Vec3.splat(0.009),color)}
-        let base=HANDS+k*25
         if !h.ar || a.kind==bxr.abi.HAND_CONTROLLER || h.fit.arm>1.01 {
-            let grip=holding || h.tray.figure==k || h.tray.sun==k || h.shelf.hand==k
-            if a.kind==bxr.abi.HAND_CONTROLLER {h.glove(mut w,knuckles(a,k,grip),base,a.select.value)}
+            if a.kind==bxr.abi.HAND_CONTROLLER {
+                h.fingers[k].follow(a,f.hands[k].touches,h.hand_shape(k,holding),clamp(f.dt,0.0,0.06))
+                h.glove(mut w,knuckles(a,k,h.fingers[k]),k,a.select.value)
+            }
             else if f.has_joints(k) {
                 let p=[math.Vec3.ZERO;25]
                 for i in 0..25u64 {p[i]=f.joint_pos(k,i)}
-                h.glove(mut w,p,base,a.select.value)
-            } else { h.show(mut w,base,a.pinch,a.grip.rot,xyz(0.03,0.05,0.03),0xe9dfcc) }
+                h.glove(mut w,p,k,a.select.value)
+            } else { h.show(mut w,HANDS+k*4+3,a.pinch,a.grip.rot,xyz(0.03,0.05,0.03),0xe9dfcc) }
         }
         if !point.panel && !item && point.id>=SURFACE_ID && (point.id-SURFACE_ID)%8==4 && view==0 && !holding && h.shelf.hand>1 && h.tool is 0 | 3 && !(h.lesson.on && h.lesson.step<STEP_IN) {
             let r=clamp(point.length*0.07,0.15,0.36)

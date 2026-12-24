@@ -200,8 +200,13 @@ fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         }
         let code=if s.code!=0 {s.code} else {g.install(s.piece)}
         let r=g.plan.rooms[s.piece.room.to_u64()]
-        g.xr.sound(mut w,if code==0 {bxr.abi.SND_IMPACT} else {bxr.abi.SND_FAIL},g.world_point(xyz(r.x+s.piece.x,s.piece.y,r.z+s.piece.z)),0.7)
-        if code==0 {g.xr.shelf.open=false;w.haptic(k.to_u32(),0.6,42.0)}
+        if code==0 {
+            g.xr.shelf.open=false
+            if g.plan.find_piece(g.selected) is .Some(v) {
+                g.model_lift(mut w,v,v)
+                g.xr.lift=Lift {id:v.id,held:v,pose:g.piece_pose(v),rise:0.13,mass:v.heft(),hand:k,landing:LANDING}
+            }
+        } else {g.xr.sound(mut w,bxr.abi.SND_FAIL,g.world_point(xyz(r.x+s.piece.x,s.piece.y,r.z+s.piece.z)),0.7)}
         g.xr.message(18,k,code)
         return
     }
@@ -220,7 +225,7 @@ fn Game.install(mut g: Game,placed: Piece) -> u32 {
     g.commit(move p,id,v.room,if v.mount()==5 {5} else if v.tag()==10 || v.tag()==12 {3} else {1})
 }
 
-fn Game.lay_shelf(mut g: Game) {
+fn Game.lay_shelf(mut g: Game,dt: f32) {
     let s=g.xr.shelf
     let carrying=s.hand<2
     let show=s.open && !carrying && !g.xr.hidden && !g.xr.panel.visible
@@ -257,7 +262,7 @@ fn Game.lay_shelf(mut g: Game) {
     }
     if !carrying {
         g.xr.kit.hide(HELD)
-        g.xr.kit.hide(GHOST)
+        if g.xr.lift.id==0 {g.xr.kit.hide(GHOST)}
         return
     }
     let a=g.xr.actors[s.hand]
@@ -269,8 +274,14 @@ fn Game.lay_shelf(mut g: Game) {
     if s.shown {
         let r=g.plan.rooms[s.piece.room.to_u64()]
         let v=s.piece
-        let root=if g.view is 3 | 4 {g.anchor.rot} else {math.Quat.IDENTITY}
-        g.xr.kit.put(GHOST,bxr.input.Pose {pos:g.world_point(xyz(r.x+v.x,v.y,r.z+v.z)),rot:root.mul(math.Quat.from_rotation_y(radians(v.angle)))},if g.view==3 {g.mini} else {1.0},0.1,s.code!=0)
+        let goal=g.piece_pose(v)
+        let was=g.xr.kit.at(GHOST)
+        if g.xr.kit.shown(GHOST) && was.pos.sub(goal.pos).length()<if g.view==3 {0.4} else {3.0} {
+            // It glides from place to place like a carried piece.
+            let k=1.0-std.f32.exp(-dt*17.0)
+            goal=bxr.input.Pose {pos:was.pos.lerp(goal.pos,k),rot:was.rot.nlerp(goal.rot,k)}
+        }
+        g.xr.kit.put(GHOST,goal,if g.view==3 {g.mini} else {1.0},0.55,s.code!=0)
     } else {g.xr.kit.hide(GHOST)}
 }
 

@@ -144,6 +144,9 @@ A tray follows you at your lap. Reach for a thing and pull the trigger or pinch,
 
 Tap a lamp or a fireplace to switch it on or off. Squeeze to put a tool back.
 
+Whatever you can pick up or press gets a warm edge as you reach for it, and your fingertip glows when it is close enough to touch. A carried piece trails and leans a little behind your hand. The frame on the floor shows where it will stand: let go and it drops into place, or glides back to where it was if it doesn't fit. You can catch it again on the way down.
+
+
 ### Getting around
 
 The left stick walks where you look and slides along walls and furniture. The right stick turns. Doorways lead through the whole house, and you can carry a chair along with the other hand. With a single controller, its stick does both. With bare hands, let both arms swing as if you were walking, or raise a thumb and lean it to turn. Pointing at the floor and selecting always jumps there.
@@ -153,6 +156,10 @@ The edges of the view darken a little while it slides, which helps against motio
 ### Make it fit
 
 **Comfort → Eye height** sets how high you stand in the room, from 0.6 to 2.4 m. On **Auto**, a seated player gets a standing view of 1.55 m and a standing player keeps their real height. Sit down or stand up at any time and the view adjusts after a moment. **Arm reach** carries your hands up to two and a half times further than your arms go, starting beyond the elbow so close work stays exact. **Pointer length** is the range of the ray. The tutorial asks for the first two, and the same choices are under **Settings** on the desktop.
+
+### Sound and atmosphere
+
+Footsteps, tools and furniture echo a little in a room, less in the dollhouse, and not at all in mixed reality. With **Comfort → Atmosphere** on, birds sing outside your windows by day, crickets take over at night and a lit fire crackles. Turn it off for silence between actions.
 
 ### Mixed reality
 

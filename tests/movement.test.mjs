@@ -165,3 +165,47 @@ test('the stick alone leads through every room of an empty house',async()=>{
   assert.equal(seen.size,rooms.length)
   g.free()
 })
+
+const heading=p=>{p.frame();const q=p.g.x.input.subarray(abi.IN_HEAD+4,abi.IN_HEAD+7);return 2*Math.atan2(q[0],q[2])}
+/** Both arms swing like someone out for a stroll, `apart` radians out of step. */
+function stroll(p,frames,apart=Math.PI){
+  for(let i=0;i<frames;i++){
+    const at=side=>.17*Math.sin(i/90*Math.PI*2*1.1+(side?apart:0))
+    for(const side of [0,1])p.set(side,{bare:true,x:side?.2:-.2,y:.86+Math.abs(at(side))*.1,z:-.12+at(side),pitch:0,curl:.5})
+    p.frame()
+  }
+}
+test('bare hands walk by swinging both arms and stop when the arms do',async()=>{
+  const p=await house()
+  stroll(p,1)
+  const from=p.head()
+  stroll(p,180)
+  const to=p.head()
+  assert.ok(from[2]-to[2]>.8,'walked forwards: '+(from[2]-to[2]))
+  near(to[0],from[0],.25)
+  p.frame(40)
+  const rest=p.head();p.frame(30)
+  assert.deepEqual(p.head(),rest)
+})
+test('arms that move together, or a walk set to teleport only, go nowhere',async()=>{
+  for(const [options,apart] of [[{},0],[{pace:0},Math.PI]]){
+    const p=await house(options)
+    stroll(p,1)
+    const from=p.head()
+    stroll(p,150,apart)
+    const to=p.head()
+    near(to[0],from[0],1e-3);near(to[2],from[2],1e-3)
+  }
+})
+test('a raised thumb turns the way it leans, and not while it stands up straight',async()=>{
+  const p=await house()
+  p.set(0,{bare:true});p.set(1,{bare:true,curl:1,lean:0});p.frame(60)
+  const from=heading(p)
+  p.set(1,{lean:.6});p.frame(20)
+  const right=heading(p)
+  near(right,from-Math.PI/6,.02)
+  p.set(1,{lean:0});p.frame(20)
+  near(heading(p),right,1e-3)
+  p.set(1,{lean:-.6});p.frame(20)
+  near(heading(p),from,.02)
+})

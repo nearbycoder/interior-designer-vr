@@ -7,6 +7,16 @@ struct Drawing {
     survey: bool = false
     parts: Vec<SurveyPart> = []
     owners: Vec<u32> = []
+    // Every part's entity and its own tint, for the light around a piece. Glass has a tint of 0.
+    handles: Vec<bxr.Entity> = []
+    tints: Vec<u32> = []
+    // Lathed parts of things held close to the eye.
+    fine: bool = false
+    // The piece in the air is left out, except for the light it gives.
+    mute: bool = false
+    beam: u64 = 0
+    beam_at: math.Vec3 = math.Vec3.ZERO
+    lifted: bxr.input.Pose = bxr.input.Pose.IDENTITY
     local: bxr.input.Pose = bxr.input.Pose.IDENTITY
     root: bxr.input.Pose = bxr.input.Pose.IDENTITY
     scale: f32 = 1.0
@@ -42,7 +52,7 @@ fn Drawing.at(mut d: Drawing, p: math.Vec3, yaw: f32, owner: u32) {
 
 fn Drawing.part(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u32,
                 p: math.Vec3, size: math.Vec3, q: math.Quat, round: f32 = 0.0) {
-    if size.x <= 0.0001 || size.y <= 0.0001 || size.z <= 0.0001 || d.owners.len() >= 16100 { return }
+    if d.mute || size.x <= 0.0001 || size.y <= 0.0001 || size.z <= 0.0001 || d.owners.len() >= 16100 { return }
     if d.survey {
         if d.owner!=0 {
             d.parts.push(SurveyPart {id:d.owner,shape,finish:mat,color,center:p,size,rot:q,radius:round})
@@ -60,6 +70,8 @@ fn Drawing.part(mut d: Drawing, mut w: bxr.World, shape: u32, mat: u32, color: u
     }
     if d.owner == 0 { w.set_pickable(e,false) }
     d.owners.push(d.owner)
+    d.handles.push(e)
+    d.tints.push(if mat==10 || mat==46 || mat>=FINISH_COUNT {0} else {w.color(e)})
 }
 
 fn Drawing.box(mut d: Drawing, mut w: bxr.World, mat: u32, color: u32,
@@ -72,7 +84,7 @@ fn Drawing.box(mut d: Drawing, mut w: bxr.World, mat: u32, color: u32,
 fn Drawing.rod(mut d: Drawing, mut w: bxr.World, mat: u32,color: u32,
     x: f32,y: f32,z: f32,width: f32,height: f32,depth: f32,radius: f32 = 0.0,
     yaw: f32 = 0.0,pitch: f32 = 0.0,roll: f32 = 0.0) {
-    let slim = (width < 0.069 && depth < 0.069) || (d.simple && width < 0.15)
+    let slim = (width < 0.069 && depth < 0.069 && !(d.fine && width>0.022)) || (d.simple && width < 0.15)
     d.part(mut w,if slim { STEM } else { ROD },mat,color,xyz(x,y,z),xyz(width,height,depth),orientation(yaw,pitch,roll),if slim { 0.0 } else { radius })
 }
 

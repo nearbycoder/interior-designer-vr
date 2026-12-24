@@ -20,13 +20,22 @@ const make={
   70:(f,t)=>{f.noise(t,.14,2700,.7,.34,1200)},
   // a step on a hard floor and on a rug
   71:(f,t)=>{f.tone(t,128,74,.075,.62);f.noise(t,.04,1500,.8,.3);f.noise(t+.052,.03,2100,.9,.14)},
-  72:(f,t)=>{f.noise(t,.11,330,.7,.5,190)}
+  72:(f,t)=>{f.noise(t,.11,330,.7,.5,190)},
+  // something heavy set down: the floor, the wood, then a rattle
+  73:(f,t)=>{f.tone(t,96,41,.26,1);f.tone(t,212,120,.09,.42,'triangle');f.noise(t,.05,520,.8,.55);f.noise(t+.045,.09,1500,1.4,.13)},
+  // the world outside: a few falling notes, a cricket, a breeze, and a fire indoors
+  74:(f,t)=>{const n=2+Math.random()*4|0,top=2700+Math.random()*1500;for(let i=0;i<n;i++){const at=t+i*(.1+Math.random()*.09),s=top*(1-.05*i+Math.random()*.14);f.tone(at,s,s*(Math.random()<.5?1.22:.8),.06+Math.random()*.07,.34)}},
+  75:(f,t)=>{for(let i=0;i<3;i++)for(let j=0;j<3;j++)f.tone(t+i*.16+j*.026,4350,4300,.019,.2)},
+  76:(f,t)=>{f.swell(t,3.6,420,.5)},
+  77:(f,t)=>{for(let i=0;i<1+Math.random()*3;i++)f.noise(t+Math.random()*.2,.012+Math.random()*.02,1500+Math.random()*3200,1.6,.7);f.swell(t,.7,190,.5)}
 }
 export class Foley {
   constructor(prefs){
     this.prefs=prefs
     this.context=null
   }
+  /** How much the room answers: a model on a table and a real room do not. */
+  room(amount){if(this.wet&&this.wet.gain.value!==amount)this.wet.gain.value=amount}
   /** Browsers only start audio from a click, so this runs with the Enter button. */
   open(){
     try{
@@ -36,6 +45,20 @@ export class Foley {
         this.hiss=c.createBuffer(1,c.sampleRate,c.sampleRate)
         const data=this.hiss.getChannelData(0)
         for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+        // A furnished room answers for about half a second, duller as it dies away.
+        const tail=c.createBuffer(2,c.sampleRate*.5,c.sampleRate)
+        for(let side=0;side<2;side++){
+          const d=tail.getChannelData(side)
+          let soft=0
+          for(let i=0;i<d.length;i++){
+            const at=i/d.length
+            soft+=(Math.random()*2-1-soft)*(.75-.6*at)
+            d[i]=i<c.sampleRate*.006?0:soft*(1-at)**3.2
+          }
+        }
+        this.echo=new ConvolverNode(c,{buffer:tail})
+        this.wet=new GainNode(c,{gain:.2})
+        this.echo.connect(this.wet).connect(c.destination)
       }
     }catch{this.context=null}
   }
@@ -47,6 +70,17 @@ export class Foley {
     g.gain.exponentialRampToValueAtTime(0.0001,at+length)
     g.connect(this.out)
     return g
+  }
+  /** A slow rise and fall of air. */
+  swell(at,length,frequency,gain){
+    const c=this.context,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain()
+    s.buffer=this.hiss;s.loop=true
+    f.type='lowpass';f.frequency.value=frequency*this.pitch
+    g.gain.setValueAtTime(0.0001,at)
+    g.gain.linearRampToValueAtTime(gain,at+length*.42)
+    g.gain.linearRampToValueAtTime(0.0001,at+length)
+    s.connect(f).connect(g).connect(this.out)
+    s.start(at,Math.random()*.7);s.stop(at+length+.02)
   }
   tone(at,from,to,length,gain,type='sine'){
     const o=this.context.createOscillator()
@@ -67,13 +101,14 @@ export class Foley {
   }
   play(id,gain,pitch,x,y,z){
     const c=this.context
-    if(!c||!this.prefs.sound||!make[id])return
+    if(!c||!this.prefs.sound||!make[id]||id>=74&&id<=77&&this.prefs.air===false)return
     const volume=c.createGain()
     volume.gain.value=Math.min(1,gain)*.62
     if(Number.isFinite(x+y+z)){
       const p=new PannerNode(c,{panningModel:'HRTF',distanceModel:'inverse',refDistance:.8,rolloffFactor:.7,positionX:x,positionY:y,positionZ:z})
       volume.connect(p).connect(c.destination)
     }else volume.connect(c.destination)
+    if(this.echo&&id<74)volume.connect(this.echo)
     this.out=volume
     this.pitch=pitch||1
     make[id](this,c.currentTime+.002)

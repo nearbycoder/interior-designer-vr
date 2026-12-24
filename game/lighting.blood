@@ -17,6 +17,10 @@ fn Drawing.source(mut d: Drawing,mut w: bxr.World,v: Piece, at: math.Vec3, power
         center: d.local.point(at.scale(d.scale)),
         half: rgb(warmth(v.kelvin)).scale(power*v.power.to_f32()*0.01*d.scale*d.scale)
     }
+    if d.mute {
+        d.beam=d.lights
+        d.beam_at=d.lifted.rot.conjugate().mul_vec3(d.local.point(at.scale(d.scale)).sub(d.lifted.pos)).scale(1.0/d.scale)
+    }
 }
 
 fn Drawing.light(mut d: Drawing,mut w: bxr.World,v: Piece) {

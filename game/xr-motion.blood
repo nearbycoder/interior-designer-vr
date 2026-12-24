@@ -14,6 +14,8 @@ fn Game.aim(g: Game,w: bxr.World,a: bxr.interact.Actor) -> Cursor {
         let d=(g.anchor.pos.y-ray.pos.y)/dir.y
         if d>0.0 && d<g.xr.reach { point.length=d; point.id=SURFACE_ID+g.room*8+4 }
     }
+    let falling=g.catch_lift(ray.pos,dir)
+    if falling<g.xr.reach && (point.id==0 || falling<point.length) {point.id=g.xr.lift.id;point.length=falling}
     point.target=ray.pos.add(dir.scale(point.length))
     point
 }
@@ -85,8 +87,11 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         let code=g.perform(mut w,if commit {32} else {31},mut args)
         if commit {
             g.xr.message(2,k,code)
-            g.xr.sound(mut w,if code==0 {bxr.abi.SND_DROP} else {bxr.abi.SND_FAIL},a.pinch,0.6)
-        } else if !hold.changed && !button.cancelled && h.live && button.time<0.45 {g.flip_switch(mut w,k,hold.start.id)}
+            if code!=0 {g.xr.sound(mut w,bxr.abi.SND_FAIL,a.pinch,0.6)}
+            else if g.xr.lift.id==0 {g.xr.sound(mut w,bxr.abi.SND_DROP,a.pinch,0.6)}
+            g.release(code!=0,hold.start)
+        } else if hold.changed {g.release(true,hold.start)}
+        if !hold.changed && !button.cancelled && h.live && button.time<0.45 {g.flip_switch(mut w,k,hold.start.id)}
         g.xr.hold=Hold {}
         return
     }
@@ -133,6 +138,10 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     let args=[start.x+delta.x,start.z+delta.z,angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},start.w*hold.scale,start.h*hold.scale,start.d*hold.scale,elevation,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
     let was_bad=g.invalid
     g.xr.code=g.perform(mut w,30,mut args)
+    if g.preview {
+        if g.xr.lift.id!=start.id {g.unlift();g.heave(mut w,start,k)}
+        else {g.dirty=false}
+    }
     if g.xr.code!=0 && was_bad==0 {w.haptic(k.to_u32(),0.235,19.0)}
     hold.changed=true
     g.xr.hold=hold
@@ -194,6 +203,7 @@ fn Game.jump(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,target: math
     g.xr.ruler=0
     g.xr.walk=bxr.interact.Walk.new()
     w.rig.stand(f.head,xyz(target.x,g.xr.fit.lift,target.z),bxr.input.heading(f.head))
+    g.xr.veil.close(4.6)
     g.xr.sound(mut w,bxr.abi.SND_WHOOSH,g.xr.actors[k].pinch,0.45)
     g.xr.message(7,k)
     g.dirty=true

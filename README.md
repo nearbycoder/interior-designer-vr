@@ -14,6 +14,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
 - A hands-on headset studio: a tray of real tools, a paint palette over your free hand, furniture samples you take off a shelf, a hammer for walls and a sun you drag across the sky.
+- Soft leather gloves that bend with your fingers, furniture with weight that lands where you drop it, room echo, and birdsong or crickets from the real windows.
 - A guided first day that teaches it all in one small room, for controllers and for bare hands.
 - Walk with the stick, by swinging your arms or by teleporting. Eye height and arm reach adjust to the player, seated or standing.
 - Snap or smooth turning and mixed-reality previews on compatible runtimes.

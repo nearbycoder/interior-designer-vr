@@ -687,7 +687,7 @@ test "a mesh that is rewritten every frame allocates nothing and is only as long
     // Nothing has been written, so nothing is drawn.
     assert b.out[bxr.abi.OUT_DRAWS] == 0
     let mesh_rev = b.out[bxr.abi.OUT_MESH_REV]
-    let info = [0u32, 0, 0, 0, 0]
+    let info = [0u32, 0, 0, 0, 0, 0]
     let before: u64 = 0
     for frame in 0..5u64 {
         if frame == 2 { before = std.perf.heap_allocs() }
@@ -708,6 +708,11 @@ test "a mesh that is rewritten every frame allocates nothing and is only as long
         assert info[bxr.abi.MESH_VERTEX_ROOM] == 4 && info[bxr.abi.MESH_INDEX_ROOM] == 6
     }
     assert std.perf.heap_allocs() == before
+    // Moving it keeps the triangles.
+    let joined = info[bxr.abi.MESH_INDEX_REV]
+    w.move_stream(skin) { mut verts => verts[8] = 7.0 }
+    w.mesh_info(skin.raw, mut info)
+    assert info[bxr.abi.MESH_INDEX_REV] == joined && info[2] != joined && info[1] > 0
     let verts: Vec<f32> = []
     let indices: Vec<u32> = []
     for _ in 0..24u64 { verts.push(0.0) }

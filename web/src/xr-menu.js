@@ -904,7 +904,7 @@ export class XRMenu {
     this.pair(193,['Eye height',(p.eye?'':'Auto  ·  ')+length(p.eye||eye,p),k=>this.setting('eye',range(p.eye||Math.round(eye*20)/20,k,0.05,0.6,2.4))],['Arm reach',Math.round(p.arm*100)+'%',k=>this.setting('arm',range(p.arm,k,0.25,1,2.5))])
     this.pair(284,['Pointer length',p.reach+' m',k=>this.setting('reach',range(p.reach,k,2,2,30))],['Snap',p.snap?p.snap*100+' cm':'Free',step('snap',gridSteps)])
     this.pair(375,['Tablet size',Math.round(p.xrScale*100)+'%',k=>this.setting('xrScale',range(p.xrScale,k,0.05,0.75,1.3))],['View while walking',p.edges?'Soft edges':'Full',()=>this.setting('edges',!p.edges)])
-    this.row(466,[['Auto height',()=>this.setting('eye',0),!p.eye],['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Ambience',()=>this.setting('ambient',!p.ambient),p.ambient],['Quick paint',()=>this.setting('quickPaint',!p.quickPaint),!!p.quickPaint]],66)
+    this.row(466,[['Auto height',()=>this.setting('eye',0),!p.eye],['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Atmosphere',()=>this.setting('air',!p.air),!!p.air],['Quick paint',()=>this.setting('quickPaint',!p.quickPaint),!!p.quickPaint]],66)
     this.text(Math.round(quality.fps)+' FPS    ·    '+(this.xr.refreshHz?Math.round(this.xr.refreshHz)+' Hz':'Auto refresh')+'    ·    '+Math.round(quality.scale*100)+'% resolution',33,560,26,wine)
   }
   page_mixed(){

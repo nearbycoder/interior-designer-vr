@@ -44,6 +44,7 @@ struct MeshSlot {
     stream: bool = false
     vertices: u32 = 0
     indices: u32 = 0
+    joined: u32 = 0
 }
 
 @derive(Copy)
@@ -197,6 +198,7 @@ pub fn World.write_stream(mut w: World, id: MeshId, f: |mut [f32], mut [u32]| ->
     assert vertices * bxr.abi.VERTEX_STRIDE <= verts && indices <= most
     w.stream_rev += 1
     w.meshes[i].rev = w.stream_rev
+    w.meshes[i].joined = w.stream_rev
     w.meshes[i].vertices = vertices.to_u32()
     w.meshes[i].indices = indices.to_u32()
     let triangles = (indices / 3).to_u32()
@@ -204,6 +206,17 @@ pub fn World.write_stream(mut w: World, id: MeshId, f: |mut [f32], mut [u32]| ->
     w.meshes[i].triangles = triangles
     if (was == 0) != (triangles == 0) { remeasure(mut w, id.raw); return }
     for g in 0..w.groups.len() { if w.groups[g].mesh == id.raw { w.groups[g].triangles = triangles } }
+}
+
+/// Moves the vertices of a streamed mesh and keeps its triangles, as skin does. The host then sends
+/// only the vertices. [`World.write_stream`] has to come first.
+pub fn World.move_stream(mut w: World, id: MeshId, f: |mut [f32]| from { f }) {
+    let i = id.raw.to_u64()
+    assert w.meshes[i].stream && w.meshes[i].indices > 0
+    let words = w.meshes[i].vertices.to_u64() * bxr.abi.VERTEX_STRIDE
+    f(mut w.meshes[i].mesh.verts.slice_mut(0, words))
+    w.stream_rev += 1
+    w.meshes[i].rev = w.stream_rev
 }
 
 pub fn World.mesh_count(w: World) -> u64 { w.meshes.len() }
@@ -549,6 +562,7 @@ pub fn World.mesh_info(w: World, id: u32, mut out: [u32]) {
     if out.len <= bxr.abi.MESH_INDEX_ROOM { return }
     out[bxr.abi.MESH_VERTEX_ROOM] = if slot.stream { vertices } else { 0 }
     out[bxr.abi.MESH_INDEX_ROOM] = if slot.stream { indices } else { 0 }
+    if out.len > bxr.abi.MESH_INDEX_REV { out[bxr.abi.MESH_INDEX_REV] = slot.joined }
 }
 
 pub fn World.copy_mesh(w: World, id: u32, mut verts: [f32], mut indices: [u32]) {

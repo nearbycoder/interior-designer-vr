@@ -193,6 +193,7 @@ fn Game.lesson_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         if g.xr.lesson.reveal<=0.0 {
             g.before=false
             g.dirty=true
+            g.xr.veil.close(2.2)
             g.advance(mut w,k)
         }
         return

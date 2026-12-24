@@ -1,5 +1,5 @@
 /// The player's hands. A tracked hand uses its real joints. A controller gets a hand that wraps
-/// the grip and closes with the trigger and the squeeze, so nobody ever looks at a plastic handle.
+/// the grip and follows the fingers on it, so nobody ever looks at a plastic handle.
 namespace maison
 
 const STRIKE: f32 = 0.187
@@ -10,56 +10,29 @@ fn tool_pose(a: bxr.interact.Actor) -> bxr.input.Pose {
     bxr.input.Pose {pos:if a.kind==bxr.abi.HAND_CONTROLLER {a.grip.pos} else {a.pinch},rot:a.aim.rot}
 }
 
-fn knuckles(a: bxr.interact.Actor,k: u64,holding: bool) -> [math.Vec3;25] {
-    let p=[math.Vec3.ZERO;25]
-    let m=if k==0 {-1.0f32} else {1.0f32}
-    let g=a.grip
-    let point=if holding {0.92f32} else {0.26+0.62*a.select.value}
-    let rest=if holding {0.95f32} else {0.42+0.5*std.f32.max(a.grab.value,a.select.value*0.35)}
-    p[0]=g.point(xyz(m*0.014,0.076,0.006))
-    let wrap=0.55+0.45*rest
-    p[1]=g.point(xyz(m*0.004,0.046,-0.019))
-    p[2]=g.point(xyz(-m*0.008,0.016,-0.043))
-    p[3]=g.point(xyz(-m*0.026*wrap,-0.011,-0.05))
-    p[4]=g.point(xyz(-m*0.047*wrap,-0.028,-0.043))
-    for i in 0..4u64 {
-        let curl=if i==0 {point} else {rest}
-        let z= -0.027+i.to_f32()*0.0185
-        let long=match i {0=>0.97f32,1=>1.06,2=>1.0,_=>0.8}
-        let at=5+i*5
-        p[at]=g.point(xyz(m*0.013,0.04,z*0.62))
-        let x=0.015f32
-        let y=if i==3 {-0.021f32} else {-0.029f32}
-        p[at+1]=g.point(xyz(m*x,y,z))
-        let angle=0.0f32
-        for j in 0..3u64 {
-            angle+=curl*match j {0=>1.18f32,1=>1.62,_=>0.98}
-            let length=long*match j {0=>0.041f32,1=>0.026,_=>0.021}
-            x-=length*std.f32.sin(angle)
-            y-=length*std.f32.cos(angle)
-            p[at+2+j]=g.point(xyz(m*x,y,z))
-        }
-    }
-    p
-}
+const GLOVE_TONE: u32 = 0xe6d5bb
 
-/// A light sculpted glove with a burgundy cuff. The fingertips warm up as a pinch or trigger closes.
-fn Headset.glove(h: Headset,mut w: bxr.World,p: [math.Vec3;25],base: u64,press: f32) {
-    for joint in 1..25u64 {
-        let root=joint is 1 | 5 | 10 | 15 | 20
-        let parent=if root {0u64} else {joint-1}
-        let vector=p[joint].sub(p[parent])
-        let len=vector.length()
-        if len<0.001 || len>0.16 { continue }
-        let width=if root {0.045f32} else if joint is 2 | 6 | 11 | 16 | 21 {0.043} else if joint is 4 | 9 | 14 | 19 | 24 {0.036} else {0.039}
-        let tone=if joint==4 || joint==9 {lerp_color(0xe6d6bd,0xf5b154,clamp(press,0.0,1.0))} else if root {0xddcdb4} else {0xeee3d1}
-        h.show(mut w,base+joint-1,p[parent].lerp(p[joint],0.5),math.Quat.from_rotation_arc(math.Vec3.Y,vector),xyz(width,len+0.014,width),tone)
-    }
-    let forearm=p[0].sub(p[10])
-    if forearm.length()>0.01 {
-        let dir=forearm.normalize_or_zero()
-        h.line(mut w,base+24,p[0].add(dir.scale(0.004)),p[0].add(dir.scale(0.034)),0.071,0x73243a)
-    }
+/// Bends the glove of hand `k` to these joints and buttons a velvet cuff around the wrist. The
+/// fingertips warm up as a pinch or a trigger closes.
+fn Headset.glove(h: Headset,mut w: bxr.World,p: [math.Vec3;25],k: u64,press: f32) {
+    let long=p[11].sub(p[0]).length()
+    if long<0.03 || long>0.2 {return}
+    // Hands behind the player or down at the sides are not bent at all.
+    let to=p[11].sub(h.head.pos)
+    if to.dot(h.head.rot.mul_vec3(xyz(0.0,0.0,-1.0)))<to.length()*0.2-0.12 {return}
+    let base=HANDS+k*4
+    w.move_stream(bxr.MeshId {raw:GLOVES+k.to_u32()}) { mut verts => h.skin.bend(p,k==0,mut verts) }
+    h.show(mut w,base,p[0],math.Quat.IDENTITY,math.Vec3.ONE,GLOVE_TONE)
+    // The warmth travels in the tint's spare byte.
+    w.set_color(h.entities[base],(tint(GLOVE_TONE)&0xffffff) | (uint(255.0-200.0*clamp(press,0.0,1.0),255)<<24))
+    let size=long/PALM_LONG
+    let turn=palm_turn(p,k==0)
+    if k==0 {turn=math.Quat {x:turn.x,y:-turn.y,z:-turn.z,w:turn.w}}
+    let pose=bxr.input.Pose {pos:p[0],rot:turn}
+    let s=if k==0 {-1.0f32} else {1.0}
+    h.show(mut w,base+1,pose.point(xyz(0.0,-0.017*size,0.0)),turn,xyz(0.077,0.052,0.063).scale(size),0x5a1b2c)
+    h.show(mut w,base+2,pose.point(xyz(0.0,0.0065*size,0.0)),turn.mul(math.Quat.from_rotation_x(PI*0.5)),xyz(0.074,0.0605,0.07).scale(size),0xc89a55)
+    h.show(mut w,base+3,pose.point(xyz(s*0.006,-0.018*size,0.0292*size)),turn,xyz(0.011,0.011,0.0065).scale(size),0xe0bc7c)
 }
 
 /// Positions around the player: a frame that follows the body and ignores small head movements.
@@ -110,3 +83,4 @@ const SND_SWITCH: u32 = 69
 const SND_PAGE: u32 = 70
 const SND_FOOT: u32 = 71
 const SND_RUG: u32 = 72
+const SND_THUD: u32 = 73

@@ -34,6 +34,8 @@ test('all '+(families.length*64).toLocaleString('en-US')+' pieces emit finite tr
       assert.ok(indices.every(i=>i<vertices.length/a.VERTEX_STRIDE))
       shapeCount++
     },
+    // The gloves are rewritten every frame, and only in a headset.
+    streamMesh(id,vertices,words,indices,count){assert.equal(words+count,0)},
     setMaterials(data,count){assert.ok(count>=64)}
   })
   assert.ok(shapeCount>=18)

@@ -497,9 +497,11 @@ pub const MAX_ROOMS: u64 = 8
 pub const VERTEX_STRIDE: u64 = 8
 /// `bxr_mesh_info` words: vertices, indices, revision, then the most vertices and indices a streamed
 /// mesh will ever have. Those are 0 for an ordinary mesh, which changes rarely.
-pub const MESH_INFO_WORDS: u64 = 5
+pub const MESH_INFO_WORDS: u64 = 6
 pub const MESH_VERTEX_ROOM: u64 = 3
 pub const MESH_INDEX_ROOM: u64 = 4
+/// Changes when a streamed mesh joins its vertices differently.
+pub const MESH_INDEX_REV: u64 = 5
 
 // ── Events (u32 words; floats are bit-cast) ────────────────────────────────────────────────────
 pub const EVENT_STRIDE: u64 = 8

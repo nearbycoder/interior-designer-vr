@@ -27,6 +27,7 @@ const WELLS: u32 = 34
 const BEACON: u32 = 42
 const MARKER: u32 = 43
 const NAPKIN: u32 = 44
+const FOOTPRINT: u32 = 45
 const SIGNS: u32 = 48
 const ITEMS: u64 = 84
 // Signs in the order the host prints them.
@@ -42,6 +43,9 @@ struct Spot {
     glow: f32 = 0.0
     bad: bool = false
     fresh: bool = true
+    // Size the item had before it went away, and how far it has grown, 0 to 1.
+    last: f32 = 0.0
+    grown: f32 = 0.0
 }
 
 struct Kit {
@@ -53,7 +57,8 @@ struct Kit {
 }
 
 fn Kit.put(mut k: Kit,item: u32,pose: bxr.input.Pose,scale: f32 = 1.0,glow: f32 = 0.0,bad: bool = false) {
-    k.spots[item.to_u64()]=Spot {pose,scale,glow,bad,fresh:true}
+    let grown=k.spots[item.to_u64()].grown
+    k.spots[item.to_u64()]=Spot {pose,scale,glow,bad,fresh:true,last:scale,grown}
 }
 fn Kit.hide(mut k: Kit,item: u32) {
     let i=item.to_u64()
@@ -106,19 +111,35 @@ fn Kit.replace(mut k: Kit,mut w: bxr.World,item: u32,move d: Drawing) {
 
 fn blend(a: u32,b: u32,t: f32) -> u32 {if t<=0.0 {a} else {lerp_color(a,b,t)}}
 
-fn Kit.flush(mut k: Kit,mut w: bxr.World) {
+/// Things that belong to the room, or to another item, are simply there.
+fn springs(item: u32) -> bool {!(item is GHOST | FOOTPRINT | NAPKIN | MARKER | BEACON)}
+
+/// Nothing pops. Items grow in with a little spring, and shrink away faster than they came.
+fn Kit.flush(mut k: Kit,mut w: bxr.World,dt: f32 = 1.0) {
+    for i in 0..ITEMS {
+        let s=k.spots[i]
+        let goal=if s.scale>0.0 {1.0f32} else {0.0}
+        if s.grown==goal {continue}
+        s.grown=if !springs(i.to_u32()) {goal} else if goal>0.0 {std.f32.min(1.0,s.grown+dt/0.24)} else {std.f32.max(0.0,s.grown-dt/0.1)}
+        s.fresh=true
+        k.spots[i]=s
+    }
     for i in 0..k.entities.len() {
         let v=k.parts[i]
         let s=k.spots[v.id.to_u64()]
         if !s.fresh {continue}
         let e=k.entities[i]
-        w.set_shown(e,s.scale>0.0)
-        if s.scale<=0.0 {continue}
+        w.set_shown(e,s.grown>0.0)
+        if s.grown<=0.0 {continue}
+        let back=s.grown-1.0
+        s.scale=s.last*if s.scale<=0.0 {s.grown} else {std.f32.max(0.04,1.0+back*back*(2.3*back+1.3))}
         w.set_pos(e,s.pose.point(v.center.scale(s.scale)))
         w.set_rot(e,s.pose.rot.mul(v.rot))
         w.set_scale(e,v.size.scale(s.scale))
-        let c=if s.bad {lerp_color(v.color,0xd63a32,0.62)} else {blend(v.color,0xffd28a,s.glow)}
-        w.set_color(e,tint(c))
+        // Solid things catch a rim of light. Flat signs and lamps are tinted instead.
+        let solid=v.finish<FINISH_COUNT && !(v.finish is 10 | 21 | 46)
+        let c=if s.bad {lerp_color(v.color,0xd63a32,0.62)} else if solid {v.color} else {blend(v.color,0xffd28a,s.glow)}
+        w.set_color(e,if solid {(tint(c)&0xffffff) | (uint(255.0-215.0*clamp(s.glow*1.6,0.0,1.0),255)<<24)} else {tint(c)})
         if v.radius>0.0 {
             let least=std.f32.min(v.size.z,std.f32.min(v.size.x,v.size.y))
             w.set_param(e,std.f32.min(v.radius,0.49*least)*s.scale)
@@ -134,7 +155,7 @@ fn Kit.sign(mut d: Drawing,mut w: bxr.World,item: u32,mesh: u32,width: f32,heigh
 
 fn Kit.make(mut k: Kit) {
     let w=bxr.World.new()
-    let d=Drawing {survey:true}
+    let d=Drawing {survey:true,fine:true}
     let wood=0x6b4128u32
     let brass=0xc89a55u32
     let wine=0x73243au32

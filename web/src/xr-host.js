@@ -107,6 +107,7 @@ async function start(a,ar,lesson=false){
           renderer.begin(x)
           quality.reading=!!(x.out[26]&(16|1<<20))
           quality.update(now,pose)
+          foley.room(ar?0:(x.out[26]&15)===3?0.05:0.2)
           renderer.drawXR(x,frame,pose)
           for(let i=0,at=0;i<x.out[OUT_EVENTS];i++,at+=EVENT_STRIDE){
             if(x.events[at]===EVENT_HAPTIC)input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])

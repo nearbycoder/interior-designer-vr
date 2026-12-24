@@ -124,6 +124,13 @@ struct Headset {
     stroke: Stroke = Stroke {}
     wreck: Wreck = Wreck {}
     lesson: Lesson = Lesson {}
+    skin: Skin = Skin {}
+    fingers: [Fingers;2] = [Fingers {};2]
+    lift: Lift = Lift {}
+    hover: [Hover;2] = [Hover {};2]
+    veil: Veil = Veil {}
+    arrival: f32 = 0.0
+    air: Air = Air {}
 }
 
 fn Headset.message(mut h: Headset, event: u32, hand: u64, code: u32 = 0) {
@@ -356,8 +363,14 @@ fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         g.guides=true
         g.inspecting=false
     }
-    if !g.xr.reset { return }
+    if !g.xr.reset {
+        g.arrive(mut w,clamp(f.dt,0.0,0.06),f.head)
+        return
+    }
     g.xr.reset=false
+    g.unlift()
+    if g.xr.veil.dark<0.9 {g.xr.veil.close(3.0,0.06)}
+    g.xr.arrival=if g.view==3 {1.0} else {0.0}
     g.xr.menu(g.xr.panel.visible)
     g.xr.hold=Hold {}
     g.xr.model_hand=2
@@ -368,6 +381,7 @@ fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.fit.measure(f.head.pos.y)
     if g.view is 3 | 4 {
         g.center_model(f.head)
+        g.arrive(mut w,0.0,f.head)
     } else {
         if g.xr.lesson.on {
             w.rig.stand(f.head,xyz(0.0,g.xr.fit.lift,1.55),0.0)

@@ -55,6 +55,7 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   vec3 an=abs(design_normal);
   highp vec2 st=an.y>max(an.z,an.x) ? design_local.xz : an.x>an.z ? design_local.zy : design_local.xy;
   highp vec2 uv=an.y>max(an.z,an.x) ? design_unit.xz : an.x>an.z ? design_unit.zy : design_unit.xy;
+  if(k==50)st=design_local.xy;
   highp vec2 p=st;
   vec4 noise=texture(u_noise,p*0.84);
   float fine=texture(u_noise,p*12.0).g-0.5;
@@ -233,6 +234,24 @@ vec3 surfaceColor(vec3 color, inout float roughness, inout vec3 n) {
   } else if(k==20) {
     color*=0.81+0.29*noise.g+0.14*uv.y;
     color+=vec3(0.011,0.018,0.002)*(1.0-smoothstep(0.0,0.014,abs(uv.x)));
+  } else if(k==50) {
+    // Three stitched points run down the back of the hand. Its uv lies one metre to the side of the palm's.
+    float grain=texture(u_noise,p*9.7).g-0.5;
+    color*=1.+0.11*grain*far+0.05*(noise.g-0.5);
+    if(st.x>0.8) {
+      highp vec2 q=vec2(st.x-1.,st.y);
+      float run=smoothstep(0.034,0.038,q.y)*(1.-smoothstep(0.082,0.086,q.y));
+      for(int i=0;i<3;i++) {
+        float f=float(i);
+        highp float x=mix(-0.0085+f*0.0095,-0.0135+f*0.0205,clamp((q.y-0.034)/0.052,0.,1.2));
+        highp float d=abs(q.x-x);
+        float groove=1.-smoothstep(0.0002,0.0017,d);
+        float thread=(1.-smoothstep(0.0003,0.0009,d))*smoothstep(0.24,0.3,abs(fract(q.y*260.)-0.5));
+        color*=1.-0.36*groove*run;
+        color=mix(color,vec3(0.45,0.2,0.09),thread*run*0.8);
+      }
+    }
+    bump=0.05;
   } else if(k==0 || k==19) {
     color*=(1.0+(noise.g-0.5)*(k==19?0.29:0.067)+fine*0.041);
     bump=0.018;
@@ -329,6 +348,14 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   indirect+=vec3(0.209,0.117,0.066)*day*max(0.,0.62-n.y*0.28);
   // Things in the player's hands, and a model on the table, never disappear into the dark.
   if(m_params.y>0.) indirect=max(indirect,vec3(0.47,0.42,0.37)*m_params.y);
+  // The glove carries the shade between its fingers in the length of its normal, and is lit from above
+  // even in the dark, so its shape can always be read.
+  if(k==50) {
+    float open=length(design_normal);
+    indirect*=(0.62+0.38*n.y)*mix(vec3(0.5,0.27,0.17),vec3(1.),open);
+    occlusion=mix(0.55,1.,open);
+    visibility*=open;
+  }
   if(mode==3.) indirect=max(indirect,vec3(0.21,0.21,0.25));
   vec3 brdf=mix(vec3(0.033),albedo,metal);
   vec3 h=normalize(v+sun);
@@ -364,6 +391,17 @@ vec3 studioLit(vec3 inputColor,vec3 n,vec3 v) {
   if(k==1 || k==2 || k==11 || k==30) result+=albedo*indirect*pow(1.-ndv,2.)*(k==2?0.79:0.259);
   if(k==20) result+=albedo*0.44*day;
   // A shoulder for sunlit material highlights. Blood XR performs the final sRGB conversion.
+  if(k==50) {
+    // Light through thin leather, a soft sheen at the edge, and fingertips that glow as they close.
+    result+=albedo*indirect*vec3(1.,0.82,0.62)*pow(1.-ndv,2.4)*0.5;
+    highp vec2 q=vec2(design_local.x>0.8?design_local.x-1.:design_local.x,design_local.y);
+    float tip=1.-smoothstep(0.004,0.021,min(length(q-vec2(-0.081,0.099)),length(q-vec2(-0.0425,0.1785))));
+    result+=vec3(1.9,0.84,0.22)*tip*(1.-v_color.a);
+  }
+#ifndef BLEND
+  // A piece about to be taken carries a rim of warm light in its tint's spare byte.
+  if(k!=50) result+=vec3(1.9,1.12,0.46)*(1.-v_color.a)*(0.006+1.05*pow(1.-ndv,3.4));
+#endif
   vec3 c=result*0.724;
   if(mode==5.) c*=0.947;
   c*=vec3(1.003,0.993,0.97);

@@ -253,7 +253,7 @@ export class Experience {
     if (!s) {
       const verticesAt = this.#alloc(vertexRoom * abi.VERTEX_STRIDE);
       const indicesAt = this.#alloc(indexRoom);
-      s = { id, rev: 0, vertexRoom, indexRoom, verticesAt, indicesAt, vertices: null, indices: null };
+      s = { id, rev: 0, joined: -1, vertexRoom, indexRoom, verticesAt, indicesAt, vertices: null, indices: null };
       this.#view();
       this.#viewStream(s);
       this.streams.push(s);
@@ -274,9 +274,11 @@ export class Experience {
       s.rev = scratch[2];
       const words = scratch[0] * abi.VERTEX_STRIDE;
       const count = scratch[1];
-      e.bxr_copy_mesh(h, s.id, s.verticesAt, words, s.indicesAt, count);
+      const joined = scratch[abi.MESH_INDEX_REV];
+      e.bxr_copy_mesh(h, s.id, s.verticesAt, words, s.indicesAt, joined === s.joined ? 0 : count);
+      s.joined = joined;
       this.#view();
-      renderer.streamMesh(s.id, s.vertices, words, s.indices, count);
+      renderer.streamMesh(s.id, s.vertices, words, s.indices, count, joined);
     }
   }
 

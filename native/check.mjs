@@ -73,6 +73,8 @@ for(const [i,input] of script.entries()){
 }
 x.sync({
   setMesh(id,vertices,indices){shapes=mix(mix(shapes,words(vertices)),indices)},
+  // The gloves, bent to the last frame's hands.
+  streamMesh(id,vertices,length,indices,count){shapes=mix(mix(shapes,words(vertices.subarray(0,length))),indices.subarray(0,count))},
   setMaterials(table,count){shapes=mix(shapes,words(table.subarray(0,count*a.MATERIAL_STRIDE)))}
 })
 const result={frames:script.length,instances:x.out[a.OUT_INSTANCES],draws:x.out[a.OUT_DRAWS],

@@ -179,6 +179,8 @@ void main() {
 #else
   design_local=local*i_scale.xyz/max(0.001,e_rooms[15].x);
 #endif
+  // Kid leather is patterned by where a spot lies on the open hand, so it moves with the fingers.
+  if(m_params.x==50.)design_local=vec3(a_uv,0.);
 #endif
 #if SHADE == WET
   v_skin = a_pos * i_scale.xyz * m_params.y;

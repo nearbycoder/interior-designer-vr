@@ -116,7 +116,9 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     }
     if g.xr.kit.ready {
         g.lay_tray(mut w,dt)
-        g.lay_shelf()
+        g.lay_shelf(dt)
+        g.float(mut w,dt)
+        g.breathe(mut w,dt)
         g.lay_lesson()
         g.xr.lay_ruler()
         g.xr.chips(mut w,dt,if g.view==0 {0.0} else {g.anchor.pos.y})
