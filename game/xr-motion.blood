@@ -119,8 +119,10 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
 
 fn Game.move_model(mut g: Game,k: u64) {
     let a=g.xr.actors[k]
-    if !a.active || !a.grab.held {
+    let b=g.xr.actors[1-k]
+    if !a.active || !a.grab.held || g.view!=3 {
         g.xr.model_hand=2
+        g.xr.model_span=0.0
         return
     }
     let yaw=bxr.input.heading(a.grip)
@@ -129,9 +131,31 @@ fn Game.move_model(mut g: Game,k: u64) {
         g.xr.grip_origin=a.pinch
         g.xr.model_rotate=yaw
     }
-    let delta=a.pinch.sub(g.xr.grip_origin)
-    g.xr.target=g.xr.target.add(delta)
-    g.xr.yaw+=bxr.input.wrap_angle(yaw-g.xr.model_rotate)
+    if b.active && b.grab.held {
+        // The midpoint of the grips is a fixed point of the gesture. A rotation
+        // around the center of the room would pull the model out of the hands.
+        let axis=b.pinch.sub(a.pinch)
+        let span=std.f32.max(0.10,axis.length())
+        let center=a.pinch.lerp(b.pinch,0.5)
+        let heading=bxr.input.heading_of(axis)
+        if g.xr.model_span>0.0 {
+            let turn=if axis.x*axis.x+axis.z*axis.z>0.0064 {bxr.input.wrap_angle(heading-g.xr.model_bearing)} else {0.0f32}
+            let new_size=clamp(g.mini*(span/g.xr.model_span),0.018,0.27)
+            let offset=g.xr.target.sub(g.xr.model_mid).scale(new_size/g.mini)
+            g.xr.target=center.add(math.Quat.from_rotation_y(turn).mul_vec3(offset))
+            g.xr.yaw=bxr.input.wrap_angle(g.xr.yaw+turn)
+            g.mini=new_size
+        }
+        g.xr.model_span=span
+        g.xr.model_bearing=heading
+        g.xr.model_mid=center
+    } else if g.xr.model_span>0.0 {
+        g.xr.model_span=0.0
+    } else {
+        let delta=a.pinch.sub(g.xr.grip_origin)
+        g.xr.target=g.xr.target.add(delta)
+        g.xr.yaw=bxr.input.wrap_angle(g.xr.yaw+yaw-g.xr.model_rotate)
+    }
     g.xr.model_rotate=yaw
     g.xr.grip_origin=a.pinch
     g.anchor_model()

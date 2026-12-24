@@ -64,10 +64,26 @@ function driver(page,hands){
     return page.evaluate(()=>window.labels.join('|'))
   }
 }
+async function syntheticFloor(page){
+  // An offset floor polygon exercises the host adapter's bounds calculation.
+  await page.addInitScript(()=>{
+    const space={}
+    const floor={semanticLabel:'floor',planeSpace:space,lastChangedTime:5,
+      polygon:[{x:-1,z:-3},{x:3.21,z:-3},{x:3.21,z:0.5},{x:-1,z:0.5}]}
+    const pose=XRFrame.prototype.getPose
+    XRFrame.prototype.getPose=function(target,ref){
+      if(target===space)return {transform:new XRRigidTransform({x:0.331,y:0,z:-1.377,w:1})}
+      return pose.call(this,target,ref)
+    }
+    Object.defineProperty(XRFrame.prototype,'detectedPlanes',{configurable:true,get(){return new Set([floor])}})
+  })
+}
+
 export async function emulation(run,url,fast){
   for(const [device,spec,mode,hands] of [['Quest 3',quest,'vr',false],['Quest 3S-like',questS,'ar',false],['Android XR-like',android,'vr',true]]){
     await run(device+' in IWER, '+mode+', '+(hands?'tracked hands':'controllers'),async({page,pick,ready,action,shot,sheet})=>{
       await headsetPage(page,spec,hands)
+      if(mode==='ar')await syntheticFloor(page)
       const input=driver(page,hands)
       await page.goto(url+'#play')
       await ready()
@@ -80,13 +96,61 @@ export async function emulation(run,url,fast){
       if(!hands)assert.equal(current.rate,90)
       assert.match(current.labels,mode==='vr'?/Life size/:/Mixed reality/)
       await shot('xr-'+mode+(hands?'-hands':''))
+      if(mode==='ar'){
+        assert.match(await input(636,329),/Create from floor/)
+        assert.match(await input(163,302),/Review floor estimate/)
+        await input(468,219)
+        await shot('xr-measured')
+        assert.match(await input(771,575),/My room|Room created/)
+      }
       assert.match(await input(266,676),/Category/)
       assert.match(await input(139,315),/Precision/)
       assert.match(await input(98,676),/Dollhouse/)
       assert.match(await input(362,240),/Model tools/)
       await page.evaluate(()=>session.end())
       await pick('#game:not([data-immersive])').waitFor()
-      assert.equal((await sheet()).value.pieces.length,before.value.pieces.length+1)
+      const plan=(await sheet()).value
+      if(mode==='ar'){
+        assert.equal(plan.pieces.length,1)
+        assert.equal(plan.rooms.length,1)
+        assert.ok(Math.abs(plan.rooms[0].w-4.31)<0.005)
+        assert.ok(Math.abs(plan.rooms[0].d-3.5)<0.005)
+        assert.doesNotMatch(JSON.stringify(plan),/1\.377|planeSpace|anchor/)
+      }else assert.equal(plan.pieces.length,before.value.pieces.length+1)
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
+  await run('A seated player reviews a career offer, paints, presents and reopens the portfolio',async({page,ready,action,pick,shot,sheet})=>{
+    await headsetPage(page,quest,false)
+    await page.goto(url+'#play')
+    await ready()
+    await action('xr')
+    await pick('button[data-vr]').click()
+    await pick('#game[data-immersive="vr"]').waitFor({state:'attached'})
+    await frames(page,5)
+    const input=driver(page,false)
+    assert.match(await input(148,410),/New project/)
+    assert.match(await input(243,217),/Review brief/)
+    assert.match(await input(860,557),/Accept brief/)
+    await shot('xr-offer')
+    assert.match(await input(790,558),/Personal touch/)
+    assert.match(await input(518,552),/Back to brief/)
+    assert.match(await input(582,669),/Use roller/)
+    await input(949,148)
+    assert.match(await input(162,517),/refinished/)
+    assert.match(await input(113,675),/Client brief/)
+    assert.match(await input(144,405),/Design review/)
+    assert.match(await input(179,556),/Present/)
+    await shot('xr-review')
+    assert.match(await input(737,555),/Present this design/)
+    assert.match(await input(732,493),/Portfolio/)
+    assert.match(await input(490,553),/Saved projects/)
+    await page.evaluate(()=>session.end())
+    await pick('#game:not([data-immersive])').waitFor()
+    await page.reload()
+    await ready()
+    const record=(await sheet()).value
+    assert.equal(record.mode,0)
+    assert.equal(record.complete,true)
+    assert.equal(record.changes,1)
+  },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
 }

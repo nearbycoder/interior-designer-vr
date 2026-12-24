@@ -139,6 +139,11 @@ export class Workspace {
       this.scene.time=record.time??15.5
       g.command('room',clamp(record.room||0,0,record.plan.rooms.length-1))
       this.read()
+    }else if(options.concept){
+      const {width,depth,height,role,anchor}=options.concept
+      const result=g.command('xr',17,width,depth,height,role,anchor)
+      if(result)return this.fail(result)
+      this.freshRecord(name||'My room')
     }else if(options.remix){
       if(g.write(options.remix,3)!==0)return this.fail(8)
       this.freshRecord(name)
@@ -162,7 +167,7 @@ export class Workspace {
     this.save(!record)
     if(this.xr){
       g.command('xr',1)
-      this.xr.projectChanged?.()
+      this.xr.projectChanged?.(!!options.concept)
     }else{
       this.measure=null
       this.controls?.reset()

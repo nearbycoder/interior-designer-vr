@@ -74,7 +74,16 @@ A flip takes one eighth of the acquisition price as a deposit. At sale, the stud
 
 Begin seated in a clear area. Adjust seat lift, reach, snap or smooth turning, and menu scale from Comfort. Leave locomotion on Teleport only if preferred. Use the room selector, ray interactions, model controls and virtual menu to work from one position. Grip the menu to move it. When hidden, the Menu tab follows your view.
 
-Mixed reality is optional. The headset controls passthrough and permissions. Preview a selected piece or place new furniture, then use Room scan to align to a detected floor or choose a manual origin. Surface color previews require exposed planes. Approximations may extend beyond physical edges. The game cannot see every obstacle. Confirm real measurements independently and keep your headset boundary enabled.
+### Mixed reality
+
+The headset controls passthrough and permissions. In **Mixed reality**, open **Studio → Room scan**. You can work with an existing project or start with a real space.
+
+- **Use floor** aligns the active room to the center of a detected floor. **Alignment** turns and shifts the whole design at full scale. These adjustments stay in the session.
+- **Create from floor** proposes a rectangular room using the largest observed floor bounds. Check the width, depth, height and room use. Adjust in 10 cm or 1 cm steps. A detected ceiling over the center can supply the height, otherwise the starting value is 2.70 m.
+- **Create manually** is available when there is no suitable floor. Use dimensions from 2 to 18 m and a height from 2.35 to 6 m. Choose **Create room** to save the reviewed dimensions as a new Creative project. Your previous project remains in the library.
+- **Paint real surface** requires a detected plane. Choose a finish, point the roller and select. **Clear previews** removes these samples. The samples, planes, poses and identifiers are never written to the project. Photos from the in-game camera show the rendered content only.
+
+These rectangular approximations may extend beyond physical edges. The game cannot see every obstacle. Confirm real measurements independently and keep your headset boundary enabled.
 
 ## Save, export and share
 

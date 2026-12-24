@@ -91,13 +91,17 @@ struct Headset {
     code: u32 = 0
     action_hand: u32 = 0
     floor: PlaneSample = PlaneSample {}
+    ceiling: f32 = 0.0
+    plane_revision: bool = false
     surfaces: Vec<PlaneSample> = []
     mapped: u32 = 0
     using_floor: bool = false
     target: math.Vec3 = math.Vec3.ZERO
     pivot: math.Vec3 = math.Vec3.ZERO
     yaw: f32 = 0.0
-    zoom: f32 = 1.0
+    model_span: f32 = 0.0
+    model_bearing: f32 = 0.0
+    model_mid: math.Vec3 = math.Vec3.ZERO
     model_hand: u64 = 2
     model_origin: math.Vec3 = math.Vec3.ZERO
     model_rotate: f32 = 0.0
@@ -167,6 +171,9 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         a[1]=g.xr.floor.half.y*2.0
         a[2]=g.xr.mapped.to_f32()
         a[3]=g.xr.surfaces.len().to_f32()
+        a[4]=g.xr.ceiling
+        a[5]=g.xr.floor.id.to_f32()
+        a[6]=if g.xr.using_floor {1.0} else {0.0}
         if g.xr.floor.id==0 { return INVALID }
     }
     if command==12 {
@@ -175,6 +182,14 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         g.xr.reset=true
     }
     if command==13 { g.xr.using_floor=false; g.xr.reset=true }
+    if command==17 { return g.concept(a) }
+    if command==18 {
+        if g.view!=4 || !g.xr.ar { return INVALID }
+        let delta=xyz(clamp(a[1],-1.0,1.0),clamp(a[2],-0.25,0.25),clamp(a[3],-1.0,1.0))
+        g.xr.target=g.xr.target.add(g.anchor.rot.mul_vec3(delta))
+        g.xr.yaw=bxr.input.wrap_angle(g.xr.yaw+radians(clamp(a[4],-180.0,180.0)))
+        g.anchor_model()
+    }
     if command==14 && g.view==3 {
         g.xr.target.y=clamp(g.xr.target.y+a[1],0.18,1.68)
         g.anchor_model()
@@ -261,6 +276,7 @@ fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.menu(g.xr.panel.visible)
     g.xr.hold=Hold {}
     g.xr.model_hand=2
+    g.xr.model_span=0.0
     g.preview=false
     g.dirty=true
     w.rig=bxr.input.Rig {}

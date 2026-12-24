@@ -7,8 +7,8 @@
 | Target | Entry and input | Verified in development | Still needs a device |
 | --- | --- | --- | --- |
 | Quest 3 | [Meta Quest Browser and WebXR](https://developers.meta.com/vr/documentation/web/webxr-overview/) with tracked controllers or hands | Chromium, IWER Quest 3 profile, stereo session, controller input, grab and menu tests | Native browser session, controller mapping, optical comfort, thermal and frame timing |
-| Quest 3S | Same web build and optional immersive AR | Simulated Quest 3S-like session and Touch Plus input | Physical optics, tracking, passthrough and real surface alignment |
-| Android XR | [Chrome on Android XR](https://developer.android.com/develop/xr/web), tracked aim and hand pinch when supplied by the runtime | Simulated hand-only immersive session and joint input tests | Chrome permissions, aim poses, headset-specific comfort and timing |
+| Quest 3S | Same web build and optional immersive AR | Simulated Quest 3S-like session, Touch Plus, synthetic floor, corrected dimensions and a furnished AR concept | Physical optics, tracking, passthrough and real surface alignment |
+| Android XR | [Chrome on Android XR](https://developer.android.com/develop/xr/web), tracked aim and hand pinch when supplied by the runtime | Simulated hand-only immersive session, articulated joint display and pinch tests | Chrome permissions, aim poses, headset-specific comfort and timing |
 | Other WebXR | Feature-detected immersive VR and immersive AR | Synthetic room planes and session loss tests | Runtime-specific layers, floor origin, blend modes, capture and input |
 | Desktop and touch | WebGL 2, pointer, keyboard and touch | Chromium with hardware acceleration and software rendering, narrow and wide layouts | Safari, Firefox and specific mobile GPUs need separate coverage |
 
@@ -48,5 +48,5 @@ Start from a seated position in a clear play area. Log the exact browser, device
 2. Buy, grab, resize, release, undo and redo furniture. Try a blocked door, an overlapping footprint and a tall cabinet. Verify valid and invalid feedback, scale, wall snaps and floor contact.
 3. Toggle the tabletop. Rotate and resize the model, use a tape, apply a finish and return to full scale. Teleport to another room. Exercise snap turning first and smooth movement separately.
 4. Test controller disconnect, hands taking over, input loss during a grip, permissions denied, sleep and resume, and exit to a flat saved project. Re-enter without a duplicate sale or fee.
-5. Where supported, open immersive AR. Check furniture at measured scale, try a wall sample and reset alignment. Verify the exported JSON contains no tracked poses, room scans, real images or plane identifiers.
+5. Where supported, open immersive AR. Check furniture at measured scale, try a wall sample and reset alignment. Create a concept from a detected floor, correct its dimensions and check the saved room. Revoke plane permission and repeat with manual placement. Verify the exported JSON contains no tracked poses, room scans, real images or plane identifiers.
 6. Play a large house for at least 20 minutes after warm-up. Measure application CPU, GPU, compositor misses, available refresh and thermal throttling while painting, dragging and switching models. Report medians, 95th percentile and missed-frame percentage separately from the replay timing. Inspect the seating height, text, depth ordering and input latency through the lenses.

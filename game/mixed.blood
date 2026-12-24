@@ -4,6 +4,7 @@ namespace maison
 fn Headset.map_room(mut h: Headset,f: bxr.input.Frame) {
     if !h.ar { return }
     h.mapped=f.plane_count.to_u32()
+    h.plane_revision=false
     let best=0.0f32
     let floor=PlaneSample {}
     for i in 0..f.plane_count {
@@ -14,13 +15,65 @@ fn Headset.map_room(mut h: Headset,f: bxr.input.Frame) {
             best=area
             floor=PlaneSample { id:plane.id,pose:plane.pose,half:plane.half }
         }
-        for j in 0..h.surfaces.len() {
-            if h.surfaces[j].id!=plane.id { continue }
-            h.surfaces[j].pose=plane.pose
-            h.surfaces[j].half=plane.half
-        }
     }
     h.floor=floor
+    h.ceiling=0.0
+    if floor.id!=0 {
+        for i in 0..f.plane_count {
+            let plane=f.plane(i)
+            if plane.label!=3 || plane.pose.rot.mul_vec3(math.Vec3.Y).y.abs()<0.92 { continue }
+            let local=plane.pose.relative(floor.pose)
+            let height=plane.pose.pos.y-floor.pose.pos.y
+            if local.pos.x.abs()>plane.half.x || local.pos.z.abs()>plane.half.y {continue}
+            if height>=2.35 && height<=6.0 && (h.ceiling==0.0 || height<h.ceiling) {h.ceiling=height}
+        }
+    }
+    // Drop lost surfaces from the render immediately. Ignore sub-millimeter tracking jitter.
+    for j in 0..h.surfaces.len() {
+        let sample=h.surfaces[j]
+        let found=false
+        for i in 0..f.plane_count {
+            let plane=f.plane(i)
+            if sample.id!=plane.id {continue}
+            found=true
+            let normal=math.Vec3.Y
+            let changed=plane.pose.pos.sub(sample.pose.pos).length_sq()>0.000004 ||
+                plane.pose.rot.mul_vec3(normal).sub(sample.pose.rot.mul_vec3(normal)).length_sq()>0.000004 ||
+                plane.pose.forward().sub(sample.pose.forward()).length_sq()>0.000004 ||
+                (sample.half.x-plane.half.x).abs()>0.002 || (sample.half.y-plane.half.y).abs()>0.002
+            if changed {
+                h.surfaces[j].pose=plane.pose
+                h.surfaces[j].half=plane.half
+                h.plane_revision=true
+            }
+            break
+        }
+        if !found && sample.half.x>0.0 {
+            h.surfaces[j].half=math.Vec2.new(0.0,0.0)
+            h.plane_revision=true
+        }
+    }
+}
+
+/// The user explicitly confirms three dimensions before this operation. No plane
+/// data is copied to the project. A reviewed anchor must still be available.
+fn Game.concept(mut g: Game,a: [f32]) -> u32 {
+    if !g.xr.active || !g.xr.ar {return INVALID}
+    if a[1]<2.0 || a[1]>18.0 || a[2]<2.0 || a[2]>18.0 || a[3]<2.35 || a[3]>6.0 || a[4]<0.0 || a[4]>10.0 {return OUTSIDE}
+    if a[5]!=0.0 && g.xr.floor.id.to_f32()!=a[5] {return NO_SPACE}
+    let plan=Plan {mode:CREATIVE,property:1,style:g.plan.style,seed:0}
+    let r=fresh_room(a[4].to_u32(),round_to(a[1],0.01),round_to(a[2],0.01),round_to(a[3],0.01),g.plan.style,false)
+    r.sides[1].opening=5
+    plan.rooms.push(move r)
+    g.plan=move plan
+    g.start=g.plan.clone()
+    g.reset_session()
+    g.view=4
+    g.xr.using_floor=a[5]!=0.0
+    g.xr.reset=true
+    g.xr.surfaces.clear()
+    g.xr.ruler=0
+    0
 }
 
 fn plane_intersection(plane: bxr.input.Plane,ray: bxr.input.Pose) -> f32 {

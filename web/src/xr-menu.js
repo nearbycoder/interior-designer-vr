@@ -66,7 +66,8 @@ export class XRMenu {
     a.g.command('comfort',p.reach,p.turn,p.speed,p.lift,p.snap,+p.align,this.tool,b.color,b.finish,b.trim,p.xrScale)
     this.refresh()
   }
-  projectChanged() {
+  projectChanged(concept=false) {
+    if(concept)this.view=4
     this.groups={}
     this.tool=0
     this.side=0
@@ -118,6 +119,7 @@ export class XRMenu {
         }
       }else{
         if(result)a.fail(result)
+        if(event===11&&!result){a.sound.play('paint');this.notice('Surface preview only','ok')}
         if(event===6){
           this.distance=out[29]/1000
           this.measuring=!this.measuring
@@ -139,7 +141,7 @@ export class XRMenu {
     }
     if(this.tip&&performance.now()>this.expires){this.tip='';this.refresh()}
     if(this.planes!==out[31]){this.planes=out[31];if(this.page==='mixed')this.refresh()}
-    if(this.page==='comfort'&&this.visible&&now>=this.readyAt){this.readyAt=now+950;this.refresh()}
+    if((this.page==='comfort'||this.page==='mixed')&&this.visible&&now>=this.readyAt){this.readyAt=now+950;this.refresh()}
     if(this.changed)this.paint()
   }
   box(x,y,w,h,fill,r=16){
@@ -636,12 +638,38 @@ export class XRMenu {
   page_mixed(){
     const {a}=this
     const ok=!a.g.command('xr',11)
-    const [w,d,n,samples]=a.g.args
-    this.text('Your room    ·    '+this.planes+' mapped surfaces',32,146,37,wine)
-    this.paragraph(ok?'Floor estimate '+length(w,a.prefs)+' × '+length(d,a.prefs)+'. Place pieces in passthrough. Check the fit against the actual room.':'Use manual placement or grant access to supported room mapping. The app can align a design to a recognized floor.',214)
-    this.row(311,[['Use floor',()=>this.call(12),false,!ok],['Manual origin',()=>this.call(13)],['Dollhouse',()=>this.call(4)]])
-    this.row(396,[['Paint real surface',()=>this.use(5),true,this.planes===0],['Clear previews · '+samples,()=>this.call(8)],['Finishes',()=>this.go('surface'),false,!a.editable]])
-    this.text('Room surfaces stay in this session. Keep the real space clear.',32,511,24,grey)
-    this.row(549,[['New furniture',()=>this.go('catalog'),false,!a.editable],['Select',()=>this.use(0)]],62)
+    const [w,d,n,samples,h,id]=a.g.args
+    this.text('Your room    ·    '+n+' mapped surfaces',32,140,36,wine)
+    const fits=ok&&w>=2&&w<=18&&d>=2&&d<=18
+    const measure=use=>{
+      const rounded=m=>Math.round(m*100)/100
+      this.dimensions={width:use?rounded(w):4.5,depth:use?rounded(d):4,height:h&&use?rounded(h):2.7,role:0,anchor:use?id:0,inferred:!!(h&&use)}
+      this.increment=0.1
+      this.go('space')
+    }
+    this.paragraph(ok?'Floor bounds '+length(w,a.prefs)+' × '+length(d,a.prefs)+'. '+(fits?'Check dimensions before saving.':'Enter a room between 2 and 18 m per side.'):'No floor found. Enter your dimensions or continue with manual placement.',195,957,33,2)
+    this.row(264,[[fits?'Create from floor':'Create manually',()=>measure(fits),true],['Use floor',()=>{if(this.view!==4)this.call(5);this.call(12)},false,!ok],['Alignment',()=>{if(this.view!==4)this.call(5);this.go('alignment')}]])
+    this.row(351,[['Paint real surface',()=>{if(this.view!==4)this.call(5);this.use(5)},false,this.planes===0],['Clear previews · '+samples,()=>this.call(8)],['Finishes',()=>this.go('surface'),false,!a.editable]])
+    this.row(438,[['New furniture',()=>this.go('catalog'),false,!a.editable],['Select',()=>this.use(0)],['Dollhouse',()=>this.call(4)]])
+    this.text('Tracked surfaces stay in this session. Keep the real space clear.',32,573,24,grey)
+  }
+  page_space(){
+    const {a,dimensions:v}=this
+    const side=(label,key,min=2,max=18)=>[label,length(v[key],a.prefs),k=>v[key]=range(v[key],k,this.increment,min,max)]
+    this.text(v.anchor?'Review floor estimate':'Set your dimensions',32,141,37,wine)
+    this.pair(183,side('Width','width'),side('Depth','depth'))
+    this.pair(279,side(v.inferred?'Ceiling estimate':'Ceiling height','height',2.35,6),['Room type',roles[v.role],k=>v.role=wrap(v.role+k,roles.length)])
+    this.row(374,[[this.increment===0.1?'Steps of 10 cm':'Steps of 1 cm',()=>this.increment=this.increment===0.1?0.01:0.1],[v.anchor?'Use manual origin':'Manual origin',()=>{v.anchor=0},false,!v.anchor]],64)
+    this.paragraph('Save just these dimensions in a new rectangular Creative room. Your current project stays in the library.',465,939,32,2)
+    this.row(542,[['Cancel',()=>this.go('mixed')],['Create room',()=>a.start({concept:v}).then(ok=>{if(ok)this.notice('Room created','ok')}),true]],66)
+  }
+  page_alignment(){
+    const offset=(x,y,z,turn)=>this.a.g.command('xr',18,x,y,z,turn)
+    this.text('Align your design',32,141,36,wine)
+    this.paragraph('Move all furniture together at real scale. Adjustments apply to this session only.',199,938,34,2)
+    this.row(268,[['Left 10 cm',()=>offset(-0.1,0,0,0)],['Right 10 cm',()=>offset(0.1,0,0,0)],['Nearer',()=>offset(0,0,0.1,0)],['Farther',()=>offset(0,0,-0.1,0)]])
+    this.row(354,[['Turn left 5°',()=>offset(0,0,0,5)],['Turn right 5°',()=>offset(0,0,0,-5)],['Up 2 cm',()=>offset(0,0.02,0,0)],['Down 2 cm',()=>offset(0,-0.02,0,0)]])
+    this.row(440,[['Quarter turn',()=>offset(0,0,0,-90)],['Center in front',()=>this.call(13)],['Reset',()=>this.call(1)]])
+    this.row(527,[['Back to room',()=>this.go('mixed')],['Hide menu',()=>this.call(2,0),true]])
   }
 }

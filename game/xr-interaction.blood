@@ -8,7 +8,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
     if tool==5 && g.view==4 {
         let result=g.xr.test_surface(f,k,true)
         if result==0 { g.dirty=true }
-        g.xr.message(8,k,result)
+        g.xr.message(11,k,result)
         return
     }
     if tool==2 && id!=0 {
@@ -76,6 +76,7 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.tracker.update(f)
     g.xr.actors=bxr.interact.actors(g.xr.tracker,f)
     g.xr.map_room(f)
+    if g.xr.plane_revision && g.view==4 { g.dirty=true }
     for k in 0..2u64 {
         let a=g.xr.actors[k]
         g.xr.cursor[k]=if a.active { g.aim(w,a) } else { Cursor {} }

@@ -20,6 +20,7 @@ const TUB: u32 = 15
 const SHELL: u32 = 16
 const HOOP: u32 = 17
 const FLAME: u32 = 18
+const SEGMENT: u32 = 19
 const EMBER: u32 = MARK+5
 const MARK: u32 = FINISH_COUNT*2
 const PANEL: u32 = MARK+1
@@ -150,6 +151,7 @@ fn materials(mut w: bxr.World) {
         fire.set_position(i,p)
     }
     let _ = w.mesh(move fire)
+    let _ = w.mesh(bxr.geo.capsule(0.23,1.0,8))
     for i in 0..(FINISH_COUNT*2).to_u64() {
         let f = i.to_u32()%FINISH_COUNT
         let flags = if i.to_u32() < FINISH_COUNT { 0u32 } else { bxr.abi.MATF_ROUND }

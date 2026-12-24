@@ -94,6 +94,14 @@ fn Headset.build(mut h: Headset,mut w: bxr.World) {
     h.shape(mut w,STEM,8)
     h.shape(mut w,ROD,h.brush.finish)
     h.shape(mut w,BLOCK,h.brush.finish)
+    for _ in 0..2u64 {
+        h.shape(mut w,BALL,0)
+        h.shape(mut w,RING,8)
+        h.shape(mut w,ROD,0)
+        h.shape(mut w,BALL,MARK)
+        h.shape(mut w,RING,MARK)
+        for _ in 0..24u64 { h.shape(mut w,SEGMENT,0) }
+    }
 }
 
 fn Headset.show(h: Headset,mut w: bxr.World,index: u64,p: math.Vec3,q: math.Quat,size: math.Vec3,col: u32) {
@@ -111,8 +119,26 @@ fn Headset.line(h: Headset,mut w: bxr.World,index: u64,a: math.Vec3,b: math.Vec3
     h.show(mut w,index,a.lerp(b,0.5),math.Quat.from_rotation_arc(math.Vec3.Y,delta),xyz(width,delta.length(),width),color)
 }
 
-fn Headset.tools(h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose) {
-    if h.entities.len()<16 { return }
+/// The twenty-five WebXR joints form a light sculpted glove. A controller
+/// gets a distinct handle so losing joint tracking never invents finger poses.
+fn Headset.glove(h: Headset,mut w: bxr.World,k: u64,f: bxr.input.Frame,base: u64) {
+    for joint in 1..25u64 {
+        let root=joint is 1 | 5 | 10 | 15 | 20
+        let parent=if root {0u64} else {joint-1}
+        let from=f.joint_pos(k,parent)
+        let to=f.joint_pos(k,joint)
+        let vector=to.sub(from)
+        let len=vector.length()
+        if len<0.001 || len>0.16 { continue }
+        let r=clamp(f.joint_radius(k,joint),0.006,0.014)
+        let width=if root {0.060f32} else if joint is 2 | 6 | 11 | 16 | 21 {0.051} else {r*4.35}
+        let tone=if joint==4 || joint==9 {if h.actors[k].select.held {0xf5b154u32} else {0xc9a377}} else if root {0x6e2f3d} else {0xe9dfcc}
+        h.show(mut w,base+joint-1,from.lerp(to,0.5),math.Quat.from_rotation_arc(math.Vec3.Y,vector),xyz(width,len+r*1.6,width),tone)
+    }
+}
+
+fn Headset.tools(h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose,f: bxr.input.Frame) {
+    if h.entities.len()<74 { return }
     for e in h.entities { w.set_shown(e,false) }
     if h.hidden { return }
     let panel=h.panel
@@ -130,10 +156,24 @@ fn Headset.tools(h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.inp
             let size=clamp(point.length*0.0085,0.006,0.04)
             h.show(mut w,if point.panel {at+1} else {at+2},end,math.Quat.IDENTITY,math.Vec3.splat(size),color)
         }
+        let base=16+k*29
         if a.kind==bxr.abi.HAND_CONTROLLER {
-            h.show(mut w,at+3,a.grip.pos,a.grip.rot.mul(orientation(0.0,21.0,0.0)),xyz(0.038,0.095,0.046),0x53453f)
+            let q=a.grip.rot.mul(orientation(0.0,21.0,0.0))
+            let handle=bxr.input.Pose {pos:a.grip.pos,rot:q}
+            let mirror=if k==0 {-1.0f32} else {1.0f32}
+            let pressed=a.select.held || a.grab.held
+            h.show(mut w,at+3,handle.point(xyz(0.0,-0.009,0.0)),q,xyz(0.033,0.091,0.038),0x78263e)
+            h.show(mut w,base,handle.point(xyz(0.0,0.032,-0.002)),q,xyz(0.06,0.032,0.066),0xe7ddce)
+            h.show(mut w,base+1,handle.point(xyz(0.0,0.032,-0.002)),q,xyz(0.062,0.065,0.068),0xbb8755)
+            h.show(mut w,base+2,handle.point(xyz(-mirror*0.009+a.stick.x*0.006,0.05,-0.006-a.stick.y*0.006)),q,xyz(0.018,0.009,0.018),0x332b26)
+            h.show(mut w,base+3,handle.point(xyz(mirror*0.011,if pressed {0.045} else {0.047},0.005)),q,xyz(0.009,0.008,0.009),if pressed {0xffc467} else {0x872a47})
         } else if a.kind==bxr.abi.HAND_TRACKED_HAND && !h.ar {
-            h.show(mut w,at+3,a.pinch,a.grip.rot,xyz(0.016,0.024,0.016),0xb8956a)
+            if f.has_joints(k) { h.glove(mut w,k,f,base+5) }
+            else { h.show(mut w,at+3,a.pinch,a.grip.rot,xyz(0.016,0.024,0.016),0xb8956a) }
+        }
+        if !point.panel && point.id>=SURFACE_ID && (point.id-SURFACE_ID)%8==4 && view==0 && (h.tool==0 || h.tool==3) {
+            let r=clamp(point.length*0.064,0.13,0.36)
+            h.show(mut w,base+4,end.add(xyz(0.0,0.009,0.0)),math.Quat.IDENTITY,xyz(r,0.14,r),color)
         }
     }
     if h.tool==2 && h.ruler>0 {
