@@ -1,3 +1,4 @@
+import {openScheme,changeScheme,applyScheme} from './scheme.js'
 import { openOpening, installOpening, updateOpening, viewOpening } from './openings.js'
 import { align, spaceChange } from './spacing.js'
 import { designOf, payload } from './models.js'
@@ -22,6 +23,7 @@ export function change(a,el){
   const n=Number(el.value)
   const v=el.type==='checkbox'?el.checked:el.type==='color'?parseColor(el.value):Number.isNaN(n)?el.value:n
   let ok=true
+  if(k.startsWith('scheme-'))return changeScheme(a,k.slice(7),v)
   if(k.startsWith('frame-'))return updateOpening(a,k.slice(6),n)
   if(k.startsWith('space-'))return spaceChange(a,k.slice(6),n)
   if(k.startsWith('run-')){updateRun(a,k.slice(4),v);a.draw();return}
@@ -212,7 +214,7 @@ export async function action(a,name,d) {
       }else{a.tab='surface';Object.assign(a.brush,sample);a.draw()}
       return
     }
-    case 'store-palette':case 'save-piece':case 'save-arrangement':case 'register':return saveRecipe(a,name)
+    case 'save-scheme':case 'store-palette':case 'save-piece':case 'save-arrangement':case 'register':return saveRecipe(a,name)
     case 'share-palette':case 'export-piece':case 'download-recipe':return exportRecipe(a,name,d.type,id)
     case 'delete-recipe':
       return confirmAction({title:'Remove from your board?',copy:'Saved projects won’t change.',yes:'Remove',danger:true,action:()=>{l[d.type].splice(id,1);saveLibrary()}})
@@ -230,6 +232,10 @@ export async function action(a,name,d) {
       if(a.active&&!a.xr&&a.record===record)editMood(a)
       return
     }
+    case 'scheme':return openScheme(a)
+    case 'scheme-slot':return changeScheme(a,'selected',id)
+    case 'scheme-show':return changeScheme(a,'show',!a.scheme.show)
+    case 'scheme-apply':return applyScheme(a)
     case 'photos':return photos(a)
     case 'tour':closeModal();return a.controls.tourStart()
     case 'tour-stop':return a.controls.stopTour()

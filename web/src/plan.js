@@ -29,7 +29,7 @@ function object(a,v,download=false) {
   return '<g data-piece="'+v.id+'" stroke="'+(sel?'#891c42':'#574237')+'" stroke-width="'+(sel?0.063:0.022)+'" fill="'+fill+'" fill-opacity="'+(f.mount===1?0.32:ring?0.62:0.86)+'" transform="translate('+(v.x+r.x)+' '+(v.z+r.z)+') rotate('+(-v.angle)+')"><title>'+escape(pieceName(a.scope,v))+'</title>'+shape+lines+'</g>'
 }
 function layout(a,exporting=false){
-  const rooms=!exporting&&(a.tab==='opening'||a.tab==='fitted')?a.g.read(5).rooms:a.scope.rooms
+  const rooms=!exporting&&(a.tab==='opening'||a.tab==='fitted'||a.tab==='scheme')?a.g.read(5).rooms:a.scope.rooms
   const b=bounds(rooms)
   const pan=exporting?null:a.pan
   const w=b.w+2.1,h=b.d+2.1

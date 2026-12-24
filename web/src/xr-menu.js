@@ -12,6 +12,7 @@ import { challenge,portraitTile,suggestion,response } from './advice.js'
 import { clamp } from './camera.js'
 import { openOpening, closeOpening, installOpening, prepareOpening, updateOpening, limits, adjustable, glazed } from './openings.js'
 import { directions, spacing, references, allowed, align } from './spacing.js'
+import {tryScheme,changeScheme,closeScheme,openScheme,applyScheme,sources,channels,schemeSamples,groups} from './scheme.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
@@ -93,6 +94,7 @@ export class XRMenu {
   }
   go(page){
     if(['spacing','relative'].includes(page)!==['spacing','relative'].includes(this.page))this.a.g.command('guidelines',+['spacing','relative'].includes(page))
+    if(!page.startsWith('scheme'))closeScheme(this.a)
     if(page!=='mood'&&this.mood){this.mood.close();this.mood=null}
     if(!page.startsWith('work')&&this.bench){
       this.bench.close()
@@ -711,6 +713,42 @@ export class XRMenu {
     }
     save()
   }
+  page_scheme(){
+    const {a}=this,q=a.scheme,r=tryScheme(a)
+    const choices=sources(a),which=choices.findIndex(s=>s.id===q.source)
+    const pick=(key,n)=>changeScheme(a,key,n)
+    this.step(32,110,960,'Palette',choices[which].name,k=>pick('source',choices[wrap(which+k,choices.length)].id))
+    q.samples.forEach((s,i)=>{
+      const x=32+162*i
+      this.button(x,203,150,79,['Fabric','Accent','Wood','Metal','Stone','Walls'][i],()=>{q.selected=i;this.go('schemeDetail')})
+      this.box(x+5,207,140,16,color(s.color),8)
+    })
+    this.row(299,[[q.whole?'Whole home':'This room',()=>pick('whole',!q.whole),q.whole],[q.materials?'Materials':'Colors only',()=>pick('materials',!q.materials),q.materials],['Settings',()=>this.go('schemeDetail')]])
+    this.row(382,[[q.show?'See original':'See preview',()=>pick('show',!q.show)],['Save palette',()=>{
+      a.library.palettes.push(documentFor('palette',a.name+' · '+choices[which].name,{samples:structuredClone(q.samples)}))
+      a.savePrefs();this.notice('Saved to board')
+    }]])
+    const ready=r.status===0||r.status===4
+    const summary=ready?r.pieces+' pieces · '+r.surfaces+' surfaces'+(a.priced?' · '+moneyDelta(r.cost)+' · '+r.hours+' h':''):''
+    this.text(r.message||summary,512,495,26,r.status?wine:ink,'center',940)
+    this.row(541,[['Cancel',()=>this.go('board')],['Apply palette',()=>applyScheme(a),true,!!r.status||!r.shown]],68)
+  }
+  page_schemeDetail(){
+    const {a}=this,q=a.scheme
+    tryScheme(a)
+    const apply=(key,k)=>changeScheme(a,key,k)
+    const list=schemeSamples(a),c=q.samples[q.selected]
+    const chip=list.findIndex(s=>s.finish===c.finish&&s.color===c.color)
+    this.pair(108,['Palette slot',channels[q.selected],k=>apply('selected',wrap(q.selected+k,6))],['Sample',list[chip].name,k=>apply('sample',wrap(chip+k,list.length))])
+    this.pair(200,['Accent wall',q.feature?walls[q.feature-1]:'None',k=>apply('feature',wrap(q.feature+k,5))],['Material',finishes[c.finish],k=>{q.materials=true;apply('finish',wrap(c.finish+k,finishes.length))}])
+    this.colors(296,c.color,n=>apply('color',n))
+    const rows=groups.map((group,i)=>[group,()=>apply('group-'+i),!!(q.mask&(1<<i))])
+    this.row(380,rows.slice(0,3),68)
+    this.row(460,rows.slice(3),68)
+    this.row(541,[['Back',()=>this.go('scheme')],['Use current finish',()=>{
+      q.samples[q.selected]={finish:a.brush.finish,color:a.brush.color};q.show=true;this.refresh()
+    }]],68)
+  }
   page_board(){
     const {a}=this,l=a.library
     this.row(109,[['Save arrangement',()=>this.keep('all')],['Saved pieces',()=>this.go('recipes')],['Inventory',()=>this.go('inventory')]])
@@ -720,7 +758,7 @@ export class XRMenu {
       this.mood=new ImmersiveMood(this)
       this.go('mood')
     })
-    this.text(styles[a.plan.style].name,505,228,26,wine,'center',310)
+    this.button(344,195,321,63,'Try a palette',()=>openScheme(a),false,!a.editable)
     this.button(678,195,314,63,'Workshop',()=>this.beginWorkshop(),true,!a.editable)
     this.colors(272,a.brush.color,c=>{a.brush.color=c;this.preferences();if(a.editable)this.go('surface')})
     this.text('Material samples',32,387,27,ink)

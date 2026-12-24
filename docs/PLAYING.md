@@ -86,6 +86,14 @@ Choose **Design board → Create mood board** or **Client brief → Open mood bo
 - **Photos** can reference pictures from the photo library or import a JPG, PNG, WebP or AVIF image. The import is decoded and stored as a local JPEG at up to 1,600 pixels on its longer edge. Deleting the library photo removes that image from every board referencing it. Shared layouts and portfolio exports omit the board and these imports. **Export PNG** includes everything visible on the board at 2,880 × 2,000 pixels.
 - In XR, choose **Studio → Board → Mood board**. Select a card and choose **Move card**, then point to a new position. Adjust size and angle or use the selected furniture or finish in the room. **Done** returns to the layout controls. Pin the active finish or selected catalog piece here. Use the flat editor for typing, file imports and image export.
 
+## Try a palette
+
+Under **Design board** or **Finishes**, choose **Try a palette**. Start with any of the sixteen styles, your current mood board, or a named palette. The first six chips give the upholstery, accent, timber, hardware, stone and wall colors. The project collection fills any missing roles. Select a slot to change its color or assign a different sample. **See original** compares with the current design. **Save palette** keeps these six samples for future jobs.
+
+The preview uses your room or the entire property. Choose an accent wall and decide which categories to change. By default the current finish types stay in place. Enable material changes for surfaces, fabrics, timber and worktops. Map details stay intact, including door openings, lighting adjustments, object sizes and locks. Art, greenery, appliances and most bathroom fixtures keep their finishes. Vanities count as cabinetry.
+
+The quote includes restoration labor, surface work and any staff discounts. You can view an over-budget scheme and reduce its scope before installing it. **Apply** commits the entire change. **Undo** restores every affected room at once. Leaving this panel discards its preview. In XR, choose **Studio → Board → Try a palette**.
+
 ## Make your own furniture
 
 Choose **Design board → Design a piece**, or **Studio → Board → Workshop** in XR. Start with a template or one block. Choose the parts, finish, dimensions and lamp settings. Save to the board, export a JSON file or install the piece. The [workshop guide](WORKSHOP.md) explains the tools, file format and eight sample designs.

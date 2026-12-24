@@ -9,6 +9,7 @@ import { askName } from './projects.js'
 const byKind={piece:'signatures',palette:'palettes',arrangement:'arrangements'}
 const kindName={piece:'Furniture',palette:'Material palette',arrangement:'Arrangement',plan:'Project'}
 function recipe(a,action) {
+  if(action==='save-scheme')return documentFor('palette',a.name+' palette',{samples:structuredClone(a.scheme.samples)})
   if(action==='store-palette'||action==='share-palette')return documentFor('palette',styles[a.plan.style].range+' palette',{samples:a.library.samples.map(({finish,color})=>({finish,color}))})
   const all=action==='save-arrangement'
   const layout=a.collectLayout(all),{pieces}=layout

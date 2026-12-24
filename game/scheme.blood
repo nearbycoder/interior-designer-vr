@@ -1,0 +1,125 @@
+/// A scheme changes materials without touching geometry, layout or SKUs.
+/// The same pricing functions serve individual finishes and property-wide edits.
+namespace maison
+
+fn Piece.restore(mut v: Piece) -> u32 {
+    if !v.original {return 0}
+    v.original=false
+    v.price=std.num.max(25u32,piece(v.sku).price/7)
+    1
+}
+
+fn Piece.scheme_group(v: Piece) -> u32 {
+    let f=family(v.kind())
+    if v.kind()==VANITY {return 16}
+    if f.tag is 1 | 9 | 15 | 16 || f.finish==99 {return 4}
+    if f.tag is 2 | 6 | 7 | 8 {return 8}
+    if f.tag==10 {return 16}
+    if f.tag is 3 | 13 {return 32}
+    // Preserve art, foliage, appliances, partitions and sanitary ware.
+    0
+}
+
+fn Piece.restyle(mut v: Piece, a: [f32], materials: bool) -> bool {
+    let channel=family(v.kind()).channel.to_u64()
+    let top=v.worktop!=0
+    let accent=if top {4u64} else if channel==1 {0u64} else {1u64}
+    let color=a[4+channel].to_u32()
+    let secondary=a[4+accent].to_u32()
+    let hardware=a[7].to_u32()
+    let finish=v.finish
+    let counter=v.worktop
+    if materials {
+        let category=family(v.kind())
+        if category.finish==99 || (category.tag==9 && v.finish is 1 | 2 | 30) {
+            finish=a[10+channel].to_u32()
+        } else if channel==2 || (channel==4 && v.finish is 6 | 7 | 26) {
+            finish=a[10+channel].to_u32()
+        }
+        if category.tag==10 && channel==1 && a[11].to_u32() is 0 | 4 | 5 | 18 | 28 | 29 {finish=a[11].to_u32()}
+        if top {counter=a[14].to_u32()+1}
+    }
+    if v.color==color && v.accent==secondary && v.metal==hardware && v.finish==finish && v.worktop==counter {return false}
+    v.color=color
+    v.accent=secondary
+    v.metal=hardware
+    v.finish=finish
+    v.worktop=counter
+    true
+}
+
+fn Game.scheme(mut g: Game,mut a: [f32],install: bool) -> u32 {
+    g.close_draft()
+    if g.plan.complete || g.before || g.plan.mode==SHOWCASE {return SEALED}
+    if a.len()<16 || a[0]<0.0 || a[0]>63.0 || a[3]<0.0 || a[3]>4.0 {return INVALID}
+    let mask=a[0].to_u32()
+    let whole=a[1]>0.0
+    let change=a[2]>0.0
+    let feature=a[3].to_u32()
+    for i in 4..10u64 {
+        if a[i]<0.0 || a[i]>16777215.0 || a[i+6]<0.0 || a[i+6]>=FINISH_COUNT.to_f32() {return INVALID}
+    }
+    let limited=g.plan.mode==CAREER && unlocked(g.firm)==0
+    let p=g.plan.clone()
+    let hours=0u32
+    let surfaces=0u32
+    let items=0u32
+    let locked=0u32
+    let rooms=0u32
+    let square=0.0f32
+    for i in 0..p.rooms.len() {
+        if !whole && i!=g.room.to_u64() {continue}
+        let start=surfaces+items
+        let walls=0u32
+        for side in 0..5u64 {
+            let floor=side==4
+            let bit=if floor {2u32} else {1u32}
+            if (mask & bit)==0 {continue}
+            let old=p.rooms[i].sides[side]
+            let color=if floor {a[6]} else if feature==side.to_u32()+1 {a[5]} else {a[9]}
+            let finish=if !change {old.finish} else if floor {a[12].to_u32()} else {a[15].to_u32()}
+            if limited && finish!=old.finish && finish is 6 | 26 {return LOCKED}
+            let code=paint(mut p,i,side,color.to_u32(),finish,old.trim)
+            if code==0 {
+                surfaces+=1
+                square+=p.rooms[i].area(side)
+                if floor {hours+=4} else {walls+=1}
+            } else if code!=UNCHANGED {return code}
+        }
+        hours+=std.num.min(walls*2,5u32)
+        for k in 0..p.pieces.len() {
+            let v=p.pieces[k]
+            if v.room.to_u64()!=i || (v.scheme_group() & mask)==0 {continue}
+            if v.locked {locked+=1;continue}
+            let old=v
+            if !v.restyle(a,change) {continue}
+            if limited && ((v.finish!=old.finish && v.finish is 6 | 26) || (v.worktop!=old.worktop && v.worktop is 7 | 27)) {return LOCKED}
+            hours+=v.restore()
+            items+=1
+            p.pieces[k]=v
+        }
+        if start!=surfaces+items {rooms+=1}
+    }
+    let cost=p.cost(g.firm)
+    let code=if rooms==0 {UNCHANGED} else if p.budget!=0 && cost>p.budget {OVER_BUDGET} else {0u32}
+    a[0]=cost.to_f32()-g.plan.cost(g.firm).to_f32()
+    p.hours+=hours
+    a[1]=(p.time(g.firm)-g.plan.time(g.firm)).to_f32()
+    p.hours-=hours
+    a[2]=items.to_f32()
+    a[3]=surfaces.to_f32()
+    a[4]=locked.to_f32()
+    a[5]=rooms.to_f32()
+    a[6]=square
+    if install {
+        if code!=0 {return code}
+        return g.commit(move p,g.selected,g.room,hours)
+    }
+    if code!=UNCHANGED {
+        g.draft=move p
+        g.showing_draft=true
+        g.preview=false
+        g.dirty=true
+    }
+    code
+}

@@ -4,6 +4,7 @@ import {runs,appliances,topChoices,hasWorktop,prepareRun,wallSize} from './fitte
 import {portrait,challenge,suggestion} from './advice.js'
 import {escape as esc,icon,ib,photo,piecePhoto,productName,pieceName,money,color,dots,options,moneyDelta} from './ui.js'
 import {adjustable,glazed,limits,prepareOpening,elevation} from './openings.js'
+import {tryScheme,groups,channels,sources,schemeSamples} from './scheme.js'
 import {spacingPanel} from './spacing.js'
 import {button,menuList} from './chrome.js'
 import {length,angle,facts,typeOf,clock,walls,openings,trims,awards,teams,studioNames,expansionCosts} from './workspace.js'
@@ -110,6 +111,7 @@ function surface(a) {
     <div class="material-sample mat-${b.finish}" style="--c:${color(b.color)}"><span>${finishes[b.finish]}</span></div>
     <div class="sample-options">${tone('brush','Custom color',b.color)}${button('pin-finish','Save sample','bookmark','mini')}</div>
     ${palettes(a,b.color)}
+    ${button('scheme','Try a coordinated palette','palette','row-btn wide')}
     ${pair(choose('material','Material',finishes,b.finish),a.wall<4||a.wall===6?choose('trim','Trim',trims,b.trim):'')}
     <div class="material-grid">${samples.map(n=>'<button data-action="material" data-id="'+n+'" title="'+finishes[n]+'" aria-label="'+finishes[n]+'" aria-pressed="'+(b.finish===n)+'" class="mat-'+n+'" style="--c:'+color(defaultFinish(n,a.plan.style))+'"></button>').join('')}</div>
     ${cost('Surface area',a.prefs.units==='ft'?(quote.area*10.76391).toFixed(1)+' ft²':quote.area.toFixed(2)+' m²')}
@@ -144,7 +146,7 @@ function board(a){
   const pieces=lib.favorites.map(id=>catalogCard(a,id)).join('')
   const list=(items,type)=>items.map((p,i)=>'<div class="saved-row"><button data-action="reuse" data-type="'+type+'" data-id="'+i+'">'+(p.kind==='palette'?dots(p.value.samples.map(s=>s.color),3):piecePhoto(p.value.pieces[0],type==='signatures'?i:-i-2))+'<span>'+esc(p.name)+'</span></button>'+(p.kind==='piece'&&p.value.pieces[0].model?ib('pencil','workshop','Edit design','data-id="'+i+'"'):'')+ib('download','download-recipe','Export','data-type="'+type+'" data-id="'+i+'"')+ib('x','delete-recipe','Remove from library','data-type="'+type+'" data-id="'+i+'"')+'</div>').join('')
   return `<div class="board-hero"><img src="assets/art/${[4,9].includes(a.plan.style)?'hero':[5,0,6].includes(a.plan.style)?'paris':[3,2,11].includes(a.plan.style)?'kyoto':'newyork'}.webp" alt="Collection inspiration"><div><strong>${styles[a.plan.style].name}</strong>${dots(styles[a.plan.style].palette)}</div></div>
-    <div class="mood-entry">${button('mood',a.record.mood?'Edit mood board':'Create mood board','layout-template','btn wine wide')}</div>
+    <div class="mood-entry">${button('mood',a.record.mood?'Edit mood board':'Create mood board','layout-template','btn wine wide')}${button('scheme','Try a palette','palette','row-btn wide')}</div>
     ${section('Furniture workshop',button('workshop','Design a piece','pencil-ruler','row-btn wide')+info('Build with individual parts, try finishes and save your own collection.'))}
     ${section('Material samples',(pinned||info('Save material samples from Finishes or from a piece you’ve customized.'))+
       (samples.length?pair(button('store-palette','Save palette','bookmark','row-btn'),button('share-palette','Share','share-2','row-btn')):'')+list(lib.palettes,'palettes'),button('surface','Explore','plus','mini'))}
@@ -212,10 +214,10 @@ function sunshine(a){
 }
 
 export function panel(a){
-  const panels={opening:['Edit opening',openingPanel],spacing:['Spacing & alignment',spacingPanel],fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
+  const panels={scheme:['Try a palette',schemePanel],opening:['Edit opening',openingPanel],spacing:['Spacing & alignment',spacingPanel],fitted:['Fitted furniture',fitted],catalog:['Furnish',catalog],inspect:['Edit piece',inspect],surface:['Finishes',surface],build:['Build',build],board:['Design board',board],brief:['Client brief',brief],firm:['Your studio',firm],menu:['Studio menu',menuList],settings:['Settings',settings],sun:['Daylight',sunshine]}
   if(!panels[a.tab])return ''
   const [label,render]=panels[a.tab]
-  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='spacing'?ib('arrow-left','inspect','Back to piece'):a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):['fitted','opening'].includes(a.tab)?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
+  return '<aside class="panel '+a.tab+'"><div class="panel-head">'+(a.tab==='scheme'?ib('arrow-left','board','Back to design board'):a.tab==='spacing'?ib('arrow-left','inspect','Back to piece'):a.tab==='inspect'?ib('arrow-left','catalog','Back to catalog'):['fitted','opening'].includes(a.tab)?ib('arrow-left','build','Back to Build'):'')+'<h2>'+label+'</h2>'+ib('x','close','Close panel')+'</div><div class="panel-scroll" data-scroll>'+render(a)+'</div></aside>'
 }
 
 const stoneOptions=id=>Array.from(new Set([...topChoices,id])).map(n=>({id:n,name:finishes[n-1]}))
@@ -261,4 +263,25 @@ function openingPanel(a){
       info('A positive offset moves the opening to the right as you face the wall. Leave at least 12 cm for the frame on each side and at the top.'),
       button('frame-reset','Automatic','rotate-ccw','mini')):'')+
     section('Installation',info('Apply once to commit this preview. Finish costs use the net wall area. Undo restores both rooms.'))
+}
+
+function schemePanel(a){
+  const q=a.scheme,result=tryScheme(a),items=schemeSamples(a)
+  const chip=q.samples[q.selected]
+  const slot=items.findIndex(c=>c.color===chip.color&&c.finish===chip.finish)
+  const costText=a.priced?moneyDelta(result.cost)+' · '+result.hours+' h':result.pieces+' pieces · '+result.surfaces+' surfaces'
+  const preview=result.status===0||result.status===4
+  const why=result.status?'<div role="status" class="fit-warn">'+esc(result.message)+'</div>':''
+  return '<div class="fit-summary">'+why+
+    '<div><strong>'+(preview?costText:'No changes')+'</strong>'+button('scheme-apply','Apply','check','btn wine',!result.shown||result.status?'disabled':'')+'</div></div>'+
+    section('Design direction',choose('scheme-source','Palette',sources(a),q.source)+
+      '<div class="color-roles">'+q.samples.map((sample,i)=>'<button data-action="scheme-slot" data-id="'+i+'" aria-pressed="'+(q.selected===i)+'" aria-label="'+channels[i]+'" title="'+channels[i]+' · '+finishes[sample.finish]+'"><i class="mat-'+sample.finish+'" style="--c:'+color(sample.color)+'"></i></button>').join('')+'</div>'+
+      info('Select a color above to adjust it or choose a saved sample.'),button('scheme-show',q.show?'See original':'See preview',q.show?'eye':'eye-off','mini'))+
+    section(channels[q.selected],tone('scheme-color','Custom color',chip.color)+choose('scheme-sample','Saved samples',items,slot)+
+      (q.materials?choose('scheme-finish','Material',finishes,chip.finish):'')+
+      check('scheme-materials','Change materials as well as colors',q.materials)+button('save-scheme','Save palette','bookmark','row-btn wide'))+
+    section('Apply to',pair(choose('scheme-whole','Scope',['This room','Whole property'],+q.whole),choose('scheme-feature','Accent wall',['None',...walls.slice(0,4)],q.feature))+
+      '<div class="role-groups">'+groups.map((label,i)=>check('scheme-group-'+i,label,!!(q.mask&(1<<i)))).join('')+'</div>'+
+      (preview?info(result.pieces+' pieces and '+result.surfaces+' surfaces in '+result.rooms+(result.rooms===1?' room':' rooms')+'. '+(result.locked?result.locked+' locked pieces skipped. ':'')+'Undo restores the entire change.'):'')+
+      info('Art, plants, appliances and bathroom fixtures keep their finishes. The accent color doubles as cabinet paint.'))
 }

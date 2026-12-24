@@ -6,6 +6,7 @@ import { copyView } from '../../host/picture.js'
 import { $, modal, closeModal, icon, escape } from './ui.js'
 import { savePicture } from './photography.js'
 import { XRMenu } from './xr-menu.js'
+import {closeScheme} from './scheme.js'
 import { closeOpening } from './openings.js'
 import { closeRun } from './fitted.js'
 
@@ -33,6 +34,7 @@ export async function enterXR(a) {
 async function start(a,ar){
   if(a.xr||a.xrBusy)return
   closeRun(a)
+  closeScheme(a)
   closeOpening(a)
   a.controls.cancel()
   a.controls.keys.clear()
@@ -51,6 +53,7 @@ async function start(a,ar){
     a.alert=alert
     a.scene.viewKey=''
     closeRun(a)
+    closeScheme(a)
     closeOpening(a)
     g.command('endFitting')
     g.command('guidelines',0)

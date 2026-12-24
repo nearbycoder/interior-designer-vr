@@ -145,7 +145,7 @@ export class Controls {
     const [u,v]=this.point(e)
     const hit=a.scene.hit(u,v)
     const piece=hit&&hit.id<SURFACE?a.plan.pieces.find(p=>p.id===hit.id):null
-    const movePiece=!['opening','fitted'].includes(a.tab)&&a.editable&&a.tool==='select'&&e.button===0&&!e.shiftKey&&piece&&!piece.locked&&!a.linkOrigin
+    const movePiece=!['opening','fitted','scheme'].includes(a.tab)&&a.editable&&a.tool==='select'&&e.button===0&&!e.shiftKey&&piece&&!piece.locked&&!a.linkOrigin
     this.drag={fromX:e.clientX,fromY:e.clientY,x:e.clientX,y:e.clientY,id:e.pointerId,hit,piece:movePiece?piece:null,did:false,
       start:this.camera.floor(u,v,hit?.y||0),button:e.button,pan:e.shiftKey||e.button===1,
       u,v,angle:piece?.angle||0,invalid:0}
@@ -258,7 +258,7 @@ export class Controls {
       if(code){a.fail(code);a.sync('select')}
       else a.sync('drop')
     }else if(!d.did&&d.button===0){
-      if(['opening','fitted'].includes(a.tab))return
+      if(['opening','fitted','scheme'].includes(a.tab))return
       const hit=d.hit
       if(a.tool==='measure'){this.measurePoint(hit);return}
       if(a.tool==='teleport'){this.teleport(d.u,d.v);a.setTool('select');return}

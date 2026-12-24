@@ -160,6 +160,7 @@ export class Workspace {
     this.scene.guides=true
     this.runPreview=null
     this.wallPreview=null
+    this.schemePreview=null
     this.tab=this.priced&&!record?'brief':''
     this.linkOrigin=0
     this.marked=[]
