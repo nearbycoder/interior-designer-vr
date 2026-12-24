@@ -1,0 +1,41 @@
+namespace maison
+
+struct Game {
+    plan: Plan = Plan {}
+    start: Plan = Plan {}
+    firm: Firm = Firm {}
+    past: Vec<Plan> = []
+    future: Vec<Plan> = []
+    selected: u32 = 0
+    room: u32 = 0
+    dirty: bool = true
+    before: bool = false
+    inspecting: bool = false
+    preview: bool = false
+    ghost: Piece = Piece {}
+    invalid: u32 = 0
+    revision: u32 = 1
+    time: f32 = 15.5
+    view: u32 = 0
+    cut: u32 = 0
+    grid: bool = false
+    guides: bool = true
+    sample: Piece = Piece {}
+}
+
+fn setup(mut w: bxr.World) -> Game {
+    let g = Game {}
+    g.plan.rooms.push(Room {})
+    g.start = g.plan.clone()
+    g
+}
+
+fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) { }
+
+test "a room survives a JSON round trip" {
+    let p = Plan {}
+    p.rooms.push(Room {})
+    let encoded = std.json.encode(p)
+    let copy = std.json.decode<Plan>(encoded) catch { std.json.Bad { .. } => { assert false; return } }
+    assert copy.rooms.len() == 1 && copy.rooms[0].sides[2].color == 0xe4dacf
+}

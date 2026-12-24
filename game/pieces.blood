@@ -1,0 +1,227 @@
+namespace maison
+
+fn Piece.kind(v: Piece) -> u32 { v.sku / 64 }
+fn Piece.style(v: Piece) -> u32 { (v.sku / 4) % 16 }
+fn Piece.form(v: Piece) -> u32 { v.sku % 4 }
+fn Piece.mount(v: Piece) -> u32 { family(v.kind()).mount }
+fn Piece.tag(v: Piece) -> u32 { family(v.kind()).tag }
+
+fn tier(sku: u32) -> u32 {
+    let f = family(sku / 64)
+    std.num.max(f.tier, match sku % 4 { 3 => 2, 1 | 2 => 1, _ => 0 })
+}
+
+fn unlocked(firm: Firm) -> u32 {
+    if firm.reputation >= 175 && firm.studio >= 1 { 2 }
+    else if firm.reputation >= 45 || firm.studio >= 1 { 1 }
+    else { 0 }
+}
+
+fn piece(sku: u32) -> Piece {
+    let kind = sku / 64
+    let f = family(kind)
+    let style = (sku / 4) % 16
+    let c = collection(style)
+    let form = sku % 4
+    let width: f32 = match form { 1 => 0.92, 2 => 1.05, 3 => 1.16, _ => 1.0 }
+    let depth: f32 = match form { 1 => 1.03, 2 => 0.88, 3 => 1.08, _ => 1.0 }
+    let tall: f32 = match form { 1 => 1.03, 2 => 0.96, 3 => 1.08, _ => 1.0 }
+    // Keep counter heights and recesses compatible across collections.
+    let fixed = f.tag == 10 || f.tag == 11 || f.tag == 12
+    let price = (f.price * c.percent * (100 + form * 14) + 5000) / 10000
+    Piece {
+        sku, price,
+        w: f.w * if fixed { 1.0 } else { width },
+        h: f.h * if fixed { 1.0 } else { tall },
+        d: f.d * if fixed { 1.0 } else { depth },
+        color: c.palette[f.channel.to_u64()],
+        accent: c.palette[if f.channel == 1 { 0u64 } else { 1u64 }],
+        metal: c.palette[3],
+        finish: if f.finish == 99 { c.cloth } else { f.finish }
+    }
+}
+
+fn radians(deg: f32) -> f32 { deg * (PI / 180.0) }
+fn degrees(rad: f32) -> f32 { rad * (180.0 / PI) }
+fn round_to(n: f32, unit: f32) -> f32 {
+    if unit < 0.001 { n } else { std.f32.round(n / unit) * unit }
+}
+fn clamp(n: f32, low: f32, high: f32) -> f32 {
+    std.f32.min(std.f32.max(n, low), high)
+}
+fn uint(n: f32, high: u32) -> u32 { clamp(n, 0.0, high.to_f32()).to_u32() }
+fn Plan.index(p: Plan, id: u32) -> u64 {
+    for i in 0..p.pieces.len() { if p.pieces[i].id == id { return i } }
+    p.pieces.len()
+}
+fn Plan.find_piece(p: Plan, id: u32) -> Option<Piece> {
+    for v in p.pieces { if v.id == id { return .Some(v) } }
+    .None
+}
+
+fn Piece.span(v: Piece, angle: f32) -> f32 {
+    let a = radians(v.angle - angle)
+    (v.w * std.f32.cos(a).abs() + v.d * std.f32.sin(a).abs()) * 0.5
+}
+
+fn separate(a: Piece, b: Piece, angle: f32) -> bool {
+    let t = radians(angle)
+    let delta = (a.x - b.x) * std.f32.cos(t) - (a.z - b.z) * std.f32.sin(t)
+    delta.abs() + 0.008 >= a.span(angle) + b.span(angle)
+}
+
+/// Separating axis test for two oriented footprints, with a separate vertical test.
+fn overlaps(a: Piece, b: Piece) -> bool {
+    if a.y + a.h <= b.y + 0.012 || b.y + b.h <= a.y + 0.012 { return false }
+    if a.mount() == 1 || b.mount() == 1 { return a.mount() == 1 && b.mount() == 1 && (a.x-b.x).abs() < 0.08 && (a.z-b.z).abs() < 0.08 }
+    !separate(a,b,a.angle) && !separate(a,b,a.angle+90.0) && !separate(a,b,b.angle) && !separate(a,b,b.angle+90.0)
+}
+
+fn Room.contains(r: Room, v: Piece) -> bool {
+    v.x.abs() + v.span(0.0) <= r.w*0.5 + 0.002 && v.z.abs() + v.span(90.0) <= r.d*0.5 + 0.002 &&
+    v.y >= -0.001 && v.y + v.h <= r.h + 0.005
+}
+
+fn Piece.default_height(v: Piece, r: Room) -> f32 {
+    if v.mount() == 3 { return r.h - v.h }
+    if v.mount() == 2 {
+        return clamp(match v.kind() {
+            CURTAIN | BLIND => r.h - v.h - 0.04
+            UPPER | HOOD => 1.45
+            SPLASH => 0.925
+            WINDOW => 0.35
+            _ => 1.56 - v.h * 0.5
+        }, 0.0, r.h - v.h)
+    }
+    0.0
+}
+
+fn Piece.on_wall(mut v: Piece, r: Room, side: u32) {
+    let along = v.w * 0.5 + 0.01
+    let inset = v.d * 0.5 + 0.008
+    v.angle = match side { 0 => 0.0, 1 => -90.0, 2 => 180.0, _ => 90.0 }
+    if side == 0 || side == 2 {
+        v.x = clamp(v.x, along-r.w*0.5, r.w*0.5-along)
+        v.z = (r.d*0.5-inset) * if side == 0 { -1.0 } else { 1.0 }
+    } else {
+        v.z = clamp(v.z, along-r.d*0.5, r.d*0.5-along)
+        v.x = (r.w*0.5-inset) * if side == 1 { 1.0 } else { -1.0 }
+    }
+}
+
+fn Room.nearest(r: Room, x: f32, z: f32) -> u32 {
+    if r.d*0.5-z.abs() <= r.w*0.5-x.abs() { if z < 0.0 { 0 } else { 2 } }
+    else if x < 0.0 { 3 } else { 1 }
+}
+
+fn Piece.support(v: Piece) -> bool {
+    let tag = v.tag()
+    tag == 2 || tag == 6 || v.kind() == DESK || v.kind() == NIGHTSTAND || v.kind() == CHEST ||
+    v.kind() == ISLAND || v.kind() == BASE || v.kind() == COUNTER || v.kind() == RECEPTION
+}
+
+fn Plan.rest(p: Plan, mut v: Piece) {
+    v.y = 0.0
+    for other in p.pieces {
+        if other.room != v.room || other.id == v.id || !other.support() { continue }
+        let dx = v.x-other.x
+        let dz = v.z-other.z
+        let a = radians(other.angle)
+        if (dx*std.f32.cos(a)-dz*std.f32.sin(a)).abs()+v.w*0.35 <= other.w*0.5 &&
+           (dx*std.f32.sin(a)+dz*std.f32.cos(a)).abs()+v.d*0.35 <= other.d*0.5 {
+            v.y = std.f32.max(v.y,other.y+other.h+0.002)
+        }
+    }
+}
+
+fn Plan.position(p: Plan, mut v: Piece, x: f32, z: f32, snap: f32, align: bool) {
+    let r = p.rooms[v.room.to_u64()]
+    v.x = round_to(x,snap)
+    v.z = round_to(z,snap)
+    if v.mount() == 2 {
+        v.on_wall(r,r.nearest(x,z))
+        return
+    }
+    if align {
+        let dx = v.span(0.0)
+        let dz = v.span(90.0)
+        let edge_x = r.w*0.5 - dx
+        let edge_z = r.d*0.5 - dz
+        if (x.abs()-edge_x).abs() < 0.10 { v.x = std.f32.copysign(edge_x,x) }
+        if (z.abs()-edge_z).abs() < 0.10 { v.z = std.f32.copysign(edge_z,z) }
+        for b in p.pieces {
+            if b.room != v.room || b.id == v.id { continue }
+            if (x-b.x).abs() < 0.045 { v.x = b.x }
+            if (z-b.z).abs() < 0.045 { v.z = b.z }
+            let gap = if v.tag() == 10 { 0.0f32 } else { 0.025f32 }
+            let cx = b.x + std.f32.copysign(dx+b.span(0.0)+gap,x-b.x)
+            let cz = b.z + std.f32.copysign(dz+b.span(90.0)+gap,z-b.z)
+            if (x-cx).abs() < 0.045 { v.x = cx }
+            if (z-cz).abs() < 0.045 { v.z = cz }
+        }
+    }
+    if v.mount() == 4 { p.rest(mut v) }
+}
+
+/// 1 is outside the room, 2 would intersect existing furniture, 3 blocks a door.
+fn Plan.valid(p: Plan, v: Piece) -> u32 {
+    if v.room.to_u64() >= p.rooms.len() { return 1 }
+    let r = p.rooms[v.room.to_u64()]
+    if !r.contains(v) { return 1 }
+    for b in p.pieces {
+        if b.room != v.room || v.id == b.id { continue }
+        if overlaps(v,b) { return 2 }
+    }
+    if v.mount() != 1 && v.y < 2.05 {
+        for i in 0..4u64 {
+            let o = r.sides[i].opening
+            if o != 1 && o != 4 { continue }
+            let door = Piece { w: if o == 1 { 1.0 } else { 1.6 }, h: 2.12, d: 0.55 }
+            door.on_wall(r,i.to_u32())
+            if overlaps(v,door) { return 3 }
+        }
+    }
+    0
+}
+
+fn Plan.place(mut p: Plan, mut v: Piece) {
+    v.id = p.next
+    p.next += 1
+    p.pieces.push(v)
+}
+
+fn Plan.available(p: Plan, mut v: Piece, x: f32, z: f32) -> bool {
+    let r = p.rooms[v.room.to_u64()]
+    v.x = x
+    v.z = z
+    v.y = v.default_height(r)
+    if v.mount() == 2 { v.on_wall(r,0) }
+    if v.mount() == 4 { p.rest(mut v) }
+    if p.valid(v) == 0 { return true }
+    if v.mount() == 2 {
+        for i in 0..4u64 {
+            for j in 0..21u64 {
+                let off = (j.to_f32() - 10.0)*0.35
+                v.x = off
+                v.z = off
+                v.on_wall(r,i.to_u32())
+                if p.valid(v) == 0 { return true }
+            }
+        }
+        return false
+    }
+    // Search from the user's aim, nearest ring first.
+    for ring in 1..=46u64 {
+        let step = ring.to_f32() * 0.22
+        let count = 6 * ring
+        for k in 0..count {
+            let angle = k.to_f32()*2.0*PI/count.to_f32()
+            v.x = round_to(x+step*std.f32.cos(angle),0.05)
+            v.z = round_to(z+step*std.f32.sin(angle),0.05)
+            if !r.contains(v) { continue }
+            if v.mount() == 4 { p.rest(mut v) }
+            if p.valid(v) == 0 { return true }
+        }
+    }
+    false
+}

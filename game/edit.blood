@@ -1,0 +1,372 @@
+namespace maison
+
+// Error codes cross the host boundary. A failed edit must leave both ledgers and history untouched.
+const OUTSIDE: u32 = 1
+const COLLISION: u32 = 2
+const DOOR_BLOCKED: u32 = 3
+const OVER_BUDGET: u32 = 4
+const NO_PIECE: u32 = 5
+const LOCKED: u32 = 6
+const NO_CASH: u32 = 7
+const INVALID: u32 = 8
+const CAPACITY: u32 = 9
+const SEALED: u32 = 10
+const UNCHANGED: u32 = 11
+const NO_SPACE: u32 = 12
+const NO_HISTORY: u32 = 13
+
+fn Game.touch(mut g: Game) {
+    g.dirty = true
+    g.revision += 1
+}
+
+fn Game.reset_session(mut g: Game) {
+    g.past.clear()
+    g.future.clear()
+    g.room = 0
+    g.selected = 0
+    g.preview = false
+    g.before = false
+    g.inspecting = false
+    g.touch()
+}
+
+fn Game.begin(mut g: Game, mode: u32, property: u32, seed: u32, style: u32, variant: u32, use_id: u32) -> u32 {
+    if property >= ADDRESS_COUNT || mode > 10 || style >= 16 || variant > 2 { return INVALID }
+    if mode == CAREER && !available_contract(g.firm,property) { return LOCKED }
+    if mode == LUXURY && address(property).value < 1500000 { return LOCKED }
+    if mode == COMMERCIAL && !(property is 9 | 10 | 11 | 12 | 16) { return LOCKED }
+    let staging = if mode is CREATIVE | RELAX | SHOWCASE { variant } else if mode == BUILDER { 2u32 } else { 0u32 }
+    let p = generate(mode,property,seed,style,staging,use_id)
+    if mode == FLIP {
+        let equity = deposit(p.acquisition)
+        if g.firm.cash < equity { return NO_CASH }
+        g.firm.cash -= equity
+    }
+    g.plan = move p
+    g.start = g.plan.clone()
+    g.reset_session()
+    0
+}
+
+fn available_contract(f: Firm, property: u32) -> bool {
+    let value = address(property).value
+    if value > 1000000 { return f.reputation >= 175 && f.studio > 0 }
+    if value > 200000 { return f.reputation >= 45 }
+    true
+}
+
+fn Game.history(mut g: Game, redo: bool) -> u32 {
+    if g.plan.complete || g.before { return SEALED }
+    if redo {
+        let next = g.future.pop() catch { _ => return NO_HISTORY }
+        g.past.push(g.plan.clone())
+        g.plan = move next
+    } else {
+        let last = g.past.pop() catch { _ => return NO_HISTORY }
+        g.future.push(g.plan.clone())
+        g.plan = move last
+    }
+    g.preview = false
+    g.room = std.num.min(g.room,g.plan.rooms.len().to_u32()-1)
+    if g.plan.find_piece(g.selected) is .None { g.selected = 0 }
+    g.touch()
+    0
+}
+
+fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u32) -> u32 {
+    if next.pieces.len() > MAX_PIECES || next.next >= 16000000 { return CAPACITY }
+    if next.budget > 0 && next.cost(g.firm) > next.budget { return OVER_BUDGET }
+    if g.past.len() >= MAX_HISTORY { g.past = g.past.slice(1,g.past.len()) }
+    g.past.push(g.plan.clone())
+    g.future.clear()
+    next.hours += hours
+    next.changes += 1
+    g.plan = move next
+    g.selected = selected
+    g.room = room
+    g.preview = false
+    g.touch()
+    0
+}
+
+fn material_cost(finish: u32) -> u32 {
+    match finish {
+        6 | 24 => 78, 7 | 13 | 15 | 26 => 42, 4 | 5 | 12 | 14 | 18 | 29 => 26,
+        16 | 17 | 31 => 12, _ => 6
+    }
+}
+
+fn paint(mut p: Plan, room: u64, side: u64, color: u32, finish: u32, trim: u32) -> u32 {
+    if side >= 6 || finish >= FINISH_COUNT { return INVALID }
+    let r = p.rooms[room]
+    let s = r.sides[side]
+    if s.finish == finish && s.color == color && s.trim == trim { return UNCHANGED }
+    let area = if side >= 4 { r.w*r.d } else if side%2 == 0 { r.w*r.h } else { r.d*r.h }
+    s.finish = finish
+    s.color = color
+    s.trim = trim
+    s.cost = std.f32.ceil(area).to_u32()*material_cost(finish) + if side < 4 { trim*27 } else { 0 }
+    p.rooms[room].sides[side] = s
+    0
+}
+
+fn Plan.check_room(p: Plan, room: u32) -> u32 {
+    for v in p.pieces {
+        if v.room != room { continue }
+        let code = p.valid(v)
+        if code != 0 { return code }
+    }
+    0
+}
+
+fn Plan.resize(mut p: Plan, room: u64, w: f32, d: f32, h: f32) -> u32 {
+    if w < 2.0 || w > 18.0 || d < 2.0 || d > 18.0 || h < 2.35 || h > 6.0 { return OUTSIDE }
+    let dw = w-p.rooms[room].w
+    let dd = d-p.rooms[room].d
+    let x = p.rooms[room].x
+    let z = p.rooms[room].z
+    // A width or depth edit propagates down the shared column or row, keeping door centres paired.
+    for j in 0..p.rooms.len() {
+        let dx = p.rooms[j].x-x
+        let dz = p.rooms[j].z-z
+        let was = p.rooms[j].clone()
+        if dx.abs() < 0.01 { p.rooms[j].w = w }
+        else { p.rooms[j].x += if dx > 0.0 { dw*0.5 } else { -dw*0.5 } }
+        if dz.abs() < 0.01 { p.rooms[j].d = d }
+        else { p.rooms[j].z += if dz > 0.0 { dd*0.5 } else { -dd*0.5 } }
+        if j == room { p.rooms[j].h = h }
+        for i in 0..p.pieces.len() {
+            let v = p.pieces[i]
+            if v.room.to_u64() != j { continue }
+            if v.mount() == 3 { v.y = p.rooms[j].h-v.h }
+            if v.mount() == 2 { v.on_wall(p.rooms[j],was.nearest(v.x,v.z)) }
+            if v.mount() == 5 { v.h = p.rooms[j].h }
+            p.pieces[i] = v
+        }
+        let check = p.check_room(j.to_u32())
+        if check != 0 { return check }
+    }
+    for i in 0..p.rooms.len() {
+        for j in 0..i {
+            let a = p.rooms[i]
+            let b = p.rooms[j]
+            if (a.x-b.x).abs() < (a.w+b.w)*0.5+0.1 && (a.z-b.z).abs() < (a.d+b.d)*0.5+0.1 { return COLLISION }
+        }
+    }
+    0
+}
+
+fn Plan.delete_room(mut p: Plan, room: u32) -> u32 {
+    if room == 0 || room.to_u64() >= p.rooms.len() { return INVALID }
+    let links = 0u32
+    for i in 0..4u64 {
+        if p.neighbor(room.to_u64(),i.to_u32()) is .Some(other) {
+            if p.rooms[room.to_u64()].sides[i].opening != 0 { links += 1 }
+            p.rooms[other].sides[(i+2)%4].opening = 0
+        }
+    }
+    if links > 1 { return DOOR_BLOCKED }
+    let kept: Vec<Piece> = []
+    for v in p.pieces {
+        if v.room == room { continue }
+        let b = v
+        if b.room > room { b.room -= 1 }
+        kept.push(b)
+    }
+    p.pieces = move kept
+    let rooms: Vec<Room> = []
+    for k in 0..p.rooms.len() { if k != room.to_u64() { rooms.push(p.rooms[k].clone()) } }
+    p.rooms = move rooms
+    0
+}
+
+/// Move matching accessories with a supporting piece, or drop them to the floor when removed.
+fn carried(v: Piece, b: Piece) -> bool {
+    if !v.support() || b.mount() != 4 || b.room != v.room || (b.y-v.y-v.h).abs() > 0.02 { return false }
+    let t = radians(v.angle)
+    let x = b.x-v.x
+    let z = b.z-v.z
+    (x*std.f32.cos(t)-z*std.f32.sin(t)).abs() < v.w*0.5 && (x*std.f32.sin(t)+z*std.f32.cos(t)).abs() < v.d*0.5
+}
+
+fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
+    let prev = p.pieces[i]
+    let t = radians(v.angle-prev.angle)
+    for j in 0..p.pieces.len() {
+        let other = p.pieces[j]
+        if j == i || !carried(prev,other) { continue }
+        let x = other.x-prev.x
+        let z = other.z-prev.z
+        other.x = v.x+x*std.f32.cos(t)+z*std.f32.sin(t)
+        other.z = v.z-x*std.f32.sin(t)+z*std.f32.cos(t)
+        other.y = v.y+v.h+0.002
+        other.angle += v.angle-prev.angle
+        other.room = v.room
+        p.pieces[j] = other
+    }
+    p.pieces[i] = v
+    p.check_room(v.room)
+}
+
+fn transform(p: Plan, mut v: Piece, a: [f32]) {
+    v.angle = clamp(a[2],-3600.0,3600.0)
+    if a[5] > 0.0 { v.w = clamp(a[5],0.04,16.0) }
+    if a[6] > 0.0 { v.h = clamp(a[6],0.012,6.0) }
+    if a[7] > 0.0 { v.d = clamp(a[7],0.02,16.0) }
+    if a[8] >= 0.0 && (v.mount() == 2 || v.mount() == 4 || v.mount() == 3) { v.y = a[8] }
+    if a[9] > 0.0 { v.room = uint(a[9]-1.0,p.rooms.len().to_u32()-1) }
+    p.position(mut v,a[0],a[1],a[3],a[4]>0.0)
+}
+
+fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
+    if g.plan.complete || g.before || g.plan.mode == SHOWCASE { return SEALED }
+    let room = g.room.to_u64()
+    let p = g.plan.clone()
+    let selected = g.selected
+    let now = g.room
+    let hours = 0u32
+    if op == 10 {
+        let sku = uint(a[0],FAMILY_COUNT*64)
+        if sku >= FAMILY_COUNT*64 { return INVALID }
+        if !p.tier_ok(g.firm,sku) { return LOCKED }
+        let v = piece(sku)
+        v.room = g.room
+        if v.mount() == 5 || v.kind() == COLUMN { v.h = p.rooms[room].h }
+        if a[3] > 0.0 {
+            v.color = uint(a[4],0xffffff)
+            v.accent = uint(a[5],0xffffff)
+            v.metal = uint(a[6],0xffffff)
+            v.finish = uint(a[7],FINISH_COUNT-1)
+            v.w = clamp(a[8],0.04,16.0)
+            v.h = clamp(a[9],0.012,6.0)
+            v.d = clamp(a[10],0.02,16.0)
+            v.angle = clamp(a[11],-360.0,360.0)
+        }
+        if !p.available(mut v,a[1],a[2]) { return NO_SPACE }
+        selected = p.next
+        p.place(mut v)
+        hours = if v.mount() == 5 { 5 } else if v.tag() == 10 || v.tag() == 12 { 3 } else { 1 }
+    } else if op >= 11 && op <= 16 {
+        let i = p.index(g.selected)
+        if i == p.pieces.len() { return NO_PIECE }
+        let v = p.pieces[i]
+        if v.locked && op != 15 { return LOCKED }
+        match op {
+            11 => {
+                transform(p,mut v,a)
+                let result = p.replace(i,v)
+                if result != 0 { return result }
+                now = v.room
+            }
+            12 => {
+                for j in 0..p.pieces.len() {
+                    if carried(v,p.pieces[j]) { p.pieces[j].y = 0.0 }
+                }
+                let _ = p.pieces.swap_remove(i) catch { _ => return NO_PIECE }
+                selected = 0
+                if v.original { hours = 1 }
+            }
+            13 => {
+                if !p.tier_ok(g.firm,v.sku) { return LOCKED }
+                v.id = 0
+                v.price = piece(v.sku).price
+                v.original = false
+                let x = v.x+v.span(0.0)*2.0+0.04
+                let z = v.z
+                if !p.available(mut v,x,z) { return NO_SPACE }
+                selected = p.next
+                p.place(mut v)
+                hours = 1
+            }
+            14 => {
+                let color = uint(a[0],0xffffff)
+                let accent = uint(a[1],0xffffff)
+                let metal = uint(a[2],0xffffff)
+                let finish = uint(a[3],FINISH_COUNT-1)
+                let changed = v.color != color || v.accent != accent || v.metal != metal || v.finish != finish
+                if changed && v.original {
+                    v.original = false
+                    v.price = std.num.max(25u32,piece(v.sku).price/7)
+                    hours = 1
+                }
+                v.color = color
+                v.accent = accent
+                v.metal = metal
+                v.finish = finish
+                v.kelvin = uint(clamp(a[4],1800.0,7000.0),7000)
+                v.power = uint(a[5],100)
+                p.pieces[i] = v
+            }
+            15 => p.pieces[i].locked = !v.locked
+            _ => {
+                let sku = uint(a[0],FAMILY_COUNT*64)
+                if sku >= FAMILY_COUNT*64 || !p.tier_ok(g.firm,sku) { return LOCKED }
+                let next = piece(sku)
+                next.room = v.room
+                next.x = v.x
+                next.z = v.z
+                next.angle = v.angle
+                next.id = v.id
+                next.y = next.default_height(p.rooms[room])
+                if next.mount() == 2 { next.on_wall(p.rooms[room],p.rooms[room].nearest(v.x,v.z)) }
+                if next.mount() == 4 { p.rest(mut next) }
+                let result = p.replace(i,next)
+                if result != 0 { return result }
+                hours = 1
+            }
+        }
+    } else if op == 20 {
+        let side = uint(a[0],6)
+        let finish = uint(a[2],FINISH_COUNT)
+        if p.mode == CAREER && finish is 6 | 26 && unlocked(g.firm) == 0 { return LOCKED }
+        let any = false
+        for i in 0..6u64 {
+            if (side == 6 && i < 4) || side.to_u64() == i {
+                let code = paint(mut p,room,i,uint(a[1],0xffffff),finish,uint(a[3],3))
+                if code == 0 { any = true } else if code != UNCHANGED { return code }
+            }
+        }
+        if !any { return UNCHANGED }
+        hours = if side == 6 { 5 } else if side == 4 { 4 } else { 2 }
+    } else if op == 21 {
+        let face = uint(a[0],3)
+        let code = uint(a[1],5)
+        if p.rooms[room].sides[face.to_u64()].opening == code { return UNCHANGED }
+        p.connect(room,face,code)
+        for v in p.pieces { if p.valid(v) == DOOR_BLOCKED { return DOOR_BLOCKED } }
+        p.works += 250
+        hours = 4
+    } else if op == 22 {
+        let status = p.resize(room,a[0],a[1],a[2])
+        if status != 0 { return status }
+        p.works += 450
+        hours = 8
+    } else if op == 23 {
+        if p.rooms.len() >= MAX_ROOMS { return CAPACITY }
+        if !p.append(room,uint(a[0],3),uint(a[1],10),clamp(a[2],2.5,12.0),false) { return NO_SPACE }
+        let check = p.check_room(g.room)
+        if check != 0 { return check }
+        now = p.rooms.len().to_u32()-1
+        p.works += 1800
+        hours = 12
+        selected = 0
+    } else if op == 24 {
+        let result = p.delete_room(g.room)
+        if result != 0 { return result }
+        now = 0
+        selected = 0
+        hours = 4
+    } else if op == 25 {
+        let keep: Vec<Piece> = []
+        for v in p.pieces {
+            if v.room != g.room || v.locked { keep.push(v) } else if v.original { hours += 1 }
+        }
+        if keep.len() == p.pieces.len() { return UNCHANGED }
+        p.pieces = move keep
+        selected = 0
+    } else if op == 26 {
+        p.rooms[room].use_id = uint(a[0],10)
+    } else { return INVALID }
+    g.commit(move p,selected,now,hours)
+}

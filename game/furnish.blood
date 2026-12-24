@@ -1,0 +1,135 @@
+namespace maison
+
+/// A staging position is a suggestion. Every staged piece must pass the same tests as a purchase.
+fn stage(mut p: Plan, room: u32, kind: u32, x: f32, z: f32, angle: f32, form: u32 = 0, color: u32 = 0, wall: u32 = 4) {
+    let v = piece(kind*64 + p.style*4 + form)
+    v.room = room
+    v.angle = angle
+    v.price = 0
+    v.x = x
+    v.z = z
+    v.original = true
+    if color != 0 { v.color = color }
+    let r = p.rooms[room.to_u64()]
+    v.y = v.default_height(r)
+    if v.mount() == 2 { v.on_wall(r, if wall < 4 { wall } else { 0 }) }
+    if v.mount() == 4 { p.rest(mut v) }
+    if p.valid(v) == 0 { p.place(mut v) }
+}
+
+fn furnish(mut p: Plan, room: u32, old: bool) {
+    let i = room.to_u64()
+    let use_id = p.rooms[i].use_id
+    let x = p.rooms[i].w * 0.5
+    let z = p.rooms[i].d * 0.5
+    if old {
+        if p.property == 14 {
+            stage(mut p,room,BENCH,-x+1.0,-z+0.5,0.0,0,0x81704f)
+            stage(mut p,room,DIVIDER,x-0.65,-0.5,90.0,0,0x644a2d)
+            return
+        }
+        stage(mut p,room,PENDANT,0.0,0.0,0.0,0,0x887048)
+        stage(mut p,room,RUNNER,-0.25,0.0,90.0,0,0x825440)
+        match use_id {
+            2 => stage(mut p,room,BED,-0.2,-z+1.2,0.0,0,0x918160)
+            1 => {
+                for k in 0..4u64 { stage(mut p,room,BASE,-1.1+0.6*k.to_f32(),-z+0.33,0.0,0,0xa8754d) }
+                stage(mut p,room,RANGE,1.4,-z+0.34,0.0,0,0xbfaf89)
+            }
+            3 => stage(mut p,room,BATH,0.0,-z+0.5,0.0,0,0x9baa8b)
+            4 | 5 | 7 | 8 => {
+                stage(mut p,room,DESK,0.0,-1.1,0.0,0,0x92683c)
+                stage(mut p,room,CHAIR,-0.5,0.1,170.0,0,0x797247)
+            }
+            _ => {
+                stage(mut p,room,SOFA,0.25,-z+0.98,0.0,0,0x81794d)
+                stage(mut p,room,COFFEE,0.1,0.05,0.0,0,0x865131)
+                stage(mut p,room,ARMCHAIR,-x+0.87,0.8,121.0,0,0x995533)
+            }
+        }
+        stage(mut p,room,CHEST,x-0.46,-z+0.82,-90.0,0,0x8f5732)
+        return
+    }
+    if use_id == 0 || use_id == 9 {
+        let big = x > 3.4
+        let c = collection(p.style)
+        stage(mut p,room,RUG,0.12,-0.12,0.0,3,0xe5d6ba)
+        stage(mut p,room,if big { SECTIONAL } else { SOFA },0.52, -z+1.58,0.0,0)
+        stage(mut p,room,COFFEE,0.12,0.22,0.0,1,if p.style == 4 { 0x8d5141 } else { c.palette[4] })
+        stage(mut p,room,BOWL,0.36,0.22,0.0,0,0xd4be9d)
+        stage(mut p,room,BOOKS,-0.22,0.18,-8.0)
+        stage(mut p,room,ARMCHAIR,-1.83,0.39,119.0,1,0x8a5940)
+        stage(mut p,room,SIDE,-1.55,-0.68,0.0,0)
+        stage(mut p,room,BLOOMS,-1.55,-0.68,0.0,0,0x754638)
+        stage(mut p,room,TREE,-x+1.29,-z+0.85,0.0,3)
+        stage(mut p,room,FLOORLAMP,x-0.48,-z+0.64,0.0)
+        stage(mut p,room,MOBILE,0.18,-0.1,12.0,3)
+        stage(mut p,room,BUILTIN,-x+0.28,-z+1.4,90.0)
+        stage(mut p,room,CREDENZA,-0.9,z-0.28,180.0)
+        if p.rooms[i].sides[0].opening == 0 {
+            stage(mut p,room,if use_id == 9 { TRIPTYCH } else { ART },0.0,0.0,0.0,3)
+        } else {
+            stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,0xebdbbd,0)
+        }
+        stage(mut p,room,ART,1.2,0.0,0.0,1,0,2)
+        return
+    }
+    if use_id == 2 {
+        stage(mut p,room,RUG,0.0,-0.28,0.0,0)
+        stage(mut p,room,BED,0.0,-z+1.16,0.0,0)
+        for j in 0..2u64 {
+            let at = if j == 0 { -1.31f32 } else { 1.31f32 }
+            stage(mut p,room,NIGHTSTAND,at,-z+0.36,0.0)
+            stage(mut p,room,if j == 0 { VASE } else { TABLELAMP },at,-z+0.36,0.0)
+        }
+        stage(mut p,room,PENDANT,0.8,-0.43,0.0,3)
+        stage(mut p,room,BENCH,0.0,-z+2.84,0.0)
+        stage(mut p,room,WARDROBE,-x+0.34,0.6,90.0)
+        stage(mut p,room,PALM,x-0.6,-z+0.74,0.0)
+        stage(mut p,room,ART,0.0,0.0,0.0,1)
+        return
+    }
+    if use_id == 1 {
+        for j in 0..8u64 {
+            let pos = (j.to_f32()-3.5)*0.6
+            stage(mut p,room,BASE,pos,-z+0.33,0.0,0,0x364c41)
+            if j != 3 && j != 4 { stage(mut p,room,UPPER,pos,0.0,0.0,0,0x364c41) }
+        }
+        stage(mut p,room,HOOD,0.0,0.0,0.0)
+        stage(mut p,room,ISLAND,0.0,0.08,0.0,0,0xdac6ae)
+        stage(mut p,room,BLOOMS,0.71,0.08,0.0,1,0xbb826a)
+        stage(mut p,room,BOWL,-0.62,0.08,0.0)
+        for j in 0..3u64 {
+            let at = (j.to_f32()-1.0)*0.73
+            stage(mut p,room,STOOL,at,1.02,180.0)
+            stage(mut p,room,PENDANT,at,0.0,0.0,1)
+        }
+        stage(mut p,room,FRIDGE,-x+0.42,-0.98,90.0)
+        stage(mut p,room,SINK,x-0.39,-0.19,-90.0)
+        return
+    }
+    stage(mut p,room,if use_id == 3 { PENDANT } else { MOBILE },0.0,0.0,0.0,1)
+    if use_id == 3 {
+        stage(mut p,room,BATH,0.0,-z+0.57,0.0)
+        stage(mut p,room,VANITY,-x+0.33,-0.1,90.0)
+        stage(mut p,room,MIRROR,0.0,-0.1,90.0,1,0,3)
+        stage(mut p,room,WC,x-0.45,0.4,-90.0)
+        stage(mut p,room,FERN,1.27,-z+0.45,0.0)
+    } else if use_id == 4 || use_id == 7 || use_id == 8 {
+        stage(mut p,room,if use_id == 4 { DESK } else { RECEPTION },0.0,-0.6,180.0)
+        stage(mut p,room,TASK,0.0,-1.5,0.0)
+        stage(mut p,room,if use_id == 7 { DISPLAY } else { LIBRARY },-x+0.34,-0.5,90.0)
+        stage(mut p,room,TREE,x-0.67,-z+0.97,0.0)
+        stage(mut p,room,ART,0.0,0.0,0.0)
+        stage(mut p,room,ARMCHAIR,-1.5,1.1,118.0)
+    } else {
+        stage(mut p,room,DINING,0.0,0.0,0.0,1)
+        for j in 0..4u64 {
+            stage(mut p,room,CHAIR,if j%2 == 0 { -0.55 } else { 0.55 },if j<2 { -0.85 } else { 0.85 },if j<2 { 0.0 } else { 180.0 })
+        }
+        stage(mut p,room,BLOOMS,0.0,0.0,0.0)
+        stage(mut p,room,ART,0.0,0.0,0.0,3)
+        stage(mut p,room,CREDENZA,0.0,-z+0.27,0.0)
+        stage(mut p,room,PALM,x-0.8,-z+0.9,0.0)
+    }
+}

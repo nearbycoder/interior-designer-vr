@@ -1,0 +1,222 @@
+/// Infrequent operations carry full plans as UTF-8. Poses, hits and live edits use the numeric
+/// bridge so pointer motion never needs to walk or serialize a plan.
+namespace maison
+
+fn safe_project(p: Plan) -> bool {
+    if p.version != 1 || p.mode > 10 || p.property >= ADDRESS_COUNT || p.style > 15 || p.client >= 12 ||
+       p.rooms.len() == 0 || p.rooms.len() > MAX_ROOMS || p.pieces.len() > MAX_PIECES || p.needs.len() > 12 ||
+       p.budget > 2000000 || p.days > 1000 || p.hours > 2000000 || p.works > 5000000 || p.changes > 8000000 ||
+       p.acquisition > 10000000 || p.next > 16000000 || p.next == 0 { return false }
+    for r in p.rooms {
+        if r.sides.len() != 6 || r.use_id > 10 || r.w < 2.0 || r.w > 18.0 || r.d < 2.0 || r.d > 18.0 ||
+            r.h < 2.35 || r.h > 6.0 || r.x.abs() > 240.0 || r.z.abs() > 240.0 { return false }
+        for s in r.sides {
+            if s.color > 0xffffff || s.finish >= FINISH_COUNT || s.opening > 5 || s.trim > 3 || s.cost > 50000 { return false }
+        }
+    }
+    for goal in p.needs { if goal.tag > 16 || goal.count == 0 || goal.count > 50 { return false } }
+    for i in 0..p.pieces.len() {
+        let v = p.pieces[i]
+        if v.sku >= FAMILY_COUNT * 64 || v.room.to_u64() >= p.rooms.len() || v.id == 0 || v.id >= p.next ||
+            v.finish >= FINISH_COUNT || v.color > 0xffffff || v.accent > 0xffffff || v.metal > 0xffffff ||
+            v.w < 0.02 || v.w > 16.0 || v.d < 0.01 || v.d > 16.0 || v.h < 0.01 || v.h > 6.0 || v.angle.abs() > 7200.0 ||
+            v.kelvin < 1800 || v.kelvin > 7000 || v.power > 100 || v.price > 50000 { return false }
+        if !p.rooms[v.room.to_u64()].contains(v) { return false }
+        for j in 0..i { if p.pieces[j].id == v.id { return false } }
+    }
+    true
+}
+
+fn Game.restore_json(mut g: Game, kind: u32, source: str) -> u32 {
+    if kind == 2 {
+        let f = std.json.decode<Firm>(source) catch { _ => return INVALID }
+        if f.studio > 3 || f.designs > 50 || f.team > 7 || f.cash > 1000000000 || f.reputation > 100000000 ||
+           f.awards > 10000000 || f.projects > 10000000 || f.flips > 10000000 { return INVALID }
+        g.firm = f
+        return 0
+    }
+    let plan = std.json.decode<Plan>(source) catch { _ => return INVALID }
+    if !safe_project(plan) { return INVALID }
+    if kind == 1 {
+        g.start = move plan
+        return 0
+    }
+    if kind == 3 {
+        // External shares can always be remixed but never carry a claim on the studio ledger.
+        plan.mode = CREATIVE
+        plan.complete = false
+        plan.acquisition = 0
+        plan.budget = 0
+        plan.days = 0
+        plan.needs.clear()
+        for v in plan.pieces { if plan.valid(v) != 0 { return INVALID } }
+    }
+    g.plan = move plan
+    g.start = g.plan.clone()
+    g.reset_session()
+    0
+}
+
+@export("bxr_read")
+pub fn bxr_read(h: u64, kind: u32, mut out: [u8]) -> u32 {
+    let (lease,s) = open(h)
+    let json = match kind {
+        0 => std.json.encode(s.game.plan)
+        1 => std.json.encode(s.game.start)
+        2 => std.json.encode(s.game.firm)
+        3 => std.json.encode(assess(s.game.plan,s.game.firm))
+        _ => ""
+    }
+    let bytes: [u8] = json
+    let n = bytes.len().to_u32()
+    for i in 0..std.num.min(bytes.len(),out.len()) { out[i] = bytes[i] }
+    close(move lease,move s)
+    n
+}
+
+@export("bxr_write")
+pub fn bxr_write(h: u64, kind: u32, data: [u8]) -> u32 {
+    if data.len() > 512000 { return INVALID }
+    let source = std.text.from_utf8_slice(data) catch { _ => return INVALID }
+    let (lease,s) = open(h)
+    let result = s.game.restore_json(kind,source)
+    close(move lease,move s)
+    result
+}
+
+fn Game.select_id(mut g: Game, id: u32) -> u32 {
+    if id != 0 {
+        let .Some(v) = g.plan.find_piece(id) else { return NO_PIECE }
+        g.room = v.room
+    }
+    g.selected = id
+    g.preview = false
+    g.touch()
+    0
+}
+
+fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
+    if a.len() < 16 { return INVALID }
+    for k in 0..16u64 { if !std.f32.is_finite(a[k]) { return INVALID } }
+    if op == 0 {
+        a[0] = g.revision.to_f32()
+        a[1] = g.room.to_f32()
+        a[2] = g.selected.to_f32()
+        a[3] = g.past.len().to_f32()
+        a[4] = g.future.len().to_f32()
+        a[5] = unlocked(g.firm).to_f32()
+        a[6] = if g.before { 1.0 } else { 0.0 }
+        a[7] = if g.preview { g.invalid.to_f32()+1.0 } else { 0.0 }
+        a[8] = g.time
+        return 0
+    }
+    if op == 1 {
+        return g.begin(uint(a[0],11),uint(a[1],ADDRESS_COUNT),uint(a[2],16000000),uint(a[3],16),uint(a[4],3),uint(a[5],99))
+    }
+    if op == 2 { return g.select_id(uint(a[0],16000000)) }
+    if op == 3 {
+        if a[0] < 0.0 || a[0] >= g.plan.rooms.len().to_f32() { return INVALID }
+        g.room = a[0].to_u32()
+        g.selected = 0
+        g.preview = false
+        g.before = false
+        g.touch()
+        return 0
+    }
+    if op == 4 || op == 5 { return g.history(op == 5) }
+    if op == 6 {
+        g.before = a[0] != 0.0
+        g.preview = false
+        g.selected = 0
+        g.touch()
+        return 0
+    }
+    if op == 7 {
+        g.time = clamp(a[0],0.0,24.0)
+        g.view = uint(a[1],6)
+        g.cut = uint(a[2],15)
+        g.grid = a[3] > 0.0
+        g.guides = a[4] > 0.0
+        g.dirty = true
+        return 0
+    }
+    if op == 8 {
+        let id = uint(a[0],FAMILY_COUNT*64)
+        g.inspecting = id < FAMILY_COUNT*64
+        if g.inspecting { g.sample = piece(id) }
+        g.dirty = true
+        return 0
+    }
+    if op == 9 {
+        let v = piece(uint(a[0],FAMILY_COUNT*64-1))
+        a[0] = v.w
+        a[1] = v.h
+        a[2] = v.d
+        a[3] = v.price.to_f32()
+        a[4] = v.color.to_f32()
+        a[5] = v.accent.to_f32()
+        a[6] = v.metal.to_f32()
+        a[7] = v.finish.to_f32()
+        a[8] = tier(v.sku).to_f32()
+        return 0
+    }
+    if op >= 10 && op <= 26 { return g.edit(op,a) }
+    if op == 30 {
+        if g.before || g.plan.complete { return SEALED }
+        let .Some(v) = g.plan.find_piece(g.selected) else { return NO_PIECE }
+        if v.locked { return LOCKED }
+        transform(g.plan,mut v,a)
+        g.preview = true
+        g.ghost = v
+        g.invalid = g.plan.valid(v)
+        g.dirty = true
+        a[0] = v.x
+        a[1] = v.z
+        return g.invalid
+    }
+    if op == 31 {
+        g.preview = false
+        g.dirty = true
+        return 0
+    }
+    if op == 32 {
+        if !g.preview { return INVALID }
+        g.preview = false
+        g.dirty = true
+        if g.invalid != 0 { return g.invalid }
+        let ghost = g.ghost
+        let p = g.plan.clone()
+        let i = p.index(ghost.id)
+        if i >= p.pieces.len() { return NO_PIECE }
+        let result = p.replace(i,ghost)
+        if result != 0 { return result }
+        return g.commit(move p,ghost.id,ghost.room,0)
+    }
+    if op == 40 {
+        let status = g.settle()
+        if status == 0 { g.touch() }
+        return status
+    }
+    if op == 41 {
+        let status = g.firm.invest(uint(a[0],5))
+        if status == 0 { g.touch() }
+        return status
+    }
+    if op == 42 {
+        // Cancellation returns undrawn equity less a small closing fee.
+        if g.plan.complete || g.plan.mode != FLIP { return INVALID }
+        g.firm.cash += deposit(g.plan.acquisition)*95/100
+        g.plan.complete = true
+        g.touch()
+        return 0
+    }
+    INVALID
+}
+
+@export("bxr_studio")
+pub fn bxr_studio(h: u64, op: u32, mut a: [f32]) -> u32 {
+    let (lease,s) = open(h)
+    let code = s.game.perform(mut s.world,op,mut a)
+    close(move lease,move s)
+    code
+}

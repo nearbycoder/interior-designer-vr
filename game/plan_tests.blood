@@ -1,0 +1,100 @@
+namespace maison
+
+test "rotated rectangles, vertical clearance and snapped coordinates" {
+    let a = Piece { w: 2.0, d: 0.5, angle: 45.0 }
+    let b = Piece { w: 1.0, d: 0.55, x: 0.62, angle: -35.0 }
+    assert overlaps(a,b)
+    b.y = 1.0
+    assert !overlaps(a,b)
+    b.y = 0.0
+    b.x = -2.0
+    assert !overlaps(a,b)
+    assert (round_to(-1.24,0.1)+1.2).abs() < 0.0001
+}
+
+test "every starting plan has valid placements and connected openings" (seed: u64) {
+    for id in 0..ADDRESS_COUNT.to_u64() {
+        let h = address(id.to_u32())
+        for style in 0..3u64 {
+            let p = generate(CREATIVE,id.to_u32(),(seed%1000000).to_u32(),h.style,style.to_u32(),99)
+            assert p.rooms.len() == h.count.to_u64()
+            assert p.budget == 0 && p.needs.len() == 0
+            for v in p.pieces { assert p.valid(v) == 0 }
+            for j in 0..p.rooms.len() {
+                let doors: u32 = 0
+                for i in 0..4u64 {
+                    if p.neighbor(j,i.to_u32()) is .Some(other) {
+                        assert p.rooms[j].sides[i].opening == p.rooms[other].sides[(i+2)%4].opening
+                        if p.rooms[j].sides[i].opening == 1 { doors += 1 }
+                    }
+                }
+                assert doors > 0 || p.rooms.len() == 1
+            }
+        }
+    }
+}
+
+test "a challenge has a budget and a different scope from a makeover" {
+    let a = generate(CHALLENGE,5,3,7,0,99)
+    let b = generate(MAKEOVER,5,3,7,0,99)
+    assert a.rooms.len() == 1 && a.budget > 0 && a.needs.len() == 4
+    assert b.needs.len() == 2 && b.days < a.days
+}
+
+test "rejected purchases do not mutate the plan or discard redo" {
+    let g = Game {}
+    assert g.begin(CHALLENGE,0,7,4,0,99) == 0
+    let a = [0.0f32;16]
+    a[0] = (FERN*64).to_f32()
+    assert g.edit(10,a) == 0
+    let spent = g.plan.spend()
+    let id = g.selected
+    assert spent > 0
+    assert g.history(false) == 0 && g.plan.spend() == 0
+    a[0] = (CLOUD*64 + 4*4 + 3).to_f32()
+    assert g.edit(10,a) != 0
+    assert g.future.len() == 1
+    assert g.history(true) == 0
+    assert g.plan.spend() == spent && g.plan.find_piece(id) is .Some(_)
+}
+
+test "studio upgrades, hire benefits and a single payout" {
+    let g = Game {}
+    assert g.begin(CAREER,5,4,4,0,99) == LOCKED
+    assert g.begin(CAREER,0,0,0,0,99) == 0
+    assert g.settle() == UNCHANGED
+    assert g.firm.invest(1) == 0
+    assert g.firm.invest(1) == LOCKED
+    assert g.firm.invest(3) == 0
+    let a = [0.0f32;16]
+    for need in g.start.needs {
+        for k in 0..FAMILY_COUNT.to_u64() {
+            if family(k.to_u32()).tag != need.tag { continue }
+            for n in 0..need.count.to_u64() {
+                a[0] = k.to_f32()*64.0
+                assert g.edit(10,a) == 0
+            }
+            break
+        }
+    }
+    let report = assess(g.plan,g.firm)
+    assert report.requirements == 100 && report.cost < g.plan.spend()
+    let cash = g.firm.cash
+    assert g.settle() == 0 && g.firm.cash > cash
+    assert g.settle() == SEALED && g.history(false) == SEALED
+    assert g.firm.projects == 1 && g.firm.cash == cash + report.fee
+}
+
+test "flip equity is charged once and repaid with the sale" {
+    let g = Game {}
+    let cash = g.firm.cash
+    assert g.begin(FLIP,14,2,2,0,99) == 0
+    assert g.firm.cash == cash - deposit(g.plan.acquisition)
+    let a = [0.0f32;16]
+    a[0] = 0.0
+    assert g.edit(10,a) == 0
+    let r = assess(g.plan,g.firm)
+    let net = cash + r.value - g.plan.acquisition - r.cost
+    assert g.settle() == 0
+    assert g.firm.cash == net
+}

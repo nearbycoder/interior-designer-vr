@@ -1,0 +1,110 @@
+/// Editable data is independent of graphics, tracking, clocks and the undo stack.
+namespace maison
+
+const WANTS: u32 = 143
+const MAX_PIECES: u64 = 180
+const MAX_ROOMS: u64 = 12
+const MAX_HISTORY: u64 = 64
+const PI: f32 = 3.14159265
+
+@derive(Copy, std.Json)
+struct Surface {
+    color: u32 = 0xe4dacf
+    finish: u32 = 0
+    opening: u32 = 0
+    trim: u32 = 1
+    cost: u32 = 0
+}
+
+@derive(std.Json)
+struct Room {
+    use_id: u32 = 0
+    x: f32 = 0.0
+    z: f32 = 0.0
+    w: f32 = 7.0
+    d: f32 = 5.6
+    h: f32 = 3.1
+    // North (-Z), east (+X), south, west, floor, ceiling.
+    sides: Vec<Surface> = [Surface {}, Surface {}, Surface {}, Surface {}, Surface {}, Surface {}]
+}
+
+@derive(Copy, std.Json)
+struct Piece {
+    id: u32 = 0
+    sku: u32 = 0
+    room: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    z: f32 = 0.0
+    angle: f32 = 0.0
+    w: f32 = 1.0
+    h: f32 = 1.0
+    d: f32 = 1.0
+    color: u32 = 0
+    accent: u32 = 0
+    metal: u32 = 0
+    finish: u32 = 0
+    // Kelvin and percentage output for luminaires.
+    kelvin: u32 = 3000
+    power: u32 = 80
+    price: u32 = 0
+    original: bool = false
+    locked: bool = false
+    group: u32 = 0
+}
+
+@derive(Copy, std.Json)
+struct Need {
+    tag: u32 = 0
+    count: u32 = 1
+}
+
+@derive(std.Json)
+struct Plan {
+    version: u32 = 1
+    mode: u32 = 1
+    property: u32 = 0
+    seed: u32 = 1
+    style: u32 = 0
+    client: u32 = 0
+    budget: u32 = 0
+    days: u32 = 0
+    hours: u32 = 0
+    acquisition: u32 = 0
+    works: u32 = 0
+    changes: u32 = 0
+    next: u32 = 1
+    rooms: Vec<Room> = []
+    pieces: Vec<Piece> = []
+    needs: Vec<Need> = []
+    complete: bool = false
+}
+
+@derive(Copy, std.Json)
+struct Firm {
+    cash: u32 = 18000
+    reputation: u32 = 0
+    projects: u32 = 0
+    studio: u32 = 0
+    team: u32 = 0
+    awards: u32 = 0
+    designs: u32 = 0
+    flips: u32 = 0
+    trophy: u32 = 0
+}
+
+@derive(Copy, std.Json)
+struct Report {
+    cost: u32 = 0
+    hours: u32 = 0
+    requirements: u32 = 0
+    function: u32 = 0
+    beauty: u32 = 0
+    economy: u32 = 0
+    delight: u32 = 0
+    score: u32 = 0
+    fee: u32 = 0
+    value: u32 = 0
+    rep: u32 = 0
+    award: u32 = 0
+}
