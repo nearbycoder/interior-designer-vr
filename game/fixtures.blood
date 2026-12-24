@@ -19,7 +19,7 @@ fn Drawing.appliance(mut d: Drawing, mut w: bxr.World, v: Piece) {
     }
     if id==TV {
         d.box(mut w,23,0x181818,0.0,y*0.5,-0.003,x,y,z*0.909,0.015)
-        d.box(mut w,24,glass,0.0,y*0.5,z*0.475,x-0.028,y-0.035,0.005)
+        d.box(mut w,23,glass,0.0,y*0.5,z*0.475,x-0.028,y-0.035,0.005)
         d.box(mut w,21,0xff3425,0.0,0.008,z*0.481,0.008,0.006,0.003)
         return
     }
@@ -38,7 +38,7 @@ fn Drawing.appliance(mut d: Drawing, mut w: bxr.World, v: Piece) {
     }
     d.box(mut w,f,c,0.0,y*0.456,z*0.424,x*0.99,y*0.781,z*0.097,0.012)
     if id==RANGE || id==COOLER {
-        d.box(mut w,24,glass,0.0,y*0.435,z*0.481,x*0.842,y*0.551,0.021,0.009)
+        d.box(mut w,23,glass,0.0,y*0.435,z*0.481,x*0.842,y*0.551,0.021,0.009)
         if id==COOLER {
             for j in 0..5u64 {
                 let y0 = y*(0.21+j.to_f32()*0.105)

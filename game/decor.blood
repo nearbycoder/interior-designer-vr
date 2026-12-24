@@ -185,6 +185,11 @@ fn Drawing.furniture(mut d: Drawing,mut w: bxr.World,v: Piece) {
         SETTING | TROLLEY | ESPRESSO | KETTLE | FRUIT | BOARD | RAIL => d.kitchenware(mut w,v)
         BANKER | FAN | LANTERN | GALLERYLIGHT => d.specialty_light(mut w,v)
         THROWBASKET | LOGS | STOVE | BUST | PEDESTAL => d.hearth(mut w,v)
+        HEADWALL | SETTEE | ROMAN | CUBE | SILKLIGHT => d.linen(mut w,v)
+        ROBES | BASINSTAND | BATHRACK | NICHE | ARCADE => d.spa(mut w,v)
+        BALUSTRADE | CABANA | CITRUS => d.veranda(mut w,v)
+        HUTCH | PANTRY | POTRACK | DOUBLEOVEN => d.scullery(mut w,v)
+        SHOEBENCH | PEGRAIL | LUGGAGE => d.arrival(mut w,v)
         _ => d.feature(mut w,v)
     }
 }

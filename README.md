@@ -1,6 +1,6 @@
 # Interior Designer VR
 
-[Play in your browser](https://nearbycoder.github.io/interior-designer-vr/#play) · [Visit the gallery](https://nearbycoder.github.io/interior-designer-vr/) · [Player guide](docs/PLAYING.md) · [Contribute](CONTRIBUTING.md)
+[Play in your browser](https://nearbycoder.github.io/interior-designer-vr/#play) · [Visit the gallery](https://nearbycoder.github.io/interior-designer-vr/) · [Player guide](docs/PLAYING.md) · [Add content](docs/CONTENT.md) · [Contribute](CONTRIBUTING.md)
 
 Design a house on the lake, run a renovation business or spend a quiet evening trying out furniture. The simulation, contracts, procedural architecture, furniture geometry, placement rules and tracked interactions are written in [Blood](https://github.com/anomalyco/blood) on [Blood XR](https://github.com/nearbycoder/blood-xr). The game runs as WebAssembly in a WebGL 2 browser with WebXR for headsets.
 
@@ -9,7 +9,7 @@ Design a house on the lake, run a renovation business or spend a quiet evening t
 ## What's here
 
 - Eleven modes, nineteen starting properties, seeded floor plans, twenty-four client profiles, eight challenge themes and daily briefs.
-- One hundred model families in sixteen style collections and four forms, yielding 6,400 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and forty-eight surface treatments.
+- 120 model families in 16 style collections and four forms, yielding 7,680 catalog configurations. Adjust dimensions, fabrics, wood, hardware, lighting and forty-eight surface treatments.
 - A [furniture workshop](docs/WORKSHOP.md) with an in-room XR preview, editable assemblies, working lights and [portable furniture files](examples/furniture).
 - A walkable interior, room cutaway, house model and measured SVG plan. Build connected rooms and configure doorways, windows, archways and finishes.
 - A studio ledger, time and cost constraints, staff, property purchases, reputation, awards and reusable collections. Prices are fictional.
@@ -39,6 +39,7 @@ Open [localhost on port 4173](http://localhost:4173/). Use HTTPS when testing ac
 ```sh
 npm run test:blood
 npm run test:native
+npm run test:rebuild
 npm test
 node tools/check-site.mjs
 npx playwright-core install chromium
@@ -46,6 +47,10 @@ npm run test:e2e
 ```
 
 Build first so the tests exercise the same Wasm as the published game. Set `CHROME` to a local Chrome binary to use it instead of the downloaded browser. The browser suite runs real interactions on the built site, including a virtual controller and a tracked pinch. The publishing workflow verifies a clean build, then publishes its artifact to GitHub Pages.
+
+### Reproduce a release
+
+`npm run build` uses a fresh Blood compiler store for the optimized Wasm module, leaving the local development cache intact. `npm run test:rebuild` then builds the sources in another directory using the installed dependencies and compares the SHA-256 inventory of every deployed file against `dist/build.json`. Release assets are checked in. Do not regenerate the catalog, film or tours during verification. For byte-for-byte comparisons use the same Blood toolchain, linker, Node and locked npm packages. The [deployment workflow](.github/workflows/studio.yml) runs this check with LLVM 19 on Ubuntu 24.04. Different linker versions can emit different machine code.
 
 ## Source map
 

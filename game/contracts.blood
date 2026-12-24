@@ -160,6 +160,13 @@ fn generate(mode: u32, property: u32, seed: u32, style: u32, variant: u32, use_i
         }
     }
     for i in 0..p.rooms.len() {
+        if seed==0 && home.use_id==principal && mode!=BUILDER {
+            if i>0 && variant==1 {scene_finishes(mut p.rooms[i],property,i.to_u32())}
+            for j in 0..4u64 {
+                let window=scene_window(property,i.to_u32(),j.to_u32())
+                if window!=99 && p.neighbor(i,j.to_u32()) is .None {p.rooms[i].sides[j].opening=window}
+            }
+        }
         // Make at least one exposed facade admit daylight.
         let lit=false
         for j in 0..4u64 {

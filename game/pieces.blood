@@ -89,7 +89,11 @@ fn Piece.default_height(v: Piece, r: Room) -> f32 {
     if v.mount() == 3 { return r.h - v.h }
     if v.mount() == 2 {
         return clamp(match v.kind() {
-            CURTAIN | BLIND => r.h - v.h - 0.04
+            CURTAIN | BLIND | ROMAN => r.h - v.h - 0.04
+            HEADWALL => 0.085
+            ROBES => 0.53
+            PEGRAIL => 0.992
+            NICHE => 0.31
             UPPER | HOOD => 1.45
             SPLASH => 0.965
             MIRROR => 1.116
@@ -123,6 +127,7 @@ fn Room.nearest(r: Room, x: f32, z: f32) -> u32 {
 }
 
 fn Piece.support(v: Piece) -> bool {
+    if v.kind() is NICHE | PEGRAIL | SHOEBENCH {return false}
     let tag = v.tag()
     tag == 2 || tag == 6 || v.kind() == DESK || v.kind() == NIGHTSTAND || v.kind() == CHEST ||
     v.kind() == ISLAND || v.kind() == BASE || v.kind() == COUNTER || v.kind() == RECEPTION || v.kind() == FIREPLACE
@@ -171,8 +176,21 @@ fn Plan.position(p: Plan, mut v: Piece, x: f32, z: f32, snap: f32, align: bool) 
     if v.mount() == 4 { p.rest(mut v) }
 }
 
+/// Check the actual opening in wall coordinates. Window treatments can span glass.
+fn Room.backs(r: Room, v: Piece, face: u32) -> bool {
+    if v.mount()!=2 {return true}
+    let side=face.to_u64()
+    let profile=r.sides[side].opening
+    if profile==0 {return true}
+    if profile==3 {return false}
+    if profile is 2 | 5 && v.kind() is CURTAIN | BLIND | ROMAN {return true}
+    let q=r.aperture(side)
+    let u=match face {0=>v.x,1=>v.z,2=>-v.x,_=>-v.z}
+    (u-q.offset).abs()+0.002>=(q.span+v.w)*0.5 || v.y+v.h<=q.sill+0.002 || v.y>=q.head-0.002
+}
+
 /// 1 is outside the room, 2 would intersect existing furniture, 3 blocks a door.
-fn Plan.valid(p: Plan, v: Piece) -> u32 {
+fn Plan.valid(p: Plan, v: Piece, backing: bool = true) -> u32 {
     if v.room.to_u64() >= p.rooms.len() { return 1 }
     let r = p.rooms[v.room.to_u64()]
     if !r.contains(v) { return 1 }
@@ -191,6 +209,7 @@ fn Plan.valid(p: Plan, v: Piece) -> u32 {
             if overlaps(v,door) { return 3 }
         }
     }
+    if backing && v.mount()==2 && !r.backs(v,r.nearest(v.x,v.z)) {return NEEDS_WALL}
     0
 }
 

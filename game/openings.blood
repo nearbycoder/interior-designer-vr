@@ -78,7 +78,15 @@ fn Plan.change_opening(mut p: Plan,room: u64,a: [f32]) -> u32 {
         if !opening.mirror().fits(profile,p.rooms[other].wall_width(back),p.rooms[other].h) {return BAD_OPENING}
         p.rooms[other].sides[back].set_frame(profile,opening.mirror())
     }
-    for v in p.pieces {if p.valid(v)==DOOR_BLOCKED {return DOOR_BLOCKED}}
+    for v in p.pieces {
+        let index=v.room.to_u64()
+        let shared=index!=room
+        let wall=if shared {(side+2)%4} else {side}
+        if shared && p.neighbor(index,wall) != .Some(room) {continue}
+        let r=p.rooms[index]
+        if p.valid(v,false)==DOOR_BLOCKED {return DOOR_BLOCKED}
+        if v.mount()==2 && r.nearest(v.x,v.z)==wall && !r.backs(v,wall) {return NEEDS_WALL}
+    }
     p.works+=250
     0
 }

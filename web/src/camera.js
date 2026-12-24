@@ -13,6 +13,22 @@ export function bounds(rooms) {
   return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,h:Math.max(...rooms.map(r=>r.h)),x0,x1,z0,z1}
 }
 
+// Mirror Room.staging_side when framing a photo without a running simulation.
+export function roomFrame(r) {
+  const wall=r.sides.map(s=>s.opening)
+  const through=[1,3,4].includes(wall[0])
+  let side=0
+  if(through||r.use_id===2&&wall[0]!==0){
+    const options=[2,3,1]
+    side=options.find(k=>wall[k]===0)??(through?options.find(k=>[2,5].includes(wall[k]))??2:0)
+  }
+  const w=side%2?r.d:r.w,d=side%2?r.w:r.d
+  function map(u,h,v){
+    return [r.x+[u,-v,-u,v][side],h,r.z+[v,u,-v,-u][side]]
+  }
+  return {w,d,map,side}
+}
+
 export class Camera {
   constructor(){
     this.pos=[0,1.5,2.5]
@@ -50,17 +66,28 @@ export class Camera {
     this.orbit=false
     return this.axes()
   }
-  room(r) {
+  room(r,game=null,before=false) {
     this.mode=0
     this.near=0.035
     const narrow=this.aspect<1.1
-    const large=r.use_id===0 && r.w>7.4
+    const {map,w,d}=roomFrame(r)
+    const large=r.use_id===0 && w>7.4
     const k=large?0.175:narrow?-0.121:-0.161
-    const flip=[1,3,4].includes(r.sides[0].opening)?-1:1
     const high=large?1.33:Math.min(1.49,r.h*0.49)
     const eyeline=large?1.287:r.use_id===1?1.346:1.13
-    return this.face([r.x+flip*r.w*k,high,r.z+flip*(r.d/2-0.312)],
-      [r.x+flip*r.w*(large?-0.064:0.033),eyeline,r.z-flip*r.d*0.139],narrow?72:large?63:60)
+    const start=map(w*k,high,d/2-0.312)
+    const target=map(w*(large?-0.064:0.033),eyeline,-d*0.139)
+    if(game && !game.command('tripod',start[0],start[2],+before,0.18)){
+      const [x,z]=game.args
+      if(Math.hypot(target[0]-x,target[2]-z)<0.38){
+        // Tight rooms may leave a single clear spot right by the target.
+        target[0]+=x-start[0]
+        target[2]+=z-start[2]
+      }
+      start[0]=x
+      start[2]=z
+    }
+    return this.face(start,target,narrow?72:large?63:60)
   }
   model(rooms,whole=false) {
     this.mode=whole?2:1

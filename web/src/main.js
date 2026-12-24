@@ -16,7 +16,6 @@ async function launch(options={}){
   closeModal()
   const progress=$('#progress')
   progress.hidden=false
-  const launched=performance.now()
   try {
     if(!app)app=await (await import('./editor.js')).studioApp(exit)
     $('#magazine').hidden=true
@@ -35,7 +34,11 @@ async function launch(options={}){
     progress.hidden=true
   }
 }
+function ensureMagazine(){
+  if(!$('#magazine').firstElementChild)mount(launch)
+}
 function showSite(){
+  ensureMagazine()
   $('#magazine').hidden=false
   $('#game').hidden=true
   document.body.classList.remove('playing')
@@ -48,7 +51,8 @@ function exit(){
   if(history.state?.studio)history.back()
   else history.replaceState({},'',location.pathname+location.search)
 }
-mount(launch)
+// Room links and returning players can load the studio without downloading gallery media.
+if(!location.hash.startsWith('#play'))ensureMagazine()
 const route=()=>{
   if(location.hash.startsWith('#play')){
     if($('#game').hidden)launch(location.hash.startsWith('#play=')?{share:location.hash.slice(6)}:{})

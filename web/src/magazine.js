@@ -170,7 +170,7 @@ export function mount(launch){
   }
   function watch(){
     const el=modal(`<h2 id="dialog-heading" class="sr">A walkthrough of Interior Designer VR</h2>
-      <video preload="auto" controls playsinline poster="assets/rooms/5.webp" aria-label="A 24 second tour captured in the game. Lake house, cottage renovation, kitchen, bedroom, dining room, dollhouse and a night view.">
+      <video preload="auto" controls playsinline poster="assets/rooms/5.webp" aria-label="A 30-second tour captured in the game. Lake house, cottage renovation, kitchen, bedroom, dining room, dollhouse and a night view.">
         <source src="assets/film/rooms-mobile.mp4" media="(max-width: 780px)" type="video/mp4"><source src="assets/film/rooms.mp4" type="video/mp4"></video>
       <div class="film-bar"><span>Captured in Blood XR</span>${playButton}</div>`,'film',()=>$('#modal video')?.pause())
     $('video',el).play().catch(()=>{})

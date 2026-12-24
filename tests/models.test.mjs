@@ -55,7 +55,7 @@ test('staged properties fit in the instance and draw buffers',async t=>{
 
 test('staging respects doors, still supplies principal furniture and can be shared',async()=>{
   const g=await Studio.load(wasm)
-  const anchors={0:['sofa','sectional'],1:['base'],2:['bed'],3:['bath'],4:['desk'],5:['dining'],7:['reception'],8:['reception']}
+  const anchors={0:['sofa','sectional'],1:['base'],2:['bed','canopy'],3:['bath'],4:['desk'],5:['dining'],7:['reception'],8:['reception']}
   for(const home of properties)for(const seed of [0,1,27,52,77,408,9943,417433]){
     assert.equal(g.command('begin',1,home.id,seed,home.style,1,99),0)
     const p=g.read()

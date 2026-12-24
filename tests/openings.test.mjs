@@ -158,3 +158,30 @@ test('older plans inherit all six standard profiles and no custom opening surviv
   assert.deepEqual([s.opening,s.span,s.offset,s.sill,s.head],[0,0,0,0,0])
   g.free()
 })
+
+test('curtains may fall across glass, while art needs backing at its actual side, height and offset',async()=>{
+  const {g,r}=await setup()
+  const single=6*64+4*2
+  assert.equal(g.command('buy',single),0)
+  const top=g.read().pieces[0].y
+  const east=r.w/2,west=-east
+  const move=(x,z,y=top)=>g.command('move',x,z,0,0,0,0,0,0,y)
+  assert.equal(move(east,0),14)
+  assert.equal(move(west,0),0)
+  const base=g.read()
+  assert.equal(g.command('opening',3,5,1.1,0,.77,2.55),14)
+  assert.deepEqual(g.read(),base)
+  assert.equal(g.command('opening',3,5,1.1,1.53,.77,2.55),0)
+  assert.equal(move(west,-1.53),14)
+  assert.equal(move(west,1.53),0)
+  assert.equal(g.command('buy',17*64),0)
+  assert.equal(g.command('move',east,0,0,0,0,0,0,0,-1),0)
+  assert.equal(g.command('opening',1,3),14)
+  assert.equal(g.command('remove'),0)
+  assert.equal(g.command('opening',1,3),0)
+  assert.equal(g.command('select',1),0)
+  assert.equal(move(east,0),14)
+  assert.equal(g.command('undo'),0)
+  assert.equal(g.command('redo'),0)
+  g.free()
+})

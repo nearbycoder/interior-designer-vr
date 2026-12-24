@@ -1,14 +1,14 @@
-import { rad, lerp, clamp } from './camera.js'
+import { rad, lerp, clamp, roomFrame } from './camera.js'
 
 // These paths are evaluated on the built room. Their distances adjust when a wall moves.
 export function tourFrame(camera,r,plan,step,progress) {
   const t=clamp(progress,0,1)
   const ease=0.66*t+0.34*t*t*(3-2*t)
   const mix=(lo,hi)=>lerp(lo,hi,ease)
-  const sign=[1,3,4].includes(r.sides[0].opening)?-1:1
-  const pos=(x,y,z)=>[r.x+x*r.w*sign,Math.min(y,r.h-0.28),r.z+z*r.d*sign]
+  const {map,w,d}=roomFrame(r)
+  const pos=(x,y,z)=>map(x*w,Math.min(y,r.h-0.28),z*d)
   const kitchen=r.use_id===1
-  const large=r.use_id===0&&r.w>7.4
+  const large=r.use_id===0&&w>7.4
   const eye=kitchen?1.48:large?1.31:1.21
   if(step===2||step===3){
     camera.model(step===3?plan.rooms:[r],step===3)

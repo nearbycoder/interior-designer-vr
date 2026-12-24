@@ -10,6 +10,10 @@ Use **Import, export & share → Prepare a public submission**. Check the draft,
 
 Open the [workshop guide](docs/WORKSHOP.md) for in-game tools and the portable model format. [Example files](examples/furniture) include working lamps, upholstered pieces, storage and an accent mirror. Use **Design board → Import design or piece** to try a file.
 
+## Add a property or scenario
+
+The [content guide](docs/CONTENT.md) covers room layouts, environmental art, material IDs, model generation, client requests, renovation challenges and catalog photography.
+
 ## Propose a change
 
 1. Fork the repository, create a branch and follow the [build instructions](README.md#build-and-run).

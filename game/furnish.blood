@@ -3,6 +3,7 @@ namespace maison
 /// A staging position is a suggestion. Every staged piece must pass the same tests as a purchase.
 fn stage(mut p: Plan, room: u32, kind: u32, x: f32, z: f32, angle: f32, form: u32 = 0, color: u32 = 0, wall: u32 = 4,
          finish: u32 = 99, width: f32 = 0.0, height: f32 = 0.0, up: f32 = -1.0) {
+    if p.pieces.len()>=MAX_PIECES {return}
     let v = piece(kind*64 + p.style*4 + form)
     v.room = room
     v.angle = angle
@@ -28,37 +29,59 @@ fn stage(mut p: Plan, room: u32, kind: u32, x: f32, z: f32, angle: f32, form: u3
         if kind==PENDANT && r.use_id==1 { v.h=r.h-1.97; v.w=0.408; v.d=0.408 }
     }
     if finish<FINISH_COUNT { v.finish=finish }
-    if width>0.0 { v.w=width }
+    if width>0.0 {
+        v.w=width
+        if kind is SILKLIGHT | PENDANT {v.d=width}
+    }
     if height>0.0 { v.h=height }
     v.y = v.default_height(r)
     if kind==ART && r.use_id==2 { v.y=1.334 }
     if up>=0.0 { v.y=up }
     if v.mount() == 2 { v.on_wall(r, if wall < 4 { wall } else { 0 }) }
+    // Tall storage should not hide a window or stand exposed in an open connection.
+    if kind is WARDROBE | HUTCH | PANTRY | BUILTIN | DOUBLEOVEN | FRIDGE {
+        if r.sides[r.nearest(x,z).to_u64()].opening is 2 | 3 | 5 {return}
+    }
     if v.mount() == 4 {
         p.rest(mut v)
         if v.y==0.0 && !(kind is FERN | VASE | BOOKS | BOARD) { return }
     }
     if p.valid(v) == 0 {
         p.place(mut v)
-    } else if kind is BED | SOFA | SECTIONAL | BATH | DESK | RECEPTION | VANITY {
+    } else if kind is BED | CANOPY | SOFA | SECTIONAL | BATH | DESK | RECEPTION | VANITY {
         if p.available(mut v,x,z) { p.place(mut v) }
     }
 }
 
-/// Turn the staging frame to face a clear wall. A headboard and the main run of kitchen
-/// cabinets can fit even if the generator connected a door to the north side.
+/// The staged wall is also the wall we look toward on arrival. Prefer an uninterrupted
+/// wall for a headboard, even if the original orientation happens to have a window.
+fn Room.staging_side(r: Room) -> u64 {
+    let north=r.sides[0].opening
+    if north is 1 | 3 | 4 || (r.use_id==2 && north!=0) {
+        for k in [2u64,3,1] {
+            if r.sides[k].opening==0 {return k}
+        }
+        if north is 1 | 3 | 4 {
+            for k in [2u64,3,1] {
+                if r.sides[k].opening is 2 | 5 {return k}
+            }
+            return 2
+        }
+    }
+    0
+}
+
 fn furnish(mut p: Plan, room: u32, old: bool) {
     let i=room.to_u64()
     let original=p.rooms[i].clone()
     let first=p.pieces.len()
-    let turn=0u64
-    if original.sides[0].opening is 1 | 3 | 4 {
-        for k in [2u64,3,1] {
-            if original.sides[k].opening==0 { turn=k; break }
-        }
-        if turn==0 {
-            for k in [2u64,3,1] {
-                if original.sides[k].opening is 2 | 5 { turn=k; break }
+    let turn=original.staging_side()
+    let rails=0u32
+    if original.use_id==6 && !old {
+        for k in 0..4u64 {
+            let side=(turn+k)%4
+            if original.sides[side].opening==3 && p.neighbor(i,side.to_u32()) is .None {
+                rails=rails | (1u32<<k.to_u32())
             }
         }
     }
@@ -67,7 +90,10 @@ fn furnish(mut p: Plan, room: u32, old: bool) {
         p.rooms[i].d=original.w
     }
     for j in 0..4u64 { p.rooms[i].sides[j]=original.sides[(j+turn)%4] }
-    stage_room(mut p,room,old)
+    stage_room(mut p,room,old,rails)
+    if !old && p.rooms[i].use_id is 0 | 4 | 5 | 7 | 8 | 9 {
+        return_wall(mut p,room,p.rooms[i].w*0.5,p.rooms[i].d*0.5)
+    }
     p.rooms[i]=move original
     if turn!=0 {
         for j in first..p.pieces.len() {
@@ -83,7 +109,7 @@ fn furnish(mut p: Plan, room: u32, old: bool) {
     }
 }
 
-fn stage_room(mut p: Plan, room: u32, old: bool) {
+fn stage_room(mut p: Plan, room: u32, old: bool, rails: u32) {
     let i = room.to_u64()
     let use_id = p.rooms[i].use_id
     let x = p.rooms[i].w * 0.5
@@ -163,13 +189,11 @@ fn stage_room(mut p: Plan, room: u32, old: bool) {
         stage(mut p,room,FLOORLAMP,x-0.48,-z+0.64,0.0)
         stage(mut p,room,MOBILE,0.18,-0.1,12.0,3)
         stage(mut p,room,BUILTIN,-x+0.28,-z+1.4,90.0)
-        stage(mut p,room,CREDENZA,-0.9,z-0.28,180.0)
         if p.rooms[i].sides[0].opening == 0 {
             stage(mut p,room,ART,0.0,0.0,0.0,3)
         } else {
             stage(mut p,room,CURTAIN,0.0,0.0,0.0,3,0xebdbbd,0)
         }
-        stage(mut p,room,ART,1.2,0.0,0.0,1,0,2)
         return
     }
     if use_id == 2 {
@@ -177,69 +201,19 @@ fn stage_room(mut p: Plan, room: u32, old: bool) {
         return
     }
     if use_id == 1 {
-        let cupboards=if p.property==4 {0x324637u32} else {collection(p.style).palette[1]}
-        for j in 0..8u64 {
-            let pos = (j.to_f32()-3.5)*0.6
-            if j!=3 && j!=4 { stage(mut p,room,BASE,pos,-z+0.33,0.0,0,cupboards) }
-            if j != 3 && j != 4 { stage(mut p,room,UPPER,pos,0.0,0.0,0,cupboards) }
-        }
-        stage(mut p,room,RANGE,0.0,-z+0.338,0.0,0,0x302424)
-        stage(mut p,room,HOOD,0.0,0.0,0.0)
-        stage(mut p,room,SPLASH,0.0,0.0,0.0,0,0xe7d5b8)
-        stage(mut p,room,ISLAND,0.0,0.08,0.0,0,0xdac6ae)
-        stage(mut p,room,BLOOMS,0.71,0.08,0.0,1,0xbb826a)
-        stage(mut p,room,FRUIT,-0.62,0.08,0.0)
-        stage(mut p,room,ESPRESSO,-1.491,-z+0.338,0.0,0,0x703831)
-        stage(mut p,room,BOARD,1.459,-z+0.212,0.0)
-        stage(mut p,room,KETTLE,0.913,-z+0.362,0.0,2,0xede1c5)
-        stage(mut p,room,CLOCK,0.0,-1.153,0.0,1,0,3)
-        stage(mut p,room,CANDLES,-0.087,0.217,0.0)
-        stage(mut p,room,FERN,-2.116,-z+0.342,0.0)
-        for j in 0..3u64 {
-            let at = (j.to_f32()-1.0)*0.73
-            stage(mut p,room,STOOL,at,1.02,180.0)
-            stage(mut p,room,PENDANT,at,0.0,0.0,1)
-        }
-        stage(mut p,room,FRIDGE,-x+0.42,-0.98,90.0)
-        stage(mut p,room,SINK,x-0.39,-0.19,-90.0,0,cupboards)
-        stage(mut p,room,DISHWASHER,x-0.39,-0.895,-90.0,0,0xc4c2b4)
-        stage(mut p,room,COUNTER,x-0.39,1.117,-90.0,0,cupboards,4,28,1.3)
-        stage(mut p,room,BLOOMS,x-0.393,1.213,-90.0,1)
-        stage(mut p,room,TROLLEY,-x+0.469,1.264,90.0)
+        kitchen(mut p,room,x,z)
         return
     }
     if use_id==6 {
-        stage(mut p,room,LOVESEAT,0.0,-z+0.81,0.0)
-        stage(mut p,room,CAFE,0.08,-0.17,0.0)
-        stage(mut p,room,PLANTER,0.0,z-0.27,0.0)
-        stage(mut p,room,PATIO,1.38,-0.12,-101.0)
-        stage(mut p,room,PARASOL,-x+1.25,0.64,0.0)
+        veranda_room(mut p,room,x,z,rails)
         return
     }
     if use_id==10 {
-        stage(mut p,room,CONSOLE,0.0,-z+0.29,0.0)
-        stage(mut p,room,MIRROR,0.0,0.0,0.0,1)
-        stage(mut p,room,BLOOMS,0.52,-z+0.29,0.0)
-        stage(mut p,room,PENDANT,0.0,0.0,0.0)
-        stage(mut p,room,RUNNER,0.0,0.0,0.0)
-        stage(mut p,room,BENCH,-x+0.41,0.0,90.0)
+        hallway(mut p,room,x,z)
         return
     }
     if use_id == 3 {
-        stage(mut p,room,PENDANT,0.0,0.0,0.0,1)
-        stage(mut p,room,BATH,0.0,-z+0.57,0.0)
-        stage(mut p,room,VANITY,-x+0.33,-0.1,90.0)
-        stage(mut p,room,MIRROR,0.0,-0.1,90.0,2,0,3)
-        stage(mut p,room,ART,0.0,0.0,0.0)
-        stage(mut p,room,RUNNER,0.0,0.6,90.0,0,0xc7b9a7)
-        stage(mut p,room,TOWEL,0.0,1.22,90.0,2,0,3)
-        stage(mut p,room,SHOWER,x-0.56,z-0.56,180.0)
-        stage(mut p,room,WC,x-0.45,-1.041,-90.0)
-        stage(mut p,room,FERN,1.27,-z+0.45,0.0)
-        stage(mut p,room,BLOOMS,-x+0.306,0.213,0.0)
-        stage(mut p,room,SCONCE,0.0,-0.915,0.0,0,0,3)
-        stage(mut p,room,SCONCE,0.0,0.711,0.0,0,0,3)
-        stage(mut p,room,THROWBASKET,1.871,-z+0.54,0.0)
+        washroom(mut p,room,x,z)
     } else if use_id == 4 || use_id == 7 || use_id == 8 {
         working(mut p,room,x,z,use_id)
     } else {

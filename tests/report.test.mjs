@@ -57,8 +57,11 @@ test('architectural work, surface orders, restoration and the contractor discoun
   assert.equal(g.command('finish',123456,44,117,1,2650,45),0)
   assert.equal(g.command('paint',6,0xc76131,28,2),0)
   assert.equal(g.command('paint',4,0x452516,13,0),0)
-  const plain=g.read().rooms[0].sides.findIndex(s=>s.opening===0)
-  if(plain>=0)assert.equal(g.command('opening',plain,5),0)
+  const original=overview(g)
+  // The existing clock needs a backing. A failed order must leave the quote untouched.
+  assert.equal(g.command('opening',0,5),14)
+  assert.deepEqual(overview(g),original)
+  assert.equal(g.command('opening',2,5),0)
   const d=overview(g),{plan,report,q,rooms,discount}=d
   assert.equal(q.pieces+q.finishes+plan.works,q.subtotal)
   assert.equal(q.subtotal-discount,report.cost)

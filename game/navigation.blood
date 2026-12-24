@@ -50,11 +50,14 @@ fn Plan.walkable(p: Plan,x: f32,z: f32,rad: f32 = 0.162) -> u32 {
 
 fn Plan.start_position(p: Plan,room: u32) -> math.Vec3 {
     let r=p.rooms[room.to_u64()]
-    let wide=r.use_id==0 && r.w>7.4
-    let sign=if r.sides[0].opening is 1 | 4 { -1.0f32 } else { 1.0f32 }
-    let x=r.x+sign*r.w*if wide {0.175f32} else {-0.16f32}
-    let z=r.z+sign*(r.d*0.5-0.41)
-    if p.walkable(x,z)!=0 { return xyz(x,0.0,z) }
+    let turn=r.staging_side()
+    let width=if turn%2==0 {r.w} else {r.d}
+    let depth=if turn%2==0 {r.d} else {r.w}
+    let u=width*if r.use_id==0 && width>7.4 {0.175f32} else {-0.16f32}
+    let v=depth*0.5-0.41
+    let x=r.x+match turn {1=>-v,2=>-u,3=>v,_=>u}
+    let z=r.z+match turn {1=>u,2=>-v,3=>-u,_=>v}
+    if p.walkable(x,z)==room+1 { return xyz(x,0.0,z) }
     for pass in 1..=25u64 {
         let step=pass.to_f32()*0.186
         let n=pass*6

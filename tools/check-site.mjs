@@ -50,7 +50,18 @@ for(let i=0;i<properties[5].count;i++)for(const v of ['day','dusk','before']){
 }
 for(const track of ['paint','place','select','ambience','reveal'])check('assets/audio/'+track+'.mp3',1000)
 for(const size of ['','-mobile'])check('assets/film/rooms'+size+'.mp4',500000)
-for(let i=0;i<styles.length;i++)for(let j=0;j<forms.length;j++)check('assets/catalog/'+i+'-'+j+'.webp',2000)
+// A stale sheet can silently show another product after a new row is appended.
+for(let i=0;i<styles.length;i++)for(let j=0;j<forms.length;j++){
+  const path='assets/catalog/'+i+'-'+j+'.webp'
+  check(path,2000)
+  const bytes=readFileSync('dist/'+path)
+  assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  const encoding=bytes.toString('ascii',12,16)
+  const size=encoding==='VP8X'?[bytes.readUIntLE(24,3)+1,bytes.readUIntLE(27,3)+1]:
+    encoding==='VP8 '?[bytes.readUInt16LE(26)&16383,bytes.readUInt16LE(28)&16383]:
+    encoding==='VP8L'?[(bytes.readUInt32LE(21)&16383)+1,((bytes.readUInt32LE(21)>>>14)&16383)+1]:null
+  assert.deepEqual(size,[2560,192*Math.ceil(families.length/10)],path+' needs a fresh catalog capture')
+}
 for(const name of ['instrument','italic','manrope','cormorant'])check('assets/fonts/'+name+'.woff2',1000)
 const source=readFileSync('dist/maison.wasm')
 const module=await WebAssembly.compile(source)

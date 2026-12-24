@@ -188,7 +188,17 @@ fn Drawing.bed(mut d: Drawing, mut w: bxr.World, v: Piece) {
         d.box(mut w,11,v.accent,sign_at(j)*x*0.488,y*0.427,z*(0.29+sign_at(j)*0.012),0.028,y*0.23,z*0.23,0.011)
     }
     if v.kind()==CANOPY {
-        for j in 0..4u64 { d.box(mut w,5,wood,sign_at(j)*x*0.48,v.h*0.5,sign_at(j/2)*z*0.48,0.056,v.h,0.056,0.008) }
+        for j in 0..4u64 {
+            let sx=sign_at(j)
+            let sz=sign_at(j/2)
+            d.box(mut w,5,wood,sx*x*0.48,v.h*0.5,sz*z*0.48,0.056,v.h,0.056,0.008)
+            if v.form() is 1 | 3 {
+                let dx=sx*x*0.419
+                let dz=sz*z*0.461
+                d.form(mut w,FOLDS,1,pale(col),dx,v.h*0.53,dz,x*0.096,v.h*0.869,z*0.037)
+                d.box(mut w,8,v.metal,dx,v.h*0.443,dz,x*0.097,v.h*0.017,z*0.04,0.009)
+            }
+        }
         for j in 0..2u64 {
             d.box(mut w,5,wood,0.0,v.h-0.04,sign_at(j)*z*0.48,x,0.08,0.06,0.006)
             d.box(mut w,5,wood,sign_at(j)*x*0.48,v.h-0.04,0.0,0.06,0.08,z,0.006)

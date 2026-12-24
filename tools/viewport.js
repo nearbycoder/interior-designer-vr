@@ -45,7 +45,7 @@ async function prepare(property,variant=1,room=0,time=15.5,style=properties[prop
   scene.time=time
   scene.viewKey=''
   await scene.sky(property)
-  camera.room(r)
+  camera.room(r,g)
   return {plan,r}
 }
 async function home(property,variant=1,room=0,time=15.5,style) {

@@ -102,6 +102,10 @@ fn salon(mut p: Plan,room: u32,x: f32,z: f32) {
 }
 
 fn bedroom(mut p: Plan,room: u32,x: f32,z: f32) {
+    if p.property is 2 | 3 | 4 | 5 | 7 | 10 | 13 | 14 | 15 {
+        suite(mut p,room,x,z)
+        return
+    }
     let cabin=p.property==6
     let tiny=p.property==8
     let garden=p.property==18

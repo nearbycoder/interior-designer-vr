@@ -135,7 +135,27 @@ export const families = [
  ['Log stand',13,'logs',64,95,46,195,0,23,3,0],
  ['Radiator',14,'radiator',103,77,16,358,2,28,5,0],
  ['Marble bust',13,'bust',32,52,28,650,4,6,4,1],
- ['Gallery plinth',6,'pedestal',51,91,51,215,0,7,4,0]
+ ['Gallery plinth',6,'pedestal',51,91,51,215,0,7,4,0],
+ ['Channel headwall',7,'headwall',334,128,9,568,2,-1,1,0],
+ ['Bolster settee',1,'settee',164,78,76,920,0,-1,0,1],
+ ['Roman shade',9,'roman',176,78,12,239,2,1,0,0],
+ ['Bathrobes on hooks',12,'robes',97,128,26,158,2,30,0,0],
+ ['Pedestal basin',12,'basinstand',66,108,52,720,0,7,4,0],
+ ['Spa towel stand',12,'bathrack',72,86,43,319,0,4,2,0],
+ ['Arched étagère',6,'niche',92,176,29,492,2,4,2,1],
+ ['Balustrade',14,'balustrade',205,106,10,392,0,10,4,0],
+ ['Pool cabana',15,'cabana',227,241,214,2390,0,1,0,2],
+ ['Citrus tree',4,'citrus',96,172,95,292,0,9,4,0],
+ ['China hutch',6,'hutch',152,231,54,1020,0,4,2,1],
+ ['Pantry',10,'pantry',83,228,63,875,0,28,1,0],
+ ['Hanging pot rack',10,'potrack',137,94,58,374,3,8,3,0],
+ ['Double wall oven',11,'doubleoven',72,228,64,1890,0,23,3,1],
+ ['Strapped pouf',1,'cube',56,45,52,235,0,30,0,0],
+ ['Shoe bench',6,'shoebench',126,53,41,349,0,4,2,0],
+ ['Hat and coat rack',6,'pegrail',108,83,29,239,2,4,2,0],
+ ['Luggage stand',7,'luggage',82,68,54,275,0,3,2,0],
+ ['Arched floor mirror',5,'arcade',96,198,14,454,0,24,4,1],
+ ['Silk pendant',3,'silklight',103,103,103,472,3,1,0,0]
 ].map(([name,tag,model,w,h,d,price,mount,finish,channel,tier],id)=>({ id,name,tag,model,w:w/100,h:h/100,d:d/100,price,mount,finish,channel,tier }))
 export const sku = (family,style=0,form=0)=>family*64+style*4+form
 export const unpack = id => ({ family:Math.floor(id/64), style:Math.floor(id/4)%16, form:id%4 })

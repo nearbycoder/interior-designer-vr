@@ -81,7 +81,8 @@ fn Game.restore_json(mut g: Game, kind: u32, source: str) -> u32 {
         plan.budget = 0
         plan.days = 0
         plan.needs.clear()
-        for v in plan.pieces { if plan.valid(v) != 0 { return INVALID } }
+        // Earlier designs allowed pictures over glazing. Keep those shares readable.
+        for v in plan.pieces { if plan.valid(v,false) != 0 { return INVALID } }
     }
     g.plan = move plan
     g.start = g.plan.clone()

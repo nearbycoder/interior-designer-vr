@@ -1,0 +1,479 @@
+/// Pieces built from repeatable upholstery, bathroom, millwork and outdoor details.
+/// Coordinates are local to the centre of the footprint. All heights start at zero.
+namespace maison
+
+fn Drawing.linen(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let trim=v.metal
+    let wood=wood_of(v)
+    let id=v.kind()
+    if id==HEADWALL {
+        d.box(mut w,5,wood,0.0,y*0.5,-z*0.38,x,y,z*0.24,0.006)
+        let count=if v.form()==2 {4u64} else if v.form()==3 {15} else if v.form()==1 {7} else {10}
+        let pitch=x/count.to_f32()
+        for i in 0..count {
+            let at=(i.to_f32()+0.5)*pitch-x*0.5
+            let tall=if v.form()==1 {y*(0.982-0.6*(at/x)*(at/x))} else {y*0.974}
+            d.box(mut w,f,col,at,tall*0.5,z*0.118,pitch*0.988,tall,z*0.764,if v.form()==2 {0.012} else {0.046})
+            if v.form()==2 && i>0 { d.box(mut w,8,trim,at-pitch*0.5,y*0.49,z*0.241,0.008,y*0.968,z*0.447) }
+        }
+        if v.form()!=1 {d.box(mut w,8,trim,0.0,y*0.988,0.0,x,y*0.024,z*0.989,0.008)}
+    } else if id==SETTEE {
+        d.feet(mut w,v,wood,x*0.856,z*0.772,y*0.292,0.051)
+        d.box(mut w,5,wood,0.0,y*0.291,0.0,x*0.986,y*0.079,z*0.958,0.018)
+        d.box(mut w,f,col,0.0,y*0.414,0.0,x,y*0.22,z,0.067)
+        let back=v.form()!=2
+        if back {
+            d.box(mut w,f,col,0.0,y*0.726,-z*0.374,x*0.997,y*0.523,z*0.216,0.106,0.0,-6.0)
+            if !d.simple {
+                for j in 1..7u64 {
+                    d.form(mut w,BALL,f,dark(col),x*(j.to_f32()/7.0-0.5),y*0.778,-z*0.271,0.025,0.025,0.018)
+                }
+            }
+        }
+        for j in 0..2u64 {
+            let dx=sign_at(j)*x*0.413
+            let r=std.f32.min(y*0.311,x*0.156)
+            let depth=if back {z*0.744} else {z*0.954}
+            let dz=if back {z*0.109} else {0.0f32}
+            let ink=if v.form()==1 {v.accent} else {pale(col)}
+            d.rod(mut w,5,wood,sign_at(j)*x*0.484,y*0.469,0.0,0.043,y*0.349,0.043)
+            d.rod(mut w,f,ink,dx,y*0.524+r*0.5,dz,r,depth,r,r*0.14,0.0,90.0)
+            for k in 0..2u64 {
+                let side=sign_at(k)
+                d.form(mut w,RING,1,dark(ink),dx,y*0.524+r*0.5,dz+side*depth*0.469,r*0.982,0.078,r*0.982,0.0,90.0)
+                d.form(mut w,BALL,8,trim,dx,y*0.524+r*0.5,dz+side*depth*0.498,r*0.141,0.033,r*0.141,0.0,90.0)
+            }
+        }
+    } else if id==ROMAN {
+        d.box(mut w,4,wood,0.0,y*0.975,-z*0.207,x,y*0.05,z*0.576,0.006)
+        let n=if v.form()==2 {4u64} else if v.form()==3 {9} else {6}
+        let step=y*0.954/n.to_f32()
+        for k in 0..n {
+            let at=step*(k.to_f32()+0.51)
+            let fold=z*(0.247-k.to_f32()/n.to_f32()*0.403)
+            d.box(mut w,f,col,0.0,at,fold,x,step*1.121,z*0.375,z*0.138,0.0,-7.0)
+            if !d.simple {
+                d.rod(mut w,f,pale(col),0.0,at-step*0.422,fold+z*0.199,z*0.202,x,z*0.223,0.003,0.0,0.0,90.0)
+            }
+        }
+        if v.form()!=1 { d.box(mut w,1,v.accent,0.0,y*0.035,z*0.454,x,y*0.032,z*0.04,0.002) }
+        d.bar(mut w,1,trim,xyz(x*0.476,y*0.946,z*0.467),xyz(x*0.476,y*0.17,z*0.483),0.004)
+        d.form(mut w,BALL,8,trim,x*0.476,y*0.165,z*0.483,0.021,0.038,0.021)
+    } else if id==CUBE {
+        d.box(mut w,4,wood,0.0,y*0.044,0.0,x*0.811,y*0.088,z*0.811,0.029)
+        let h=if v.form()==3 {3u64} else {2u64}
+        for i in 0..h {
+            let dy=y*0.926/h.to_f32()
+            d.box(mut w,f,col,0.0,y*0.074+(i.to_f32()+0.5)*dy,0.0,x*0.981,dy,z*0.975,dy*0.294)
+        }
+        for j in 0..2u64 {
+            let dx=x*sign_at(j)*0.283
+            d.box(mut w,3,v.accent,dx,y*0.999,0.0,x*0.086,0.006,z*0.835,0.003)
+            for k in 0..2u64 {
+                d.box(mut w,3,v.accent,dx,y*0.549,sign_at(k)*z*0.486,x*0.086,y*0.903,0.009,0.004)
+                d.box(mut w,8,trim,dx,y*0.529,sign_at(k)*z*0.495,x*0.099,y*0.124,0.009,0.006)
+            }
+        }
+    } else {
+        let active=v.power>0
+        let bulb=if active {warmth(v.kelvin)} else {0xddd1bdu32}
+        let tint=if active {lerp_color(col,bulb,0.36)} else {col}
+        let glow=if active {21u32} else {f}
+        d.rod(mut w,8,trim,0.0,y*0.976,0.0,x*0.173,y*0.048,z*0.173,0.008)
+        d.rod(mut w,8,trim,0.0,y*0.65,0.0,0.019,y*0.685,0.019)
+        let n=if v.form()==2 {1u64} else if v.form()==3 {4} else {2}
+        for j in 0..n {
+            let t=j.to_f32()/n.to_f32()
+            let h=y*0.664/n.to_f32()
+            let wide=if v.form()==1 {1.0-t*0.615} else {0.703+t*0.381}
+            let bottom=y*(0.074+t*0.473)
+            if v.form()==2 {
+                d.form(mut w,SHADE,f,tint,0.0,bottom+h*0.51,0.0,x,h,z)
+            } else {
+                d.form(mut w,BALL,f,tint,0.0,bottom+h*0.5,0.0,x*wide,h,z*wide)
+            }
+            d.rod(mut w,glow,lerp_color(bulb,col,0.41),0.0,bottom+h*0.142,0.0,x*wide*0.72,h*0.218,z*wide*0.72,0.021)
+            d.form(mut w,RING,8,trim,0.0,bottom+h*0.445,0.0,x*wide*1.003,0.117,z*wide*1.003)
+        }
+        d.form(mut w,BALL,8,trim,0.0,y*0.066,0.0,x*0.1,y*0.117,z*0.1)
+        d.source(mut w,v,xyz(0.0,y*0.016,0.0),2.083)
+    }
+}
+
+/// A curved crown shared by an open alcove and a standing mirror. The front
+/// field overlaps the spring line so a highlight cannot leak through the joint.
+fn Drawing.crown(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let mirror=v.kind()==ARCADE
+    let frame=if mirror {8u32} else {v.finish}
+    let edge=if mirror {v.metal} else {v.color}
+    let surface=if mirror {24u32} else {28u32}
+    let fill=if mirror {v.color} else {dark(v.accent)}
+    let h=std.f32.min(x*if v.form()==2 {0.572f32} else {1.0f32},y*0.88)
+    let post=y-h*0.5
+    let thickness=if mirror {z*0.675} else {z*0.16}
+    let dz=thickness*0.5-z*0.5
+    let trim=std.f32.min(x*0.04,0.043)
+    let face=dz+thickness*0.511
+    d.rod(mut w,frame,edge,0.0,post,dz,x,thickness,h,0.005,0.0,90.0)
+    d.box(mut w,frame,edge,0.0,post*0.5,dz,x,post,thickness,0.006)
+    d.rod(mut w,surface,fill,0.0,post,face,x-trim*2.0,0.008,h-trim*2.0,0.0,0.0,90.0)
+    d.box(mut w,surface,fill,0.0,(post+trim)*0.5,face+0.001,x-trim*2.0,post-trim,0.008)
+    if mirror {
+        d.box(mut w,frame,edge,0.0,trim,0.0,x,trim*2.0,z,0.007)
+        if v.form()==3 {
+            d.box(mut w,frame,edge,0.0,post,face+0.017,x,0.013,0.018,0.003)
+            d.box(mut w,frame,edge,0.0,y*0.5,face+0.017,0.013,y,0.018,0.003)
+        }
+        return
+    }
+    for j in 0..2u64 {
+        d.box(mut w,frame,edge,sign_at(j)*(x-trim)*0.5,post*0.5,0.0,trim,post,z,0.006)
+    }
+    for j in 0..4u64 {
+        let high=post*j.to_f32()/3.0+0.021
+        d.box(mut w,frame,edge,0.0,high,0.0,x,0.036,z,0.004)
+        if d.simple { continue }
+        d.box(mut w,8,v.metal,0.0,high,z*0.491,x*0.994,0.008,0.008)
+        if j==1 || j==2 {
+            for k in 0..3u64 {
+                let dx=sign_at(j)*x*(0.331-k.to_f32()*0.173)
+                let height=x*(0.258+k.to_f32()*0.06)
+                d.form(mut w,if j==2 {URN} else {POT},9,if k==1 {v.accent} else {0xdfd5b8},dx,high+height*0.5+0.018,z*0.096,x*0.147,height,z*0.471)
+            }
+        } else {
+            let count=if j==0 {3u64} else {1u64}
+            for k in 0..count {
+                let color=if k==1 {v.accent} else {0xe7dfcfu32}
+                d.form(mut w,DISH,7,color,0.0,high+0.086+k.to_f32()*0.046,z*0.147,x*0.463,0.141,z*0.57)
+            }
+        }
+    }
+}
+
+fn Drawing.spa(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let m=v.metal
+    if v.kind() is NICHE | ARCADE {
+        d.crown(mut w,v)
+    } else if v.kind()==BASINSTAND {
+        let tall=y*0.693
+        let wide=if v.form()==1 {0.457f32} else {0.728f32}
+        d.rod(mut w,8,m,0.0,y*0.019,0.0,x*wide,y*0.038,z*wide,0.006)
+        if v.form()==2 {
+            d.box(mut w,f,col,0.0,tall*0.51,0.0,x*wide,tall,z*wide,0.018)
+        } else {
+            d.rod(mut w,f,col,0.0,tall*0.51,0.0,x*wide,tall,z*wide,0.028)
+        }
+        d.form(mut w,TUB,if v.form()==3 {f} else {9},if v.form()==3 {col} else {0xeeeae1},0.0,y*0.758,z*0.032,x,y*0.167,z*0.909)
+        d.rod(mut w,23,m,0.0,y*0.699,0.0,0.061,0.014,0.061,0.003)
+        d.rod(mut w,8,m,0.0,y*0.633,-z*0.429,0.036,y*0.41,0.036)
+        d.tap(mut w,m,0.0,y*0.774,-z*0.434,y*0.226)
+    } else if v.kind()==ROBES {
+        if v.form()==3 {d.box(mut w,4,wood_of(v),0.0,y*0.922,-z*0.454,x,y*0.127,z*0.089,0.012)}
+        for j in 0..2u64 {
+            let dx=sign_at(j)*x*0.252
+            let high=if j==0 {y*0.917} else {y}
+            let ink=if j==0 || v.form()==1 {col} else if v.form()==2 {v.accent} else {pale(col)}
+            d.rod(mut w,8,m,dx,high*0.959,-z*0.329,x*0.092,z*0.311,x*0.092,0.008,0.0,90.0)
+            d.form(mut w,FOLDS,f,ink,dx,high*0.451,0.0,x*0.371,high*0.894,z*0.647)
+            d.box(mut w,f,ink,dx,high*0.766,-z*0.088,x*0.361,high*0.316,z*0.535,0.058)
+            for k in 0..2u64 {
+                let s=sign_at(k)
+                d.box(mut w,f,ink,dx+s*x*0.171,high*0.672,0.0,x*0.115,high*0.438,z*0.763,0.047,0.0,6.0,s*7.0)
+                d.box(mut w,f,pale(ink),dx+s*x*0.048,high*0.761,z*0.327,x*0.058,high*0.335,z*0.111,0.014,0.0,0.0,s*(-13.0))
+            }
+            d.box(mut w,f,ink,dx,high*0.561,z*0.347,x*0.342,y*0.056,z*0.105,0.021,0.0,0.0,-3.0)
+            d.box(mut w,f,ink,dx+x*0.03,high*0.455,z*0.39,x*0.063,y*0.227,z*0.106,0.018,0.0,0.0,12.0)
+        }
+    } else {
+        for j in 0..4u64 {
+            let dx=sign_at(j)*x*0.459
+            let dz=sign_at(j/2)*z*0.419
+            if v.form()==2 {d.box(mut w,f,col,dx,y*0.488,dz,x*0.066,y*0.977,x*0.066,0.003)}
+            else {d.rod(mut w,f,col,dx,y*0.5,dz,x*0.059,y,x*0.059,0.005)}
+            if v.form()==3 {d.form(mut w,BALL,8,m,dx,y*0.951,dz,x*0.098,y*0.093,x*0.098)}
+        }
+        if v.form()==1 {
+            for j in 0..2u64 {
+                d.rod(mut w,8,m,sign_at(j)*x*0.46,y*0.969,0.0,0.019,z*0.839,0.019,0.0,0.0,90.0)
+            }
+        }
+        for j in 0..3u64 {
+            let h=y*(0.112+j.to_f32()*0.317)
+            d.box(mut w,f,col,0.0,h,0.0,x,0.032,z,0.011)
+            if j==0 || j==1 {
+                for k in 0..3u64 {
+                    let ink=if j==1 && k==2 {v.accent} else {0xe6dfd0u32}
+                    let dx=(k.to_f32()-1.0)*x*0.261
+                    if j==0 {
+                        let dy=h+y*(0.067+k.to_f32()*0.084)
+                        d.box(mut w,30,ink,0.0,dy,0.0,x*0.718,y*0.087,z*0.908,0.028)
+                        if !d.simple {d.box(mut w,1,dark(ink),0.0,dy,z*0.449,x*0.696,0.006,0.007)}
+                    } else {
+                        d.rod(mut w,30,ink,dx,h+y*0.126,0.0,x*0.254,z*0.832,y*0.212,0.012,0.0,90.0)
+                        if !d.simple {d.form(mut w,RING,30,dark(ink),dx,h+y*0.126,z*0.414,x*0.181,0.081,y*0.156,0.0,90.0)}
+                    }
+                }
+            } else {
+                d.form(mut w,DISH,7,v.accent,-x*0.161,h+y*0.065,z*0.091,x*0.393,y*0.106,z*0.602)
+                for k in 0..2u64 {
+                    let dx=x*(0.122+k.to_f32()*0.174)
+                    let t=y*(0.152+k.to_f32()*0.047)
+                    d.rod(mut w,9,if k==0 {0x72412d} else {0x2f463d},dx,h+t*0.5+0.017,-z*0.052,0.077,t,0.077,0.019)
+                    d.rod(mut w,8,m,dx,h+t+0.026,-z*0.052,0.033,0.053,0.033,0.005)
+                    d.rod(mut w,1,0xe7d6b8,dx,h+t*0.5+0.021,-z*0.052,0.078,t*0.44,0.078)
+                }
+            }
+        }
+    }
+}
+
+fn Drawing.veranda(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let wood=wood_of(v)
+    let m=v.metal
+    if v.kind()==BALUSTRADE {
+        let rail=if v.form()==1 {4u32} else {23u32}
+        let edge=if v.form()==1 {wood} else {m}
+        d.box(mut w,rail,edge,0.0,y*0.976,0.0,x,y*0.048,z,0.013)
+        d.box(mut w,rail,edge,0.0,y*0.059,0.0,x,y*0.067,z*0.723,0.008)
+        let n=std.num.max(1u64,(x*0.97+0.458).to_u64())
+        let span=(x-0.037)/n.to_f32()
+        for j in 0..=n {
+            let at=(j.to_f32()-n.to_f32()*0.5)*span
+            d.box(mut w,rail,edge,at,y*0.479,0.0,0.038,y*0.957,z*0.665,0.004)
+            if j==n {continue}
+            if v.form() is 1 | 3 {
+                let bars=std.num.max(2u64,(span*7.0).to_u64())
+                for k in 1..bars {
+                    d.rod(mut w,rail,edge,at+span*k.to_f32()/bars.to_f32(),y*0.516,0.0,0.024,y*0.88,0.024)
+                }
+            } else {
+                d.box(mut w,v.finish,v.color,at+span*0.5,y*0.524,0.0,span-0.052,y*0.845,z*0.144,0.004)
+            }
+        }
+    } else if v.kind()==CABANA {
+        for j in 0..4u64 {
+            let sx=sign_at(j)
+            let sz=sign_at(j/2)
+            d.box(mut w,4,wood,sx*x*0.468,y*0.486,sz*z*0.466,x*0.041,y*0.972,z*0.042,0.006)
+            if v.form()!=2 {
+                d.form(mut w,FOLDS,v.finish,v.color,sx*x*0.391,y*0.527,sz*z*0.448,x*0.135,y*0.838,z*0.05)
+                d.box(mut w,1,v.accent,sx*x*0.391,y*0.464,sz*z*0.448,x*0.137,y*0.028,z*0.051,0.021)
+            }
+        }
+        for j in 0..2u64 {
+            let s=sign_at(j)
+            d.box(mut w,4,wood,0.0,y*0.968,s*z*0.466,x,y*0.061,z*0.061,0.009)
+            d.box(mut w,4,wood,s*x*0.467,y*0.952,0.0,x*0.054,y*0.057,z,0.009)
+            d.box(mut w,v.finish,v.color,x*s*0.221,y*0.154,0.0,x*0.438,y*0.088,z*0.884,0.059)
+            d.form(mut w,PILLOW,v.finish,v.accent,x*s*0.218,y*0.262,-z*0.317,x*0.349,y*0.149,z*0.225,s*9.0,19.0,0.0)
+            d.form(mut w,PILLOW,v.finish,pale(v.color),x*s*0.218,y*0.239,-z*0.24,x*0.291,y*0.081,z*0.155,-s*8.0,15.0,0.0)
+        }
+        d.box(mut w,4,wood,0.0,y*0.079,0.0,x*0.954,y*0.067,z*0.941,0.014)
+        let n=if d.simple {5u64} else if v.form()==2 {13} else {8}
+        for k in 0..n {
+            let dz=(k.to_f32()+0.5)/n.to_f32()-0.5
+            d.box(mut w,4,wood,0.0,y*0.946,z*dz*0.868,x*0.913,y*0.026,z*0.035,0.007)
+        }
+        if v.form()!=2 {d.box(mut w,1,v.color,0.0,y*0.973,0.0,x*0.941,0.021,z*0.939)}
+    } else {
+        // Cluster leaves around branch tips. The reduced view retains all fruit.
+        let seed=v.sku*109
+        d.form(mut w,POT,v.finish,v.color,0.0,y*0.119,0.0,x*0.536,y*0.238,z*0.536)
+        d.rod(mut w,19,0x382618,0.0,y*0.215,0.0,x*0.493,0.014,z*0.493)
+        d.form(mut w,RING,9,v.color,0.0,y*0.223,0.0,x*0.565,y*0.346,z*0.565)
+        let mid=xyz(x*0.044,y*0.589,-z*0.018)
+        d.bar(mut w,4,0x72442c,xyz(0.0,y*0.205,0.0),mid,x*0.053)
+        for j in 0..13u64 {
+            let a=j.to_f32()*2.4
+            let t=j.to_f32()/12.0
+            let radius=0.349-0.221*t*t
+            let tip=xyz(std.f32.cos(a)*radius*x,(0.521+t*0.416)*y,std.f32.sin(a)*z*radius)
+            let k=seed+j.to_u32()*83
+            d.bar(mut w,4,0x693a24,mid,tip,x*0.018)
+            let leaves=if d.simple {5u64} else {17u64}
+            for i in 0..leaves {
+                let b=k+i.to_u32()*7
+                let at=tip.lerp(mid,0.44*unit(b))
+                let ink=lerp_color(0x24421d,0x86a34d,unit(b+1))
+                d.form(mut w,LEAF,20,ink,at.x+(unit(b+2)-0.5)*x*0.216,at.y+(unit(b+3)-0.5)*y*0.106,at.z+(unit(b+4)-0.5)*z*0.212,x*0.133,y*0.153,z*0.047,360.0*unit(b+5),53.0+unit(b+6)*81.0,unit(b+2)*75.0)
+            }
+            if j%4!=3 {
+                d.form(mut w,BALL,9,if v.form()==2 {0xf1bd21} else {0xe68521},tip.x,y*(-0.033)+tip.y,tip.z,x*0.105,y*0.059,z*0.099)
+            }
+        }
+    }
+}
+
+fn Drawing.scullery(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let m=v.metal
+    let id=v.kind()
+    if id==POTRACK {
+        for j in 0..4u64 {
+            let dx=x*sign_at(j)*0.445
+            let dz=z*sign_at(j/2)*0.429
+            d.bar(mut w,f,col,xyz(dx,y*0.562,dz),xyz(dx*0.75,y,dz*0.663),0.015)
+        }
+        if v.form()==3 {d.box(mut w,4,wood_of(v),0.0,y*0.599,0.0,x,y*0.041,z,0.013)}
+        for j in 0..2u64 {
+            let s=sign_at(j)
+            d.rod(mut w,f,col,0.0,y*0.574,z*0.429*s,0.032,x*0.92,0.032,0.007,0.0,0.0,90.0)
+            d.rod(mut w,f,col,x*0.445*s,y*0.577,0.0,0.032,z*0.876,0.032,0.007,0.0,90.0)
+            for k in 0..3u64 {
+                if v.form()==1 && j==1 && k==1 {continue}
+                let at=x*((k.to_f32()-1.0)*0.279+s*0.063)
+                let dz=z*0.369*s
+                let r=x*(0.153+((j+k)%3).to_f32()*0.039)
+                let centre=y*0.193+sign_at(j+k)*y*0.032
+                let copper=if v.form()==2 {0xbfb6a6u32} else {0xb66d42u32}
+                d.rod(mut w,47,copper,at,centre,dz,r,z*0.194,r,0.029,0.0,s*90.0)
+                d.rod(mut w,23,0x382820,at,centre,dz-s*z*0.097,r*0.83,0.009,r*0.83,0.004,0.0,s*90.0)
+                d.rod(mut w,23,m,at,(centre+y*0.569)*0.5,dz,0.026,y*0.564-centre,0.026,0.004)
+                d.form(mut w,RING,8,m,at,y*0.554,dz,0.072,0.106,0.087,0.0,90.0)
+            }
+        }
+        return
+    }
+    d.box(mut w,5,dark(col),0.0,y*0.023,-z*0.073,x*0.916,y*0.046,z*0.786,0.004)
+    let hutch=id==HUTCH
+    let h=if hutch {y*0.397} else {y}
+    d.box(mut w,f,dark(col),0.0,(h+y*0.046)*0.5,-z*0.045,x,h-y*0.046,z*0.891,0.009)
+    let n=if hutch && v.form()!=1 {3u64} else if id==DOUBLEOVEN {1} else {2}
+    let wide=x/n.to_f32()
+    for j in 0..n {
+        let dx=(j.to_f32()+0.5)*wide-x*0.5
+        if id==DOUBLEOVEN {
+            for k in 0..2u64 {
+                let top=k==1
+                let centre=if top {y*0.918} else {y*0.122}
+                let tall=if top {y*0.158} else {y*0.148}
+                d.box(mut w,28,v.accent,0.0,centre,z*0.421,x*0.989,tall,z*0.077,0.003)
+                d.box(mut w,8,m,0.0,centre,z*0.471,x*0.466,0.022,0.027,0.009)
+                let oven=y*(0.36+k.to_f32()*0.319)
+                let radius=if v.form()==1 {0.031f32} else {0.006f32}
+                d.box(mut w,f,col,0.0,oven,z*0.414,x*0.991,y*0.311,z*0.086,radius)
+                d.box(mut w,23,0x1c1c1a,0.0,oven-y*0.029,z*0.457,x*0.895,y*0.221,0.015,0.004)
+                d.box(mut w,8,m,0.0,oven+y*0.076,z*0.481,x*0.768,0.027,z*0.038,0.011)
+                d.box(mut w,28,0x292825,0.0,oven+y*0.117,z*0.469,x*0.39,y*0.038,0.019,0.006)
+                d.box(mut w,21,0xc7cabe,0.0,oven+y*0.117,z*0.487,x*0.163,y*0.008,0.008)
+                if v.form()!=2 {
+                    for l in 0..2u64 {d.rod(mut w,8,m,x*sign_at(l)*0.346,oven+y*0.119,z*0.477,0.059,0.033,0.059,0.004,0.0,90.0)}
+                }
+                if v.form()==3 {
+                    for l in 0..3u64 {d.box(mut w,8,m,0.0,oven-y*(0.085+0.011*l.to_f32()),z*0.469,x*0.789,0.006,0.007)}
+                }
+            }
+        } else {
+            let height=h-y*0.052
+            d.box(mut w,f,col,dx,h-height*0.5,z*0.413,wide-0.006,height,z*0.083,0.008)
+            if v.form()!=2 {
+                d.box(mut w,f,dark(col),dx,h-height*0.5,z*0.456,wide*0.789,height*0.888,0.008,0.002)
+                d.box(mut w,if v.form()==1 {27} else {f},col,dx,h-height*0.5,z*0.462,wide*0.763,height*0.873,0.006,0.002)
+            }
+            let handle=dx-sign_at(j)*wide*0.418
+            if hutch {d.form(mut w,BALL,8,m,handle,h*0.861,z*0.483,0.034,0.034,0.036)}
+            else if v.form()==3 {
+                for l in 0..2u64 {d.form(mut w,BALL,8,m,handle,h*(0.394+l.to_f32()*0.267),z*0.481,0.041,0.041,0.041)}
+                d.box(mut w,8,m,dx,h*0.718,z*0.476,wide*0.931,0.009,0.007)
+            } else {d.rod(mut w,8,m,handle,h*0.477,z*0.481,0.019,y*0.31,0.019,0.005)}
+        }
+    }
+    if !hutch {return}
+    d.box(mut w,f,dark(col),0.0,(y+h)*0.5,-z*0.46,x,y-h,z*0.08)
+    for j in 0..2u64 {d.box(mut w,f,col,x*sign_at(j)*0.483,(y+h)*0.5,-z*0.161,x*0.034,y-h,z*0.673,0.008)}
+    let gap=(y-h)*0.322
+    for j in 0..4u64 {
+        let shelf=h+j.to_f32()*gap
+        d.box(mut w,f,col,0.0,shelf,-z*(if j==0 {0.0f32} else {0.119}),x,0.045,if j==0 {z} else {z*0.756},0.006)
+        if j==3 || d.simple {continue}
+        for k in 0..4u64 {
+            let dx=x*(k.to_f32()-1.5)*0.203
+            let ink=if (j+k)%4==0 {v.accent} else {0xeae0cdu32}
+            if j==1 {
+                for l in 0..3u64 {
+                    d.form(mut w,DISH,9,ink,dx,shelf+gap*(0.192+l.to_f32()*0.107),-z*0.067,x*0.151,gap*0.249,z*0.432)
+                }
+            } else if j==2 || k==1 || k==2 {
+                d.rod(mut w,9,ink,dx,shelf+gap*0.406,-z*0.234,x*0.179,0.033,gap*0.708,0.006,0.0,79.0)
+                d.form(mut w,RING,8,m,dx,shelf+gap*0.406,-z*0.197,x*0.147,0.062,gap*0.581,0.0,79.0)
+            } else {
+                d.form(mut w,URN,9,ink,dx,shelf+gap*0.412,-z*0.046,x*0.141,gap*0.713,z*0.383)
+            }
+        }
+    }
+}
+
+fn Drawing.arrival(mut d: Drawing, mut w: bxr.World, v: Piece) {
+    let x=v.w
+    let y=v.h
+    let z=v.d
+    let f=v.finish
+    let col=v.color
+    let m=v.metal
+    if v.kind()==LUGGAGE {
+        for j in 0..2u64 {
+            let dx=sign_at(j)*x*0.416
+            for k in 0..2u64 {
+                let dz=sign_at(k)*z*0.381
+                d.bar(mut w,5,wood_of(v),xyz(dx,0.0,dz),xyz(dx,y*0.593,-dz),0.043)
+            }
+            d.rod(mut w,8,m,dx,y*0.302,0.0,0.064,0.061,0.064,0.008,0.0,0.0,90.0)
+            d.rod(mut w,5,wood_of(v),0.0,y*0.586,z*0.376*sign_at(j),0.046,x,0.046,0.005,0.0,0.0,90.0)
+        }
+        d.box(mut w,f,col,0.0,y*0.809,0.0,x*0.917,y*0.381,z*0.874,0.051)
+        d.box(mut w,8,m,0.0,y*0.853,0.0,x*0.921,0.008,z*0.879,0.003)
+        for j in 0..2u64 {
+            d.box(mut w,3,v.accent,x*0.266*sign_at(j),y*0.812,0.0,x*0.062,y*0.383,z*0.884,0.019)
+            d.box(mut w,8,m,x*0.266*sign_at(j),y*0.812,z*0.446,x*0.072,y*0.089,0.014,0.003)
+        }
+        d.form(mut w,HOOP,3,dark(col),0.0,y*0.791,z*0.435,x*0.214,0.582,z*0.118)
+    } else if v.kind()==PEGRAIL {
+        d.box(mut w,f,col,0.0,y*0.806,-z*0.39,x,y*0.137,z*0.209,0.014)
+        for j in 0..5u64 {
+            let dx=x*(j.to_f32()-2.0)*0.211
+            d.bar(mut w,8,m,xyz(dx,y*0.788,-z*0.386),xyz(dx,y*0.867,z*0.115),0.023)
+            d.form(mut w,BALL,8,m,dx,y*0.867,z*0.115,0.051,0.051,0.051)
+        }
+        d.form(mut w,FOLDS,1,v.accent,x*0.221,y*0.421,-z*0.041,x*0.234,y*0.825,z*0.525)
+        d.form(mut w,HOOP,3,dark(col),-x*0.269,y*0.621,-z*0.021,x*0.181,0.48,y*0.463,0.0,90.0,-12.0)
+        d.box(mut w,27,col,-x*0.31,y*0.299,-z*0.038,x*0.318,y*0.457,z*0.602,0.041,0.0,0.0,3.0)
+        d.rod(mut w,27,0xb79865,-x*0.177,y*0.756,z*0.155,x*0.351,0.021,y*0.443,0.008,0.0,90.0)
+        d.rod(mut w,27,0xb79865,-x*0.177,y*0.756,z*0.305,x*0.211,z*0.354,y*0.256,0.027,0.0,90.0)
+    } else {
+        for j in 0..2u64 {
+            d.box(mut w,f,col,sign_at(j)*x*0.474,y*0.421,0.0,x*0.042,y*0.838,z,0.006)
+            d.box(mut w,f,col,0.0,y*(0.084+j.to_f32()*0.721),0.0,x,0.032,z,0.006)
+        }
+        d.box(mut w,30,v.accent,0.0,y*0.921,0.0,x*0.981,y*0.157,z*0.937,0.033)
+        if d.simple {return}
+        for j in 0..3u64 {
+            let ink=if j==1 {0xe5d7bdu32} else if j==0 {0x603827} else {0x2d3031}
+            for k in 0..2u64 {
+                let dx=x*((j.to_f32()-1.0)*0.276+sign_at(k)*0.061)
+                d.box(mut w,3,dark(ink),dx,y*0.154,0.0,x*0.093,y*0.054,z*0.673,0.014)
+                d.form(mut w,SHELL,3,ink,dx,y*0.244,z*0.042,x*0.091,y*0.158,z*0.574)
+                d.form(mut w,SHELL,3,ink,dx,y*0.321,-z*0.149,x*0.095,y*0.262,z*0.373)
+            }
+        }
+    }
+}

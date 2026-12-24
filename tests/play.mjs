@@ -74,7 +74,7 @@ try{
     await pick('button[data-slide="-1"]').click()
     await pick('.hero-buttons [data-watch]').click()
     await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2)
-    assert.ok(await pick('video').evaluate(v=>v.duration>23&&v.videoWidth>=1080))
+    assert.ok(await pick('video').evaluate(v=>v.duration>=29.99&&v.videoWidth>=1080))
     await close()
     await pick('.hero-buttons [data-play]').click()
     await ready()
@@ -547,6 +547,7 @@ try{
   await run('The inside elevation previews both sides of a shared opening before renovation',async({page,pick,action,field,view,ready,shot,sheet})=>{
     await page.goto(url+'#play')
     await ready()
+    assert.ok(await page.evaluate(()=>!document.querySelector('.hero-art')&&!performance.getEntriesByType('resource').some(e=>e.name.includes('/art/hero.webp'))))
     await action('new')
     await pick('#modal [data-mode="1"]').click()
     await pick('[data-choose="home"]').selectOption('1')

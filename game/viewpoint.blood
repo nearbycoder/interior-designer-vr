@@ -2,9 +2,9 @@
 /// and navigation share the same analytic footprints, including arches.
 namespace maison
 
-fn Game.clear_viewpoint(g: Game,room: u32,x: f32,z: f32,plans: u32) -> bool {
-    if plans!=1 && g.plan.walkable(x,z,0.12)!=room+1 {return false}
-    if plans!=0 && g.start.walkable(x,z,0.12)!=room+1 {return false}
+fn Game.clear_viewpoint(g: Game,room: u32,x: f32,z: f32,plans: u32,radius: f32 = 0.12) -> bool {
+    if plans!=1 && g.plan.walkable(x,z,radius)!=room+1 {return false}
+    if plans!=0 && g.start.walkable(x,z,radius)!=room+1 {return false}
     true
 }
 
@@ -20,8 +20,9 @@ fn Game.tripod(g: Game,mut a: [f32]) -> u32 {
     }
     let x=a[0]
     let z=a[1]
+    let radius=clamp(a[3],0.12,0.37)
     a[3]=0.0
-    if g.clear_viewpoint(room,x,z,plans) {return 0}
+    if g.clear_viewpoint(room,x,z,plans,radius) {return 0}
     // Sample in concentric rings to preserve the intended camera composition.
     for ring in 1..=30u64 {
         let step=ring.to_f32()*0.164
@@ -30,7 +31,7 @@ fn Game.tripod(g: Game,mut a: [f32]) -> u32 {
             let angle=i.to_f32()*2.0*PI/n.to_f32()
             let nx=x+std.f32.cos(angle)*step
             let nz=z+std.f32.sin(angle)*step
-            if g.clear_viewpoint(room,nx,nz,plans) {
+            if g.clear_viewpoint(room,nx,nz,plans,radius) {
                 a[0]=nx
                 a[1]=nz
                 a[3]=step

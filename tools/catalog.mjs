@@ -45,7 +45,7 @@ ${palettes.join('\n')}
 if (!existsSync(file) || readFileSync(file,'utf8')!==output) writeFileSync(file,output)
 
 import { properties } from '../content/world.mjs'
-const wings=[], decorating=[]
+const wings=[], decorating=[],windows=[]
 for(const p of properties){
   assert.ok(p.room<roles.length && p.count>0 && p.count<=12 && p.value<=10000000)
   const blueprint=p.blueprint
@@ -58,14 +58,21 @@ for(const p of properties){
     assert(depth>=2&&depth<=18&&[1,3,4].includes(opening))
     wings.push('        '+(p.id*16+i+1)+' => Wing { parent: '+parent+', face: '+face+', use_id: '+use+', extent: '+depth.toFixed(2)+', opening: '+opening+' }')
   }
-  const rows=[]
-  for(const [side,finish,tint,trim=1] of blueprint.finishes||[]){
-    assert((side==='*'||side>=0&&side<6)&&finish>=0&&finish<finishes.length&&tint<=0xffffff&&trim<=3)
-    for(const k of side==='*'?[0,1,2,3]:[side]){
-      rows.push('            dress_face(mut r,'+k+','+finish+',0x'+tint.toString(16)+','+trim+')')
+  for(const [index,faces] of Object.entries({0:blueprint.finishes||[],...blueprint.roomFinishes})){
+    const rows=[]
+    assert(Number.isInteger(+index)&&+index>=0&&+index<p.count)
+    for(const [side,finish,tint,trim=1] of faces){
+      assert((side==='*'||Number.isInteger(side)&&side>=0&&side<6)&&finishes[finish]&&Number.isInteger(tint)&&tint>=0&&tint<=0xffffff&&Number.isInteger(trim)&&trim>=0&&trim<=3)
+      for(const k of side==='*'?[0,1,2,3]:[side]){
+        rows.push('            dress_face(mut r,'+k+','+finish+',0x'+tint.toString(16)+','+trim+')')
+      }
     }
+    if(rows.length)decorating.push('        '+(p.id*16+Number(index))+' => {\n'+rows.join('\n')+'\n        }')
   }
-  if(rows.length)decorating.push('        '+p.id+' => {\n'+rows.join('\n')+'\n        }')
+  for(const [index,side,profile] of blueprint.windows||[]){
+    assert(Number.isInteger(index)&&index>=0&&index<p.count&&[0,1,2,3].includes(side)&&[0,2,5].includes(profile))
+    windows.push('        '+(p.id*64+index*4+side)+' => '+profile)
+  }
 }
 const addresses=properties.map(p=>'        '+p.id+' => Address { w: '+p.w.toFixed(2)+', d: '+p.d.toFixed(2)+', count: '+p.count+', style: '+p.style+', use_id: '+p.room+', value: '+p.value+', commercial: '+p.commercial+', height: '+(p.blueprint?.height||0).toFixed(2)+', north: '+(p.blueprint?.north??0)+', east: '+(p.blueprint?.east??2)+' }')
 const worldFile='game/addresses.blood'
@@ -100,8 +107,15 @@ fn dress_face(mut r: Room, index: u64, finish: u32, color: u32, trim: u32) {
     r.sides[index].trim=trim
 }
 
-fn scene_finishes(mut r: Room, id: u32) {
-    match id {
+fn scene_window(id: u32, index: u32, side: u32) -> u32 {
+    match id*64+index*4+side {
+${windows.join('\n')}
+        _ => 99
+    }
+}
+
+fn scene_finishes(mut r: Room, id: u32, index: u32 = 0) {
+    match id*16+index {
 ${decorating.join('\n')}
         _ => {}
     }

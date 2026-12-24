@@ -247,12 +247,7 @@ export class Workspace {
     this.scene.viewKey=''
     const camera=this.camera
     if(mode==='walk'){
-      camera.room(this.viewRoom)
-      if(this.g.command('arrival')===0&&this.g.args[2]){
-        const [x,z]=this.g.args
-        const dx=camera.pos[0]-x,dz=camera.pos[2]-z
-        if(Math.hypot(dx,dz)>0.42)camera.face([x,camera.pos[1],z],[this.r.x,1.14,this.r.z],camera.fov)
-      }
+      camera.room(this.viewRoom,this.g,this.status.before)
     }else if(mode!=='plan')camera.model(mode==='house'?this.scope.rooms:[this.viewRoom],mode==='house')
     if(draw)this.draw()
   }

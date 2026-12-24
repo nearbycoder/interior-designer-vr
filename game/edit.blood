@@ -161,10 +161,10 @@ fn Plan.apply_finish(mut p: Plan, room: u64, a: [f32]) -> u32 {
     if any { 0 } else { UNCHANGED }
 }
 
-fn Plan.check_room(p: Plan, room: u32) -> u32 {
+fn Plan.check_room(p: Plan, room: u32, backing: bool = true) -> u32 {
     for v in p.pieces {
         if v.room != room { continue }
-        let code = p.valid(v)
+        let code = p.valid(v,backing)
         if code != 0 { return code }
     }
     0
@@ -289,7 +289,14 @@ fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
         if prop.y<0.001 && top>0.01 && moved[j] { return COLLISION }
         p.pieces[j]=prop
     }
-    p.check_room(v.room)
+    // Existing designs may predate mount checks. Only the changed objects need
+    // a new backing test. Their bounds are still tested against every item.
+    for j in 0..p.pieces.len() {
+        if j!=i && !moved[j] {continue}
+        let code=p.valid(p.pieces[j])
+        if code!=0 {return code}
+    }
+    0
 }
 
 fn transform(p: Plan, mut v: Piece, a: [f32]) {
@@ -364,7 +371,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                         p.pieces[j]=prop
                     }
                 }
-                let code=p.check_room(v.room)
+                let code=p.check_room(v.room,false)
                 if code!=0 { return code }
                 selected = 0
                 if v.original { hours = 1 }
