@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { finishes } from '../content/catalog.mjs'
 import { readFileSync } from 'node:fs'
 
 const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
@@ -24,6 +25,7 @@ async function headsetPage(page,spec,hands){
       if(this.canvas.width===1024&&this.canvas.height===720){
         if(args[1]===31||args[1]===512&&args[2]===145)window.labels=[]
         window.labels?.push(args[0])
+        window.interactionText?.push(args[0])
       }
       return old.apply(this,args)
     }
@@ -59,6 +61,7 @@ function driver(page,hands){
       await page.evaluate(([hands,t])=>hands?headset.hands.right.updatePinchValue(t):headset.controllers.right.updateButtonValue('trigger',t),[hands,value])
       await frames(page,hands?12:3)
     }
+    await page.evaluate(()=>{window.interactionText=[]})
     await press(1)
     await press(0)
     return page.evaluate(()=>window.labels.join('|'))
@@ -152,7 +155,12 @@ export async function emulation(run,url,fast){
     assert.match(await input(518,552),/Back to brief/)
     assert.match(await input(582,669),/Use roller/)
     await input(949,148)
-    assert.match(await input(162,517),/refinished/)
+    const finish=await page.evaluate(()=>window.labels[window.labels.indexOf('Finish')+1])
+    assert.ok(finishes.includes(finish))
+    await input(162,517)
+    // On a software renderer the toast can expire before the controller
+    // releases. Check the frames it actually appeared in and the saved wall.
+    assert.match(await page.evaluate(()=>window.interactionText.join('|')),/refinished/)
     assert.match(await input(113,675),/Client brief/)
     assert.match(await input(144,405),/Design review/)
     assert.match(await input(179,556),/Present/)
@@ -169,5 +177,6 @@ export async function emulation(run,url,fast){
     assert.equal(record.mode,0)
     assert.equal(record.complete,true)
     assert.equal(record.changes,1)
+    assert.equal(finishes[record.rooms[0].sides[0].finish],finish)
   },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
 }
