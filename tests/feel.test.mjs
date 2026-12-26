@@ -32,9 +32,23 @@ test('a carried piece never redraws the room, however far it goes',async()=>{
   let heard=[]
   assert.ok(redraws(p,40,()=>{if(p.out)heard.push(...sounds(p))})<=1,'one redraw puts it back')
   heard.push(...sounds(p))
-  assert.ok(heard.some(id=>id===73||id===abi.SND_DROP||id===4),'it lands with a sound')
+  const impacts=heard.filter(id=>[83,84,73,abi.SND_DROP].includes(id))
+  assert.equal(impacts.length,1,'a carried piece lands once')
+  assert.ok([83,84].includes(impacts[0]),'aided placement snaps into place')
   assert.ok(!p.where(ITEM.ghost).shown)
   assert.ok(Math.hypot(now().x-v.x,now().z-v.z)>.1)
+})
+test('free placement lands with a normal impact, never a snap',async()=>{
+  const p=await load(),{at,now,v}=pick(p)
+  p.g.command('comfort',10,30,1.4,0,0,0,0,0,0,0,1,0,1,0)
+  p.aim(1,at);p.set(1,{trigger:1});p.frame(4)
+  p.set(1,{yaw:p.hands[1].yaw+.12});p.frame(30)
+  p.set(1,{trigger:0})
+  const heard=[]
+  redraws(p,40,()=>heard.push(...sounds(p)))
+  assert.notEqual(now().x,v.x)
+  assert.equal(heard.filter(id=>id===73||id===abi.SND_DROP).length,1)
+  assert.ok(!heard.includes(83)&&!heard.includes(84))
 })
 test('a piece can be caught again while it falls',async()=>{
   const p=await load(),{at,now,v}=pick(p)

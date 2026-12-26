@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { finishes } from '../content/catalog.mjs'
 import { readFileSync } from 'node:fs'
 import { installPlayer } from './headset-player.mjs'
+import { monitorAudio, quietOutput } from './audio-player.mjs'
+import { lines, tools } from '../web/src/recordings.js'
 import { IN_HANDS, HAND_KIND, HAND_TRACKED, HAND_STICK_Y, HAND_CONTROLLER, TRACKED_AIM, TRACKED_GRIP } from '../host/abi.js'
 
 const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
@@ -104,6 +106,114 @@ async function syntheticFloor(page){
 const stereoSize={width:456,height:244}
 const desktopSize={width:1400,height:738}
 export async function emulation(run,url,fast){
+  await run('Audio follows headset focus, the tablet, the shutter and one real furniture landing',async({page,pick,ready,action,shot})=>{
+    await headsetPage(page,quest,false)
+    await monitorAudio(page)
+    await page.goto(url+'#play')
+    await ready()
+    await action('xr')
+    if(!fast)await page.setViewportSize(stereoSize)
+    await enter(page,pick,'vr',false,fast)
+    const input=driver(page,false)
+    await page.waitForFunction(()=>meter.decoded.finishing&&meter.peak>.005)
+    assert.match(await input(860,411),/Audio mix/)
+    assert.match(await input(857,574),/Mute all sound/)
+    assert.match(await input(468,220),/60%/)
+    // Use the looping lake for focus checks. A software headset can take
+    // longer than the entire opening piece to work through the tablet.
+    await input(306,407)
+    await page.waitForFunction(()=>meter.decoded.ambience)
+    await shot('xr-audio')
+    assert.match(await input(758,318),/Enable sound/)
+    await quietOutput(page)
+    await input(758,318)
+    await page.waitForFunction(()=>meter.peak>.005)
+    await input(778,566)
+    await input(866,328)
+    await page.waitForFunction(()=>meter.starts.some(s=>s.name==='finishing'))
+    assert.deepEqual(await page.evaluate(()=>meter.starts.filter(s=>s.name==='finishing').map(s=>[s.offset,s.length])),tools.shutter)
+    await input(266,676)
+    for(const [x,y,sound] of [[143,315,'finishing'],[584,45,'place'],[725,45,'place']]){
+      const start=await page.evaluate(()=>meter.starts.length)
+      await input(x,y)
+      assert.deepEqual(await page.evaluate(start=>meter.starts.slice(start).map(s=>s.name),start),[sound])
+    }
+    const visibility=state=>page.evaluate(state=>{
+      Object.defineProperty(session,'visibilityState',{value:state,configurable:true})
+      session.dispatchEvent(new Event('visibilitychange'))
+    },state)
+    await visibility('visible-blurred')
+    await quietOutput(page)
+    await visibility('visible')
+    await page.waitForFunction(()=>meter.peak>.005)
+    // Isolate a single 3.6 s window breeze. A bus that merely turns
+    // down and up again will leak the previous room into the new job.
+    await page.evaluate(()=>{
+      const m=document.querySelector('#game').session
+      // The dollhouse has no outdoor sounds of its own. Keep the channel
+      // live so a stale breeze is audible, without a new one from a window.
+      m.call(4)
+      m.setting('music',0)
+      m.setting('ambient',false)
+      m.setting('air',false)
+    })
+    await quietOutput(page)
+    await page.evaluate(()=>{
+      const m=document.querySelector('#game').session
+      m.setting('air',true)
+      m.a.sound.spatial.play(76,.55,1,0,0,-1)
+    })
+    await page.waitForFunction(()=>meter.peak>.001)
+    await page.evaluate(()=>document.querySelector('#game').session.setting('air',false))
+    await quietOutput(page)
+    await page.evaluate(()=>{
+      const m=document.querySelector('#game').session
+      m.setting('air',true)
+      m.a.sound.spatial.play(76,.55,1,0,0,-1)
+    })
+    await page.waitForFunction(()=>meter.peak>.001)
+    await page.evaluate(async()=>{
+      const m=document.querySelector('#game').session
+      await m.a.start({mode:1,property:0,variant:2,style:0})
+      m.call(4);m.call(2,0);m.call(25,0)
+    })
+    await quietOutput(page)
+    const landing=await page.evaluate(async()=>{
+      const m=document.querySelector('#game').session,{a}=m
+      player.rest();player.rest('left')
+      m.setting('air',false)
+      m.call(3)
+      a.op('buy',64,0,0);a.op('select',0)
+      await player.until(30);await player.aim([0,.45,0]);await player.press(1)
+      await player.aim([.65,.45,0])
+      const before=meter.starts.length
+      await player.press(0);await player.until(22)
+      return {x:a.plan.pieces[0].x,heard:meter.starts.slice(before)}
+    })
+    assert.ok(landing.x>.4)
+    assert.deepEqual(landing.heard.map(s=>s.name),['finishing'])
+    assert.ok(tools.snap.some(([at])=>at===landing.heard[0].offset))
+    const stopped=await page.evaluate(async()=>{
+      const m=document.querySelector('#game').session,{a}=m
+      a.sound.play('reveal')
+      const playing=a.sound.playing.has('reveal')
+      m.setting('sound',false)
+      return playing&&!a.sound.playing.has('reveal')
+    })
+    assert.ok(stopped)
+    await quietOutput(page)
+    await page.evaluate(()=>{
+      const m=document.querySelector('#game').session
+      m.setting('music',60)
+      m.setting('sound',true)
+    })
+    await page.waitForFunction(()=>meter.peak>.005)
+    await page.evaluate(()=>session.end())
+    await pick('#game:not([data-immersive])').waitFor()
+    await page.waitForFunction(()=>meter.starts.filter(s=>!s.ended&&s.name==='window-seat').length===1)
+    assert.equal(await page.evaluate(()=>meter.outputs),1)
+    assert.ok(await page.evaluate(()=>meter.peak<1))
+  },{viewport:desktopSize,deviceScaleFactor:fast?1:.25})
   await run('Stereo panoramic visits switch rooms and lighting with Quest input in IWER',async({page,pick,shot,close})=>{
     await headsetPage(page,quest,false)
     await page.goto(url)
@@ -399,6 +509,7 @@ export async function emulation(run,url,fast){
   for(const hands of [false,true]){
     await run('A client asks, comes back, reacts to the room and leaves three new jobs, with '+(hands?'bare hands':'controllers'),async({page,pick,ready,action,shot})=>{
       await headsetPage(page,hands?android:quest,hands)
+      await monitorAudio(page)
       await page.goto(url+'#play')
       await ready()
       await action('xr')
@@ -417,10 +528,13 @@ export async function emulation(run,url,fast){
       await scene(1)
       await page.waitForFunction(()=>window.cards.length>3)
       await page.evaluate(()=>player.until(60))
+      assert.ok(await page.evaluate(()=>meter.syllables>0&&!meter.starts.some(s=>s.name==='partner')))
       await shot('xr-hello'+tag)
       // Whoever would rather work than talk just starts.
       const slot=await page.evaluate(async()=>{const at=player.where(player.ITEM.hammer).at;await player.take(player.ITEM.hammer);return at})
       await scene(2)
+      await page.waitForFunction(()=>meter.starts.some(s=>s.name==='partner'))
+      assert.ok(await page.evaluate(()=>meter.starts.filter(s=>s.name==='partner').length===1))
       await page.evaluate(at=>player.stow(at),slot)
       assert.equal(await page.evaluate(()=>{const g=document.querySelector('#game').session.a.g;g.command('xr',22);return g.args[6]}),0,'the hammer goes back')
       if(fast){
@@ -452,6 +566,8 @@ export async function emulation(run,url,fast){
         assert.match(paint.tip,/Wet paint lifted/)
         assert.equal(paint.back,paint.wet)
         assert.equal(paint.edits,0)
+        const strokes=await page.evaluate(()=>meter.starts.filter(s=>s.name==='finishing').map(s=>s.offset))
+        assert.ok(strokes.some(offset=>tools.roller.some(([at])=>at===offset)))
       }
       const bought=await page.evaluate(()=>{
         const a=document.querySelector('#game').session.a,g=a.g
@@ -489,9 +605,13 @@ export async function emulation(run,url,fast){
       }
       assert.ok(heard.length>=3,heard.join('|'))
       await scene(6)
+      await page.waitForFunction(()=>meter.starts.some(s=>s.name==='partner'&&s.offset>=36),null,{timeout:fast?15000:300000})
       await page.evaluate(()=>player.until(80))
       await shot('xr-verdict'+tag)
       assert.match((await visit()).card,/out of 100/)
+      const review=await page.evaluate(()=>meter.starts.find(s=>s.name==='partner'&&s.offset>=36))
+      const line=review.offset===lines.delighted[0]?lines.delighted:lines.review
+      assert.ok((await visit()).card.includes(line[2]))
       const paid=await page.evaluate(()=>{const a=document.querySelector('#game').session.a;return {cash:a.firm.cash,tip:a.record.settlement.tip,done:a.plan.complete}})
       assert.equal(paid.done,true)
       assert.ok(paid.cash>job.cash)

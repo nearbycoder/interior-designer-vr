@@ -45,7 +45,8 @@ async function start(a,ar,lesson=false){
   const {renderer}=a.scene
   const {g}=a,x=g.x
   const alert=a.alert
-  const foley=new Foley(a.prefs)
+  a.sound.unlock()
+  const foley=new Foley(a.prefs,a.sound)
   foley.open()
   let xr,ended=false,issue
   const leave=()=>{
@@ -70,15 +71,18 @@ async function start(a,ar,lesson=false){
     a.scene.grid=a.prefs.grid&&!a.status.before
     a.scene.guides=!a.status.before
     a.tool='select'
-    a.sound.update(a.active)
+    a.sound.headset(null)
     delete $('#game').dataset.immersive
     delete $('#game').session
     if(a.active)a.setView(a.view)
     if(issue)a.alert(issue.message,'error')
   }
   try{
-    xr=await openSession({mode:ar?'immersive-ar':'immersive-vr',wants:x.wants,renderer,targetHz:90,onEnd:leave,onVisibility:visible=>{a.sound.update(visible&&a.active);foley.hush(!visible)}})
+    xr=await openSession({mode:ar?'immersive-ar':'immersive-vr',wants:x.wants,renderer,targetHz:90,onEnd:leave,onVisibility:visible=>{
+      if(!ended)a.sound.headset(visible)
+    }})
     if(ended||!a.active){await xr.end();return}
+    a.sound.headset(xr.visible)
     const {session,space}=xr
     const input=createXRInput(session,space,xr)
     const quality=createQuality(xr,renderer)
@@ -118,6 +122,7 @@ async function start(a,ar,lesson=false){
             menu.shutter=false
             try{
               const image=copyView(renderer,x,a.scene.canvas,{size:1920,shape:1.5})
+              a.sound.play('shutter')
               image.convertToBlob({type:'image/jpeg',quality:0.95}).then(blob=>savePicture(a,blob,'headset')).then(()=>menu.notice('Photo in library','ok')).catch(()=>menu.notice('No photo saved','error'))
             }catch{menu.notice('Use the headset capture shortcut','error')}
             finally{g.command('xr',15,0)}

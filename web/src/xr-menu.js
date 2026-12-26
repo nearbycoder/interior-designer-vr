@@ -15,7 +15,8 @@ import { openOpening, closeOpening, installOpening, prepareOpening, updateOpenin
 import { directions, spacing, references, allowed, align } from './spacing.js'
 import {tryScheme,changeScheme,closeScheme,openScheme,applyScheme,sources,channels,schemeSamples,groups} from './scheme.js'
 import { Signs } from './signs.js'
-import { Visits } from './visit.js'
+import { SCENE, Visits } from './visit.js'
+import { audioPrefs } from './recordings.js'
 import { ImmersiveWorkshop, workshopPanel } from './xr-workshop.js'
 
 const wine='#812842',ink='#322920',paper='#fffaf1',sand='#ece4d8',gold='#edc895',grey='#706257'
@@ -105,12 +106,29 @@ export class XRMenu {
     if(!this.visible)this.a.g.command('xr',23,1)
     this.refresh()
   }
+  partner(text){
+    if(this.visits.scene===SCENE.verdict&&this.visits.result){
+      this.visits.result.comment=text
+      this.urgent=true
+    }else if(text){
+      if(this.tip&&this.error)return
+      const key=this.a.sound.line?.key
+      if((key==='detail'||key==='list')&&this.visits.met){
+        const left=this.visits.met.filter(v=>!v).length
+        text+=left?' '+left+(left===1?' wish':' wishes')+' to go.':' Ring the bell!'
+      }
+      this.notice(text,'ok')
+      this.partnerTip=this.tip
+      this.expires=performance.now()+5000
+    }else if(this.tip===this.partnerTip)this.expires=0
+  }
   beginWorkshop(installed=false){
     closeRun(this.a)
     this.bench=new ImmersiveWorkshop(this.a,installed)
     this.go('workshop')
   }
   go(page){
+    if(this.page==='review'&&page!=='review')this.a.sound.stopSpeech()
     if(['spacing','relative'].includes(page)!==['spacing','relative'].includes(this.page))this.a.g.command('guidelines',+['spacing','relative'].includes(page))
     if(!page.startsWith('scheme'))closeScheme(this.a)
     if(page!=='mood'&&this.mood){this.mood.close();this.mood=null}
@@ -175,9 +193,12 @@ export class XRMenu {
       if(event===1){
         const hit=this.targets.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
         if(hit){
-          a.sound.play('select')
+          const click=this.page!=='audio',before=a.sound.feedback
           this.tip=''
           try{Promise.resolve(hit.hit?hit.hit(x,y):hit.fn()).catch(e=>this.notice(e.message,'error'))}catch(e){this.notice(e.message,'error')}
+          // Only plain navigation needs a click. The edit may already
+          // have played a snap, or the camera may be about to fire.
+          if(click&&!this.shutter&&a.sound.feedback===before)a.sound.play('select')
           this.refresh()
         }
       }else{
@@ -204,7 +225,7 @@ export class XRMenu {
         }
         const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening',24:'undo',25:'redo'}[event]
         if(edit){
-          if(!result)a.sync(edit)
+          if(!result)a.sync(edit,true)
           else a.read()
           if(this.tool===4&&!result)this.tool=0
           if(event===18&&!result)this.go('inspect')
@@ -360,7 +381,12 @@ export class XRMenu {
       this.row(640,nav.map(([id,label])=>[label,()=>this.go(id),id===this.page,!a.editable&&['catalog','surface','build'].includes(id)]),68)
       if(this.tip){
         this.box(12,8,493,76,this.error?'#8d2540':'#476249')
-        this.text(this.tip,258,45,24,'white','center',464)
+        const rows=this.signs.lines(this.tip,22,448,'Manrope, sans-serif',600)
+        if(rows.length<2)this.text(this.tip,258,45,24,'white','center',464)
+        else{
+          this.text(rows[0],258,31,22,'white','center',464)
+          this.text(rows.slice(1).join(' '),258,60,22,'white','center',464)
+        }
       }
     }
     a.scene.renderer.setTexture(2,this.canvas)
@@ -821,7 +847,9 @@ export class XRMenu {
     this.text(fee+'    ·    +'+r.rep+' reputation'+(r.award?'    ·    '+awards[r.award]:''),32,458,27,wine)
     if(p.complete)this.row(521,[[a.status.before?'After':'Before',()=>a.op('before',+!a.status.before)],['Portfolio',()=>this.go('projects')],['Next job',()=>this.go('modes'),true]])
     else this.row(522,[['Keep editing',()=>this.go('brief')],...(flip?[['Cancel deal',()=>this.confirm('Cancel the purchase?','Recover 95% of your deposit.','Cancel deal',()=>{if(a.withdraw())this.go('firm')})]]:[]),
-      [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{if(a.portfolio())this.go('review')},!flip&&!this.ar&&p.changes?['Invite '+c.name.split(' ')[0]+' in',()=>this.visits.present()]:null),true,!a.editable]])
+      [flip?'Sell home':'Present',()=>this.confirm(flip?'Sell this home?':'Present this design?','The finished design will be saved to your portfolio. You can continue to edit a copy in Creative.',flip?'Sell home':'Present',()=>{
+        if(a.portfolio()){this.go('review');if(!flip)a.sound.review(a.report)}
+      },!flip&&!this.ar&&p.changes?['Invite '+c.name.split(' ')[0]+' in',()=>this.visits.present()]:null),true,!a.editable]])
   }
   page_firm(){
     const {a}=this,f=a.firm
@@ -928,7 +956,7 @@ export class XRMenu {
   setting(key,value){
     const {a}=this
     a.prefs[key]=value
-    if(key==='sound'||key==='ambient')a.sound.update()
+    if(audioPrefs.includes(key))a.sound.update()
     this.preferences()
     if(key==='xrScale')this.call(9)
     a.savePrefs()
@@ -944,6 +972,19 @@ export class XRMenu {
     this.pair(375,['Tablet size',Math.round(p.xrScale*100)+'%',k=>this.setting('xrScale',range(p.xrScale,k,0.05,0.75,1.3))],['View while walking',p.edges?'Soft edges':'Full',()=>this.setting('edges',!p.edges)])
     this.row(466,[['Auto height',()=>this.setting('eye',0),!p.eye],['Align edges',()=>this.setting('align',!p.align),p.align],['Sounds',()=>this.setting('sound',!p.sound),p.sound],['Atmosphere',()=>this.setting('air',!p.air),!!p.air],['Quick paint',()=>this.setting('quickPaint',!p.quickPaint),!!p.quickPaint]],66)
     this.text(Math.round(quality.fps)+' FPS    ·    '+(this.xr.refreshHz?Math.round(this.xr.refreshHz)+' Hz':'Auto refresh')+'    ·    '+Math.round(quality.scale*100)+'% resolution',33,560,26,wine)
+    this.button(740,542,252,68,'Audio mix',()=>this.go('audio'))
+  }
+  page_audio(){
+    const p=this.a.prefs
+    const volume=(key,title)=>[title,p[key]?p[key]+'%':'Muted',k=>this.setting(key,range(p[key],k,5,0,100))]
+    const toggle=(key,title)=>[title,()=>this.setting(key,!p[key]),p[key]]
+    this.text('Audio mix',32,141,38,wine)
+    this.pair(180,volume('music','Music'),volume('voice','Voices'))
+    this.step(32,276,474,...volume('effects','Effects'))
+    this.button(518,276,474,82,p.sound?'Mute all sound':'Enable sound',()=>this.setting('sound',!p.sound),p.sound)
+    this.row(373,[toggle('ambient','Ambient soundscape'),toggle('air','Headset atmosphere')])
+    this.text('Client and studio partner captions stay on.',32,494,28,grey)
+    this.row(532,[['Back to comfort',()=>this.go('comfort')],['Studio',()=>this.go('home')]])
   }
   page_mixed(){
     const {a}=this

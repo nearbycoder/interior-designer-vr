@@ -161,9 +161,9 @@ export function photos(a) {
   async function take(direct){
     const size=+$('#photo-size',el).value
     const data=capture(a,{...opts(),size,type:size>3000?'image/png':photoFormat,quality:0.968})
+    a.sound.play('shutter')
     const picture=await saveStill(a,data)
     if(direct)download(picture.blob,filename(picture))
-    a.sound.play('select')
     a.alert('Saved to the photo library','ok')
   }
   $('[data-take]',el).onclick=()=>take(false)
@@ -227,6 +227,14 @@ export async function reveal(a,finished=false){
   const el=modal(comparePlot(before,after)+'<div class="compare-copy">'+result+'<div class="actions"><button class="btn secondary" data-download>'+icon('download')+'Comparison</button><button class="btn secondary" data-tour>'+icon('circle-play')+'Tour</button><button class="btn wine" data-share>'+icon('share-2')+'Share design</button>'+(finished?'<button class="btn secondary" data-next>'+icon('arrow-right')+'Next client</button>':'')+'</div></div>','compare-modal')
   const input=$('input',el)
   const plot=$('.compare-plot',el)
+  if(finished&&plan.budget&&!flip){
+    const caption=document.createElement('p')
+    caption.className='partner-note'
+    caption.setAttribute('role','status')
+    plot.after(caption)
+    a.sound.review(r)
+    el.session.signal.addEventListener('abort',()=>a.sound.stopSpeech(),{once:true})
+  }
   const show=n=>{input.value=n;plot.style.setProperty('--blend',n/10+'%')}
   input.oninput=()=>show(+input.value)
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){

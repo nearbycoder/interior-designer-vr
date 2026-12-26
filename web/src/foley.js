@@ -1,4 +1,4 @@
-// Tool sounds, made on the spot so nothing has to load before the first hammer blow.
+// Spatial sounds and fallbacks, made on the spot so nothing has to load before the first hammer blow.
 // Positions arrive relative to the player's head, so the listener never moves.
 const make={
   // click, grab, drop
@@ -40,8 +40,11 @@ const trim={1:2.4,3:1.9,5:.9,11:3.6,64:6,70:4.2,69:2,72:4.4,75:2.2,76:1.4,77:1.3
 // Things that happen over and over never sound twice the same.
 const loose=new Set([1,3,4,5,64,70,71,72,73,79,81])
 export class Foley {
-  constructor(prefs){
+  constructor(prefs,mix=null){
     this.prefs=prefs
+    this.mix=mix
+    this.sources=new Map()
+    if(mix)mix.spatial=this
     this.context=null
   }
   /** How much the room answers: a model on a table and a real room do not. */
@@ -49,8 +52,10 @@ export class Foley {
   /** Browsers only start audio from a click, so this runs with the Enter button. */
   open(){
     try{
-      const c=this.context??=new AudioContext({latencyHint:'interactive'})
-      c.resume?.()
+      // The film recorder supplies its own offline context.
+      const c=this.context??=this.mix?this.mix.context:new AudioContext({latencyHint:'interactive'})
+      if(!c)return
+      if(!this.mix)c.resume?.()
       if(!this.hiss){
         this.hiss=c.createBuffer(1,c.sampleRate,c.sampleRate)
         const data=this.hiss.getChannelData(0)
@@ -71,16 +76,48 @@ export class Foley {
         // Everything meets in one limiter, so a wall coming down is loud and never crackles.
         this.limit=new DynamicsCompressorNode(c,{threshold:-8,knee:5,ratio:16,attack:.002,release:.14})
         this.bus=new GainNode(c,{gain:.6})
-        this.limit.connect(this.bus).connect(c.destination)
+        this.limit.connect(this.bus).connect(this.mix?.channels.effects||c.destination)
+        if(this.mix){
+          this.voice=new GainNode(c,{gain:.6})
+          this.voice.connect(this.mix.channels.voice)
+        }
         this.air=new GainNode(c,{gain:1})
         this.air.connect(this.limit)
         this.echo.connect(this.wet).connect(this.limit)
       }
     }catch{this.context=null}
   }
-  /** Silent while the headset is off or its own menu is open. */
-  hush(quiet){const c=this.context;(quiet?c?.suspend?.():c?.resume?.())?.catch?.(()=>{})}
-  close(){this.context?.close?.().catch(()=>{});this.context=null;this.hiss=null}
+  close(){
+    this.cancel(true)
+    this.bus?.disconnect()
+    this.voice?.disconnect()
+    if(this.mix)this.mix.spatial=null
+    else this.context?.close?.().catch(()=>{})
+    this.context=null
+    this.hiss=null
+  }
+  finish(source,end){
+    source.stop(end+.02)
+    if(!this.mix)return
+    this.sources.set(source,this.event)
+    source.onended=()=>this.sources.delete(source)
+  }
+  enabled(id){
+    if(id===78)return this.prefs.voice
+    return this.prefs.effects&&(id<74||id>77||this.prefs.air)
+  }
+  // A breeze lasts several seconds. Muting a bus alone lets the old
+  // room come back when a player resumes or quickly switches projects.
+  cancel(all=false){
+    if(!this.sources.size)return
+    const c=this.context,t=c.currentTime
+    for(const [source,{id,volume}] of this.sources){
+      if(!all&&this.mix.audible&&this.enabled(id))continue
+      volume.gain.setTargetAtTime(0,t,.005)
+      source.stop(c.state==='running'?t+.03:t)
+      this.sources.delete(source)
+    }
+  }
   envelope(at,length,gain){
     const g=this.context.createGain()
     g.gain.setValueAtTime(0.0001,at)
@@ -98,7 +135,7 @@ export class Foley {
     g.gain.linearRampToValueAtTime(gain,at+length*.42)
     g.gain.linearRampToValueAtTime(0.0001,at+length)
     s.connect(f).connect(g).connect(this.out)
-    s.start(at,Math.random()*.7);s.stop(at+length+.02)
+    s.start(at,Math.random()*.7);this.finish(s,at+length)
   }
   tone(at,from,to,length,gain,type='sine'){
     const o=this.context.createOscillator()
@@ -106,7 +143,7 @@ export class Foley {
     o.frequency.setValueAtTime(from*this.pitch,at)
     o.frequency.exponentialRampToValueAtTime(to*this.pitch,at+length)
     o.connect(this.envelope(at,length,gain))
-    o.start(at);o.stop(at+length+.02)
+    o.start(at);this.finish(o,at+length)
   }
   /** A hummed vowel: a soft buzz through two resonances of the mouth. */
   vowel(at,length,from,to,formants,gain){
@@ -124,7 +161,7 @@ export class Foley {
       o.connect(f).connect(part).connect(g)
     })
     g.connect(this.out)
-    o.start(at);o.stop(at+length+.02)
+    o.start(at);this.finish(o,at+length)
   }
   noise(at,length,frequency,q,gain,sweep=frequency){
     const c=this.context,s=c.createBufferSource(),f=c.createBiquadFilter()
@@ -133,26 +170,46 @@ export class Foley {
     f.frequency.setValueAtTime(frequency*this.pitch,at)
     f.frequency.exponentialRampToValueAtTime(sweep*this.pitch,at+length)
     s.connect(f).connect(this.envelope(at,length,gain))
-    s.start(at,Math.random()*.7);s.stop(at+length+.02)
+    s.start(at,Math.random()*.7);this.finish(s,at+length)
   }
   play(id,gain,pitch,x,y,z){
+    // Fitted pieces keep their light or heavy impact if the recording
+    // isn't ready, including when rendering the film offline.
+    const fitted=id===83||id===84
+    if(fitted)id=id===83?4:73
+    if(this.mix){
+      if(!this.mix.audible||!this.enabled(id))return
+      // A long swipe reports several patches per roller pass. Avoid
+      // building another HRTF panner for a sound that's still playing.
+      if(id===64&&this.mix.playing.has('roller'))return
+      if(!this.context)this.open()
+    }
     const c=this.context
     if(!c||!this.prefs.sound||!make[id]||id>=74&&id<=77&&this.prefs.air===false)return
     const volume=c.createGain()
     volume.gain.value=Math.min(1,gain)*.62*(trim[id]??1)
-    const outside=id>=74&&id<=77,to=outside?this.air:this.limit
+    const outside=id>=74&&id<=77,client=id===78&&this.mix
+    const to=client?this.voice:outside?this.air:this.limit
     if(id===78){
       // The garden steps back while someone is talking.
       const g=this.air.gain,t=c.currentTime
       g.cancelScheduledValues(t);g.setTargetAtTime(.35,t,.08);g.setTargetAtTime(1,t+.9,.7)
     }
-    if(Number.isFinite(x+y+z)){
+    if(typeof PannerNode!=='undefined'&&Number.isFinite(x+y+z)){
       const p=new PannerNode(c,{panningModel:'HRTF',distanceModel:'inverse',refDistance:.8,rolloffFactor:.7,positionX:x,positionY:y,positionZ:z})
       volume.connect(p).connect(to)
     }else volume.connect(to)
-    if(!outside)volume.connect(this.echo)
+    if(!outside&&!client)volume.connect(this.echo)
     this.out=volume
     this.pitch=(pitch||1)*(loose.has(id)?.96+.08*Math.random():1)
+    if(this.mix){
+      if(id===64&&this.mix.play('roller',volume,this.pitch))return
+      if(fitted&&this.mix.play('snap',volume,this.pitch)){
+        volume.gain.value*=2.6
+        return
+      }
+      this.event={id,volume}
+    }
     make[id](this,c.currentTime+.002)
   }
 }

@@ -91,7 +91,19 @@ These textures were made with OpenAI ImageGen. The WebP files are the runtime ma
 
 ## Sound
 
-OpenAI Sound generated the environment and object sounds. They were encoded to MP3 for the browser. There is no musical score. Sound controls and ambience are separate.
+OpenAI Sound generated the original instrumental, studio partner, environment and object sounds. The browser uses eight MP3s. [Recording cues and captions](../web/src/recordings.js) give the start and length of each cut in seconds. [Spatial Foley](../web/src/foley.js) still synthesizes the visiting clients’ distinctive voices, footfalls, hammer, bell and room reflections.
+
+### [Window Seat](../web/assets/audio/window-seat.mp3)
+
+The 49.5-second stereo opening cue pairs felt piano with soft plucked bass and brushes. It plays once when you start or open a project. The accompaniment dips under the studio partner and client visits. The last chord fades into the sounds of the room.
+
+### [Studio partner](../web/assets/audio/partner.mp3)
+
+One adult catalog voice performs ten original lines. Six introduce the work, including specific suggestions for toys, dining chairs, side tables, bedside lighting and desk lighting. Two recognize a completed wish or shopping list. The last two respond to the final design. The studio partner waits until the visiting client has finished speaking.
+
+### [Finishing touches](../web/assets/audio/finishing.mp3)
+
+This short bank holds two textured roller passes, two wooden furniture snaps and one camera shutter. The room places the first two sounds at the tool or furniture. A photograph clicks once when captured. The camera preview, automatic project covers and comparison pictures stay quiet.
 
 ### [ambience.mp3](../web/assets/audio/ambience.mp3)
 

@@ -5,6 +5,7 @@ import { serve } from '../tools/serve.mjs'
 import { launch, errorsIn } from '../tools/browser.mjs'
 import { decodeDesign } from '../web/src/storage.js'
 import { emulation } from './webxr.mjs'
+import { audioChecks } from './audio-player.mjs'
 
 const production=process.env.SITE
 const {server,url}=production?{url:production}:await serve()
@@ -59,6 +60,7 @@ async function run(name,fn,opts={}){
 }
 try{
   if(!process.argv.includes("--xr")){
+  await audioChecks(run,url)
   await run('The website, interactive editorial reveal and trailer lead to a live 3D studio',async({page,pick,ready,shot,close,action})=>{
     await page.goto(url)
     await page.evaluate(()=>document.fonts.ready)

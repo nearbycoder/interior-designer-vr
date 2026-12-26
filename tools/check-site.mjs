@@ -4,6 +4,7 @@ import {readFileSync,statSync,readdirSync} from 'node:fs'
 import {join,posix} from 'node:path'
 import {families,styles,forms} from '../content/catalog.mjs'
 import {properties,projects} from '../content/world.mjs'
+import {tracks} from '../web/src/recordings.js'
 
 const check=(name,min=0)=>assert.ok(statSync('dist/'+name).size>min,name+' is empty')
 const html=readFileSync('dist/index.html','utf8')
@@ -48,7 +49,11 @@ for(let i=0;i<properties[5].count;i++)for(const v of ['day','dusk','before']){
   assert.equal(data.readUInt32BE(0),0xffd8ffe1)
   assert.ok(data.subarray(0,1100).includes('GPano:ProjectionType="equirectangular"'))
 }
-for(const track of ['paint','place','select','ambience','reveal'])check('assets/audio/'+track+'.mp3',1000)
+const recordings=tracks.map(name=>name+'.mp3').sort()
+assert.deepEqual(readdirSync('dist/assets/audio').sort(),recordings,'Only the game-ready recordings belong in the audio folder')
+for(const file of recordings)check('assets/audio/'+file,1000)
+const added=['window-seat','partner','finishing'].reduce((n,name)=>n+files['assets/audio/'+name+'.mp3'].size,0)
+assert.ok(added<=1024*1024,'The score, speech and tool banks should fit in 1 MiB')
 for(const size of ['','-mobile'])check('assets/film/rooms'+size+'.mp4',500000)
 function webpSize(path){
   const bytes=readFileSync('dist/'+path)

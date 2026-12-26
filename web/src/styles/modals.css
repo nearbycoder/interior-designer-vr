@@ -234,6 +234,7 @@ dialog.folders-modal{width:min(980px,95vw);padding:34px 36px 38px;box-sizing:bor
 @media(max-width:700px){.folders{grid-template-columns:1fr}.folder span{font-size:13px}}
 .compare-modal:has(.said) .compare-plot{aspect-ratio:2.15}
 .compare-modal:has(.said) .compare-copy{padding-bottom:0}
+.compare-modal .partner-note{margin:0;padding:10px 16px;min-height:41px;line-height:1.45;background:#f0e5d6;color:var(--wine);font-weight:650;font-size:14px;text-align:center}
 .compare-modal:has(.said) .verdict{align-items:flex-start}
 .compare-modal:has(.said) .actions{position:sticky;bottom:0;margin:0 -33px;padding:14px 33px 20px;background:linear-gradient(#0000,var(--paper,#faf6ee) 22%)}
 @media(max-width:700px){dialog.folders-modal{padding:26px 20px}.compare-modal:has(.said) .verdict{display:block}.compare-modal:has(.said) .summary-score{width:auto;margin-top:18px}}

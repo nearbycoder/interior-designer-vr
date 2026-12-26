@@ -140,7 +140,7 @@ export class Signs {
     })
     if(scene===SCENE.verdict&&visits.result){
       const r=visits.result,next=r.before<45?45:175,goal=Math.max(next,1)
-      return this.part('card',['verdict',r.score,r.fee,r.after,id,loaded].join(),0,0,1024,420,c=>{
+      return this.part('card',['verdict',r.score,r.fee,r.after,id,loaded,r.comment].join(),0,0,1024,420,c=>{
         this.plate(6,6,1012,408,34,paper,'#d8bd92')
         this.portrait(id,146,150,96)
         this.text(name,146,282,28,wine,250,{align:'center',weight:750})
@@ -152,6 +152,7 @@ export class Signs {
           this.text(k,512,84+i*50,32,grey,330)
           this.text(v,976,84+i*50,34,ink,200,{align:'right',weight:750})
         })
+        if(r.comment)this.text('Studio partner · '+r.comment,290,286,30,wine,680,{weight:650})
         if(r.rep||r.after<175){
           const top=r.after>=175&&a.firm.studio?'Every collection is open to you':r.after>=goal?'New furniture unlocked!':goal-r.after+' reputation to the next level'
           this.text(top,44,340,31,r.after>=goal?'#476249':grey,700,{weight:700})

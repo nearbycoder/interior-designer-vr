@@ -11,7 +11,7 @@ import { mount } from './magazine.js'
 import { $, closeModal, toast, modal, escape, icon } from './ui.js'
 
 let app,opening=false
-async function launch(options={}){
+async function launch(options={},gesture=false){
   if(opening)return
   opening=true
   closeModal()
@@ -22,7 +22,7 @@ async function launch(options={}){
     $('#magazine').hidden=true
     $('#game').hidden=false
     document.body.classList.add('playing')
-    await app.open(options)
+    await app.open(options,gesture)
     if(!location.hash.startsWith('#play')) history.pushState({studio:true},'','#play')
     document.title='Studio · Interior Designer VR'
   }catch(error) {
@@ -36,7 +36,7 @@ async function launch(options={}){
   }
 }
 function ensureMagazine(){
-  if(!$('#magazine').firstElementChild)mount(launch)
+  if(!$('#magazine').firstElementChild)mount(options=>launch(options,navigator.userActivation?.isActive))
 }
 function showSite(){
   ensureMagazine()

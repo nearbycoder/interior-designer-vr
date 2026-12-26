@@ -158,7 +158,7 @@ test('tablet edits update the bell immediately and distinguish the personal requ
   const {g}=await room(t,0)
   assert.equal(g.command('begin',0,0,227,0,0,99),0)
   const said=[]
-  const a=Object.assign(Object.create(Workspace.prototype),{g,sound:{play(){}},save(){},draw(){},xr:{}})
+  const a=Object.assign(Object.create(Workspace.prototype),{g,sound:{play(){},progress(){}},save(){},draw(){},xr:{}})
   a.read()
   const v=a.xr.visits=new Visits({a,notice:s=>said.push(s)})
   v.open(false)

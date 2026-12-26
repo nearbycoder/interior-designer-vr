@@ -109,6 +109,15 @@ fn Game.catch_lift(g: Game,from: math.Vec3,dir: math.Vec3) -> f32 {
     if near>far {999.0} else {near*scale}
 }
 
+// Only furniture landing with placement aids should click into place.
+// The tray and demolition tools also use the normal drop and thud sounds.
+const SND_FIT: u32 = 83
+const SND_FIT_HEAVY: u32 = 84
+fn Headset.landing(h: Headset,heavy: bool) -> u32 {
+    if h.snap>0.0 || h.align {return if heavy {SND_FIT_HEAVY} else {SND_FIT}}
+    if heavy {SND_THUD} else {bxr.abi.SND_DROP}
+}
+
 /// Lets go. The piece falls where it was let go, or glides home if it cannot stand there.
 fn Game.release(mut g: Game,returning: bool,home: Piece) {
     if g.xr.lift.id==0 {return}
@@ -182,7 +191,7 @@ fn Game.float(mut g: Game,mut w: bxr.World,dt: f32) {
         if !s.returning {
             let v=s.held
             let hard=!(g.plan.rooms[v.room.to_u64()].sides[4].finish is 1 | 2 | 11 | 30)
-            g.xr.sound(mut w,if s.mass>0.22 {SND_THUD} else {bxr.abi.SND_DROP},s.pose.pos,0.45+0.5*s.mass,(if hard {1.12f32} else {0.86})-0.3*s.mass)
+            g.xr.sound(mut w,g.xr.landing(s.mass>0.22),s.pose.pos,0.45+0.5*s.mass,(if hard {1.12f32} else {0.86})-0.3*s.mass)
             w.haptic(s.hand.to_u32(),0.35+0.6*s.mass,30.0+50.0*s.mass)
         }
         g.unlift()

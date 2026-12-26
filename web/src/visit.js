@@ -4,6 +4,7 @@ import { visits, praise, wallLines, paperLines, floorLines, kept, restored, gone
 import { newSeed } from './storage.js'
 import { SURFACE, facts, canStart } from './workspace.js'
 import { requestHint } from './advice.js'
+import { briefLine, reviewLine } from './recordings.js'
 
 // The poses in figure.blood.
 export const POSE=Object.freeze({still:0,wave:1,cover:2,gasp:3,clap:4,point:5,think:6,heart:7,cheer:8,explain:9,shrug:10})
@@ -134,6 +135,7 @@ export class Visits {
   }
   play(scene,stars=0){
     if(this.a.g.command('xr',27,scene,this.lines.length,this.a.plan.client,stars))return false
+    this.a.sound?.dialogue?.(scene===SCENE.hello||scene===SCENE.before)
     if(scene===SCENE.before||scene===SCENE.offers){
       this.menu.tip=''
       this.menu.tool=0
@@ -180,7 +182,14 @@ export class Visits {
     this.menu.notice(left?(need?categories[tag]:'Personal touch')+' done. '+left+(left>1?' wishes':' wish')+' to go.':'That’s everything on the list. Ring the bell!','ok')
   }
   /** The seconds left to ring again pass with the game, so a stutter or a pause never spends them. */
-  pass(dt){if(this.asked>0)this.asked-=dt}
+  pass(dt){
+    if(this.asked>0)this.asked-=dt
+    // Count the stars and fanfare in simulation time, including slow frames.
+    if(this.scene===SCENE.verdict&&this.reviewIn>0){
+      this.reviewIn-=dt
+      if(this.reviewIn<=0)this.a.sound.say(reviewLine(this.a.report))
+    }
+  }
   /** The bell, a folder, or the plaque under the folders. */
   answer(choice){
     if(choice===4){this.scene=0;return}
@@ -218,8 +227,21 @@ export class Visits {
   /** The simulation reached a scene or a line. */
   reach(scene,line){
     const {a}=this
+    const previous=this.scene
     this.scene=scene
     this.line=line
+    if(scene!==previous){
+      if(scene===SCENE.work){
+        a.sound?.dialogue?.(false)
+        if(previous===SCENE.hello&&!a.plan.changes)a.sound?.say?.(briefLine(a.plan))
+      }
+      if(scene===SCENE.verdict){
+        // Let the client finish speaking and the stars ring out first.
+        a.sound?.dialogue?.(false)
+        this.reviewIn=starsFor(a.report.score)>=4?3.55:2.4
+      }
+      if(scene===SCENE.offers)a.sound?.dialogue?.(false)
+    }
     if(scene===SCENE.cover){
       // The curtain is down: the job is finished, and what they say depends on what they will see.
       const firm={...a.firm},r=a.report,dear=this.dear

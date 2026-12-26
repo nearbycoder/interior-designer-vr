@@ -174,7 +174,11 @@ The edges of the view darken a little while it slides, which helps against motio
 
 ### Sound and atmosphere
 
-Footsteps, tools and furniture echo a little in a room, less in the dollhouse, and not at all in mixed reality. With **Comfort → Atmosphere** on, birds sing outside your windows by day, crickets take over at night and a lit fire crackles. Turn it off for silence between actions.
+Use **Comfort → Audio mix** on the tablet or **Studio menu → Settings → Audio** on a screen. Turn all sound off or adjust **Music**, **Voices** and **Effects** separately. Set a level to zero to mute it. Client and studio partner captions stay on. Your mix is saved in this browser.
+
+The first gesture unlocks sound. *Window Seat* plays once as you settle into a project. The studio partner introduces a new commission, recognizes the first completed personal request or shopping list and comments on the finished room. In VR, listen after the client leaves you to work and again after the stars appear. The music pauses when you leave the studio or open the headset’s system menu.
+
+Footsteps, tools and furniture echo a little in a room, less in the dollhouse, and not at all in mixed reality. With **Headset atmosphere** on, birds sing outside your windows by day, crickets take over at night and a lit fire crackles. **Ambient soundscape** adds a separate lakeside recording on any device.
 
 ### Mixed reality
 

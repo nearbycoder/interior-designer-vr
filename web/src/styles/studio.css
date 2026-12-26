@@ -1,5 +1,8 @@
 #game{position:fixed;inset:0;background:#d9cfc1;--bar:72px;--pad:18px;--dock-size:68px;--drawer:350px;--side:0px;--bottom:0px;--ui:#fffdf9;--frost:#fffdf9f5;--ink:#2c2521;--edge:1px solid #241a111c;--shadow:0 8px 32px #291d101c,0 2px 8px #2718100c;--glass:rgba(34,27,23,.76);color:var(--ink);font-size:14px;overflow:hidden;user-select:none;touch-action:none}
 #game.drawer-on{--side:calc(var(--drawer) + var(--pad))}
+#partner{position:absolute;z-index:9;left:calc((100% + var(--side))/2);bottom:calc(var(--bottom) + var(--dock-size) + var(--pad) + 18px);transform:translateX(-50%);pointer-events:none;width:max-content;max-width:calc(100% - var(--side) - 36px);padding:10px 18px 12px;border-radius:14px;background:#281e1af2;color:var(--ui);font-size:15px;line-height:1.45;text-align:center;box-shadow:var(--shadow)}
+#partner b{display:block;letter-spacing:.08em;text-transform:uppercase;font-size:10px;color:#efd1a4}
+:where(.playing:has(>#notice.visible)) #partner{bottom:calc(var(--dock-size) + var(--pad) + 86px)}
 #viewport,#plan-view,#tape-overlay{position:absolute;inset:var(--bar) 0 0;width:100%;height:calc(100% - var(--bar));display:block;outline:none;touch-action:none}
 #interface,#center-ui{position:absolute;inset:0;pointer-events:none}
 #interface button,#interface a,#interface input,#interface select,#interface label,#interface .panel,#interface .joystick{pointer-events:auto}

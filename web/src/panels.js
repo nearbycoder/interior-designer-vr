@@ -206,8 +206,11 @@ function settings(a){
       choose('eye','Eye height in the room',[{id:0,name:'Automatic'},...Array.from({length:23},(_,i)=>({id:rounded(0.9+i*0.05),name:length(rounded(0.9+i*0.05),p)}))],p.eye)+
       range('arm','Arm reach',p.arm,1,2.5,0.25,'×')+range('reach','Pointer length',p.reach,2,30,1,' m')+
       range('xrScale','Headset menu scale',p.xrScale,0.75,1.3,0.05,'×'))}
-    ${section('Picture & audio',choose('quality','Desktop render quality',[{id:'auto',name:'Automatic'},{id:'smooth',name:'Performance'},{id:'sharp',name:'High detail'}],p.quality)+
-      check('sound','Interaction sounds',p.sound)+check('ambient','Ambient soundscape',p.ambient)+check('guide','Show control tips',p.guide))}
+    ${section('Picture',choose('quality','Desktop render quality',[{id:'auto',name:'Automatic'},{id:'smooth',name:'Performance'},{id:'sharp',name:'High detail'}],p.quality)+check('guide','Show control tips',p.guide))}
+    ${section('Audio',check('sound','Game sound',p.sound)+
+      range('music','Music',p.music,0,100,5,'%')+range('voice','Voices',p.voice,0,100,5,'%')+range('effects','Effects',p.effects,0,100,5,'%')+
+      check('ambient','Ambient soundscape',p.ambient)+check('air','Headset atmosphere',p.air)+
+      info('Set a level to zero to mute it. Client and studio partner captions stay on.'))}
     ${section('Data',info(a.vault.saved?'Your projects and studio are stored in this browser. Export them before clearing site data.':'Browser storage is unavailable. Export your work to keep a copy.')+button('share','Export & share','download','row-btn wide'))}
   `
 }

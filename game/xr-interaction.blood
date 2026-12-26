@@ -42,7 +42,10 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
             let args=[target.x-r.x,target.z-r.z,v.angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},0.0,0.0,0.0,-1.0,0.0]
             let status=g.edit(11,args)
             g.xr.message(2,k,status)
-            if status==0 { g.xr.tool=0 }
+            if status==0 {
+                g.xr.tool=0
+                g.xr.sound(mut w,g.xr.landing(v.heft()>0.22),cursor.target)
+            }
         }
         return
     }
@@ -62,6 +65,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
             let args=[side.to_f32(),brush.color.to_f32(),brush.finish.to_f32(),brush.trim.to_f32()]
             g.enter_room(room+1)
             let status=g.edit(20,args)
+            if status==0 {g.xr.sound(mut w,SND_SWATH,cursor.target,0.48)}
             g.xr.message(8,k,status)
         } else if side==4 && g.view==0 {
             if g.xr.lesson.on && g.xr.lesson.step<STEP_IN {return}
@@ -81,6 +85,7 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
         let brush=g.xr.brush
         let args=[brush.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),brush.finish.to_f32(),v.kelvin.to_f32(),v.power.to_f32(),0.0]
         let status=g.edit(14,args)
+        if status==0 {g.xr.sound(mut w,SND_SWATH,cursor.target,0.4)}
         g.xr.message(8,k,status)
         return
     }

@@ -87,6 +87,8 @@ body.playing .notice:not(#notice){bottom:24px}
 @media(max-width:760px) and (orientation:portrait),(max-width:670px){
   #game{--bar:101px;--pad:10px;--dock-size:62px;--drawer:100%;--safe:max(10px,env(safe-area-inset-bottom))}
   #game.drawer-on{--side:0px;--bottom:min(51dvh,490px)}
+  #partner{padding:8px 12px;font-size:14px;max-width:calc(100% - 114px);left:calc(50% + 43px);bottom:calc(var(--dock-size) + var(--safe) + 56px)}
+  #game.drawer-on #partner{max-width:calc(100% - 76px);left:calc(50% - 24px);bottom:calc(var(--bottom) + 68px)}
   .top-line{align-items:flex-start;height:var(--bar);padding:8px 9px 0 14px;background:var(--ui)}
   .project-label{height:39px;gap:9px;flex:1}
   .game-logo{width:24px;height:35px}
@@ -244,6 +246,7 @@ body.playing .notice:not(#notice){bottom:24px}
 @media(max-height:540px) and (orientation:landscape){
   #game{--bar:50px;--dock-size:47px;--pad:8px;--drawer:285px}
   #game.drawer-on{--side:calc(var(--drawer) + var(--pad));--bottom:0px}
+  #game.drawer-on #partner{max-width:calc(100% - var(--side) - 20px);left:calc((100% + var(--side))/2);bottom:calc(var(--dock-size) + 78px)}
   .top-line{padding:0 10px;align-items:center}
   .view-switch{width:auto;left:48%;transform:translateX(-50%);top:auto;height:39px}
   .view-switch .tool{min-width:34px}

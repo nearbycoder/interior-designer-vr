@@ -23,6 +23,14 @@ export async function studioApp(exit) {
   const root=$('#game'),canvas=$('#viewport'),ui=$('#interface')
   const scene=await new Scene(g,canvas).load()
   const a=new Workspace(g,scene,vault)
+  const caption=$('#partner')
+  a.sound.show=text=>{
+    const review=$('#modal .partner-note')
+    caption.hidden=!text||!!a.xr||!!review
+    $('span',caption).textContent=text
+    if(a.xr)a.xr.partner(text)
+    else if(review&&text)review.textContent='Studio partner · '+text
+  }
   vault.onStatus=()=>{
     const label=$('.save-state',ui)
     if(label)label.textContent=vault.label
@@ -125,6 +133,10 @@ export async function studioApp(exit) {
       const display=name==='time'?clock(+field.value):field.value+field.dataset.units
       const out=$('output',field.parentElement)
       if(out)out.textContent=display
+      if(['music','voice','effects'].includes(name)){
+        a.prefs[name]=+field.value
+        a.sound.update()
+      }
       if(name==='time'){
         scene.time=+field.value
         $('.sun-preview strong',ui).textContent=display
@@ -160,12 +172,19 @@ export async function studioApp(exit) {
   window.addEventListener('resize',()=>a.resize())
   window.addEventListener('pagehide',()=>{if(a.active&&a.record)a.save(false)})
   document.addEventListener('visibilitychange',()=>{if(a.active&&a.record&&document.hidden)a.save(false)})
-  window.addEventListener('pointerdown',()=>{if(a.active&&a.prefs.ambient)a.sound.update(true)},{capture:true})
+  for(const event of ['pointerdown','pointerup','keydown'])window.addEventListener(event,e=>{
+    if(e.isTrusted&&a.active)a.sound.unlock()
+  },{capture:true})
+  const focus=awake=>{a.sound.focused=awake;a.sound.update()}
+  for(const event of ['focus','pageshow'])window.addEventListener(event,()=>focus(true))
+  for(const event of ['blur','pagehide'])window.addEventListener(event,()=>focus(false))
   return {
-    async open(opts={}){
+    async open(opts={},gesture=false){
       a.active=true
       if(vault.recoveryError)toast('An interrupted save could not be recovered. Check available storage.','error')
       a.sound.update(true)
+      // Loading a room link or restoring a tab isn't a play gesture.
+      if(gesture)a.sound.unlock()
       a.resize()
       if(opts.mode!==undefined){
         const ok=await a.start(opts)

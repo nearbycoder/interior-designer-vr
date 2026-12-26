@@ -4,6 +4,7 @@ import { messages } from './studio.js'
 import { daily, documentFor, localId } from './storage.js'
 import { clamp } from './camera.js'
 import { Sound } from './sound.js'
+import { audioPrefs, briefLine, editSound } from './recordings.js'
 import { packLayout } from './models.js'
 import { toast, productName, money } from './ui.js'
 
@@ -158,6 +159,7 @@ export class Workspace {
       if(status)return this.fail(status)
       this.freshRecord(name)
     }
+    this.sound.begin(this.record.id)
     this.scene.viewKey=''
     this.scene.grid=this.prefs.grid
     this.scene.guides=true
@@ -176,6 +178,7 @@ export class Workspace {
     this.brush={...this.r.sides[0]}
     this.filter={style:this.plan.style,form:0,category:0,query:'',stars:false}
     this.showHelp=this.prefs.guide&&!this.priced&&!record
+    if(!record&&(!this.xr||this.xr.ar))this.sound.say(briefLine(this.plan))
     this.scene.renderer.reflections.enabled=this.prefs.quality==='sharp'||this.prefs.quality==='auto'&&!/Mobile|Android/i.test(navigator.userAgent)
     this.save(!record)
     if(this.xr){
@@ -211,16 +214,20 @@ export class Workspace {
     this.sync(op)
     return true
   }
-  sync(op){
+  sync(op,spatial=false){
     const previousRoom=this.status?.room
+    const previous=this.assessment
     const keepRoller=this.tool==='paint'&&op==='room'
     this.read()
     const edit=!['select','room','before','walk','teleport'].includes(op)
     if(edit){
-      if(!this.quiet)this.sound.play(['paint','finish','opening'].includes(op)?'paint':['present'].includes(op)?'reveal':'place')
-      else this.sound.play(op==='paint'?'paint':'select')
+      // A physical drop, roller pass or hammer blow already sounded at its
+      // actual position. Commands from the tablet still need feedback.
+      if(op==='present')this.sound.stopSpeech()
+      if(!spatial)this.sound.play(editSound(op,this.prefs,this.quiet))
       this.save()
       this.xr?.visits?.edited()
+      this.sound.progress(this.plan,previous,this.assessment,op)
     }
     if(op==='room'){
       if(this.view==='plan'&&this.elevation>=0)this.pan=null
@@ -233,6 +240,7 @@ export class Workspace {
       if(this.xr)this.g.command('xr',1)
     }
     if(op==='before'){
+      this.sound.stopSpeech()
       this.tab=''
       this.tool='select'
       this.scene.guides=!this.status.before
@@ -392,7 +400,7 @@ export class Workspace {
   updatePref(name,value){
     this.prefs[name]=value
     if(name==='grid')this.scene.grid=value
-    if(['sound','ambient'].includes(name))this.sound.update()
+    if(audioPrefs.includes(name))this.sound.update()
     if(name==='quality'){
       this.scene.renderer.reflections.enabled=value==='sharp'||value==='auto'&&!/Android|Mobile/i.test(navigator.userAgent)
       this.scene.viewKey=''
