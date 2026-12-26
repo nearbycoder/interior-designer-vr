@@ -315,7 +315,7 @@ fn Game.drag_figure(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
     g.xr.suggested=if where>0 {xyz(p.x,0.0,p.z)} else {xyz(0.0,-1.0,0.0)}
     if (button.select.held || button.grab.held) && button.live {return}
     g.xr.tray.figure=NO_HAND
-    if where==0 || g.view!=3 || g.xr.ar || !button.live {
+    if where==0 || g.view!=3 || g.xr.ar || !button.live || button.select.cancelled || button.grab.cancelled {
         g.xr.tray.fly[FIGURE.to_u64()]=0.3
         g.xr.sound(mut w,bxr.abi.SND_FAIL,a.pinch,0.4)
         if button.live {g.xr.message(7,k,COLLISION)}

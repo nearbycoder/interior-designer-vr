@@ -45,6 +45,7 @@ fn Headset.panel_input(mut h: Headset,mut w: bxr.World,f: bxr.input.Frame) {
     h.panel.position(f,h.scale)
     if h.panel.held<2 {
         let a=h.actors[h.panel.held]
+        if !a.active && h.tracker.hands[h.panel.held].live {return}
         if !a.active || !a.grab.held { h.panel.held=NO_HAND }
         else { h.panel.pose=a.grip.compose(h.panel.relative) }
         return

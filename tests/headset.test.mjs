@@ -89,6 +89,110 @@ test('an interrupted grip cancels the preview without changing the ledger',async
   assert.deepEqual(g.read(),before)
   g.free()
 })
+test('a connected controller without a pose cannot press, grab, undo or switch views',async t=>{
+  const g=await ready(),frame=rig(g)
+  t.after(()=>g.free())
+  assert.equal(g.command('buy',64,0,0),0)
+  g.command('select',0)
+  const aim={pitch:-0.39}
+  for(let i=0;i<8;i++)frame([aim])
+  const plan=g.read(),before=g.status()
+  const blind={...aim,trigger:1,squeeze:1,extra:abi.BTN_SECONDARY,tracked:0}
+  for(let i=0;i<45;i++)assert.equal(frame([blind])[21],0)
+  for(const side of [0,1]){
+    const h={side,tracked:0,extra:abi.BTN_PRIMARY}
+    assert.equal(frame([h])[26]&15,0)
+    assert.equal(frame([{...h,tracked:abi.TRACKED_AIM}])[26]&15,0)
+    frame([{side}])
+  }
+  assert.deepEqual(g.read(),plan)
+  assert.deepEqual(g.status(),before)
+  for(let i=0;i<8;i++)frame([aim])
+  frame([{...aim,trigger:1,tracked:0}])
+  for(let i=0;i<5;i++)assert.equal(frame([{...aim,trigger:1}])[26]&32,0,'wait for a fresh press')
+  frame([aim])
+  assert.equal(frame([{...aim,trigger:1,tracked:abi.TRACKED_AIM}])[26]&32,32)
+})
+test('losing both poses stops a walking or turning controller until either pose returns',async t=>{
+  const g=await ready(),frame=rig(g)
+  t.after(()=>g.free())
+  g.command('comfort',12,0,1.6,0,0.05,1,0,0x123456,0,1,1)
+  const hands=[{side:0},{side:1}]
+  const step=n=>{
+    for(let i=0;i<n;i++)frame(hands)
+    return [...g.x.input.slice(abi.IN_HEAD,abi.IN_HEAD+7)]
+  }
+  const start=step(5)
+  hands[0]={side:0,tracked:0,stick:[0,-1]}
+  hands[1]={side:1,tracked:0,stick:[1,0]}
+  assert.deepEqual(step(50),start)
+  hands[0].tracked=abi.TRACKED_GRIP
+  hands[1].tracked=abi.TRACKED_AIM
+  const moving=step(15)
+  assert.ok(moving[2]<start[2]-.08&&Math.abs(moving[4]-start[4])>.03)
+  hands[0].tracked=hands[1].tracked=0
+  const stopped=step(1)
+  assert.deepEqual(step(50),stopped)
+  hands[0].tracked=abi.TRACKED_AIM
+  hands[1].tracked=abi.TRACKED_GRIP
+  const resumed=step(15)
+  assert.ok(resumed[2]<stopped[2]-.08&&Math.abs(resumed[4]-stopped[4])>.03)
+})
+test('hiding a connected controller cannot re-arm a snap turn or swap stick roles',async t=>{
+  const g=await ready(),frame=rig(g)
+  t.after(()=>g.free())
+  const left={side:0},right={side:1,stick:[1,0]}
+  const step=n=>{
+    for(let i=0;i<n;i++)frame([left,right])
+    return [...g.x.input.slice(abi.IN_HEAD,abi.IN_HEAD+7)]
+  }
+  const turned=step(5)
+  assert.ok(Math.abs(turned[4])>.2)
+  right.tracked=0
+  assert.deepEqual(step(50),turned)
+  right.tracked=abi.TRACKED_AIM
+  assert.deepEqual(step(8),turned)
+  right.stick=[0,-1]
+  left.tracked=0
+  assert.deepEqual(step(50),turned)
+  left.tracked=abi.TRACKED_GRIP
+  right.stick=[1,0]
+  assert.notEqual(step(5)[4],turned[4])
+})
+for(const button of ['trigger','squeeze'])test('a pose gap preserves a '+button+' hold but cannot confirm a move',async t=>{
+  const g=await ready(),frame=rig(g)
+  t.after(()=>g.free())
+  g.command('buy',64,0,0)
+  const before=g.read(),bill=g.read(3)
+  const aim={pitch:-0.39},move={...aim,[button]:1,x:.37}
+  function hold(){
+    for(let i=0;i<12;i++)frame([aim])
+    assert.equal(frame([{...aim,[button]:1}])[26]&32,32)
+    for(let i=0;i<12;i++)frame([move])
+    assert.equal(g.status().preview,1)
+  }
+  hold()
+  for(let i=0;i<10;i++)assert.equal(frame([{...move,tracked:0}])[26]&32,32)
+  assert.equal(frame([move])[26]&32,32)
+  assert.equal(frame([{...move,[button]:0}])[21],2)
+  assert.ok(g.read().pieces[0].x>.2)
+  assert.equal(g.command('undo'),0)
+  for(const n of [8,40]){
+    hold()
+    for(let i=0;i<n;i++)frame([{...move,tracked:0,[button]:0}])
+    assert.deepEqual(g.read(),before)
+    frame([aim])
+    assert.equal(g.status().preview,0)
+    assert.deepEqual(g.read(),before)
+    assert.deepEqual(g.read(3),bill)
+    assert.equal(g.status().redo,1)
+  }
+  hold()
+  for(let i=0;i<45;i++)frame([{...move,tracked:0}])
+  assert.equal(g.status().preview,0)
+  assert.equal(frame([move])[26]&32,0)
+  assert.deepEqual(g.read(),before)
+})
 test('AR floor measurement and sample placement never enter the project file',async()=>{
   const g=await ready()
   const original=g.read()
@@ -177,6 +281,8 @@ test('a seated two-grip gesture scales the dollhouse and releases without changi
   const scale=g.x.env[92]
   frame([{...left,squeeze:1},right])
   frame([{...left,squeeze:1},{...right,squeeze:1}])
+  for(let j=0;j<8;j++)frame([{...left,squeeze:1,tracked:0},{...right,squeeze:1}])
+  assert.equal(g.x.env[92],scale)
   for(let j=0;j<10;j++)frame([{...left,x:-0.234,squeeze:1},{...right,x:0.234,z:-0.2,squeeze:1}])
   const bigger=g.x.env[92]
   assert.ok(bigger>scale*1.24)

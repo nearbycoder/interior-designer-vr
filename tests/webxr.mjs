@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { finishes } from '../content/catalog.mjs'
 import { readFileSync } from 'node:fs'
 import { installPlayer } from './headset-player.mjs'
+import { IN_HANDS, HAND_KIND, HAND_TRACKED, HAND_STICK_Y, HAND_CONTROLLER, TRACKED_AIM, TRACKED_GRIP } from '../host/abi.js'
 
 const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
 const quest='IWER.metaQuest3'
@@ -220,6 +221,48 @@ export async function emulation(run,url,fast){
       }
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
+  await run('A connected Quest controller in IWER stops walking when both poses vanish',async({page,pick,ready,action})=>{
+    await headsetPage(page,quest,false)
+    await page.goto(url+'#play')
+    await ready()
+    await action('xr')
+    if(!fast)await page.setViewportSize(stereoSize)
+    await enter(page,pick,'vr',false,fast)
+    const result=await page.evaluate(async ([kind,tracked,stick])=>{
+      const m=document.querySelector('#game').session
+      await m.a.start({mode:1,property:0,variant:2,style:0})
+      m.call(2,0)
+      m.setting('pace',1.4)
+      await player.until(10)
+      const source=Array.from(session.inputSources).find(s=>s.handedness==='left')
+      const pose=XRFrame.prototype.getPose
+      const hidden=new Set([source.gripSpace,source.targetRaySpace])
+      XRFrame.prototype.getPose=function(space,ref){return hidden.has(space)?null:pose.call(this,space,ref)}
+      const sample=()=>{
+        const b=m.a.g.x.input
+        return [b[kind],b[tracked],b[stick],player.head()[2]]
+      }
+      const start=sample()
+      headset.controllers.left.updateAxes('thumbstick',0,-1)
+      await player.until(16)
+      const lost=sample()
+      hidden.delete(source.targetRaySpace)
+      await player.until(10)
+      const aim=sample()
+      hidden.add(source.targetRaySpace)
+      hidden.delete(source.gripSpace)
+      await player.until(10)
+      const grip=sample()
+      return {start,lost,aim,grip,connected:Array.from(session.inputSources).includes(source)}
+    },[IN_HANDS+HAND_KIND,IN_HANDS+HAND_TRACKED,IN_HANDS+HAND_STICK_Y])
+    const {start,lost,aim,grip,connected}=result
+    assert.ok(connected)
+    assert.deepEqual(lost,[HAND_CONTROLLER,0,-1,start[3]])
+    assert.equal(aim[1],TRACKED_AIM)
+    assert.equal(grip[1],TRACKED_GRIP)
+    assert.ok(grip[3]<aim[3]&&aim[3]<start[3])
+    await page.evaluate(()=>session.end())
+  },{viewport:desktopSize,deviceScaleFactor:fast?1:.25})
   await run('A seated move in IWER warns at a jamb and follows the chair into the next room',async({page,pick,ready,action,shot})=>{
     await headsetPage(page,quest,false)
     await page.goto(url+'#play')

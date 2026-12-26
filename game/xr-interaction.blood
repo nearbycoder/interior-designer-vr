@@ -146,8 +146,13 @@ fn Game.interact(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     // The tablet, sheets and folders each supply their own cursor. During
     // a visit a ray must not offer a grab or a jump through the dialogue.
     let visit=g.attending()
+    let primary_click=[false;2]
     for k in 0..2u64 {
         let a=g.xr.actors[k]
+        // Consume an unseen press even while the tray or a grab owns input.
+        let down=f.hands[k].buttons & bxr.abi.BTN_PRIMARY != 0
+        primary_click[k]=a.active && down && !g.xr.pressed[k] && !g.xr.lesson.on && g.xr.tracker.hands[k].source!=.Pointer
+        g.xr.pressed[k]=down
         g.xr.cursor[k]=if a.active && !visit { g.aim(w,a) } else { Cursor {} }
         if a.active && g.xr.tool==5 && g.view==4 {
             let _=g.xr.test_surface(f,k,false)
@@ -178,10 +183,7 @@ fn Game.interact(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     for k in 0..2u64 {
         let a=g.xr.actors[k]
         let cursor=g.xr.cursor[k]
-        let down=f.hands[k].buttons & bxr.abi.BTN_PRIMARY != 0
-        let click=down && !g.xr.pressed[k] && !g.xr.lesson.on
-        g.xr.pressed[k]=down
-        if click {
+        if primary_click[k] {
             if k==0 { g.toggle_model(mut w,k) } else {
                 g.retrace(mut w,k,false)
             }

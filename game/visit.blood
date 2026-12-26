@@ -346,6 +346,7 @@ fn Game.unveil(mut g: Game,mut w: bxr.World,dt: f32) {
         let held=g.xr.visit.holds[k]
         if held<all {
             let button=g.xr.tracker.hands[k]
+            if !a.active && button.live {continue}
             let down=(button.select.held || button.grab.held) && button.live && a.active
             let state=g.xr.visit.sheets[held].state
             let pull=g.xr.visit.sheets[held].pull

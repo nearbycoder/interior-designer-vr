@@ -73,6 +73,10 @@ priv struct Memory {
     history: History = History {}
     /// Seconds since the hand was last seen.
     gap: f32 = 0.0
+    /// Buttons first pressed out of sight must open before they can act.
+    wait_trigger: bool = false
+    wait_squeeze: bool = false
+    wait_menu: bool = false
     had_joints: bool = false
     had_pointer: bool = false
     /// The headset sends pointers for this hand's pinches, so the joints alone don't select.
@@ -246,14 +250,30 @@ priv fn step(
     let ended = m.had_pointer && !pointing
     let joints = shape.is_some()
     let bare = h.kind == bxr.abi.HAND_TRACKED_HAND
+    // A connected gamepad keeps reporting buttons and sticks after both poses vanish.
+    let controller = h.kind == bxr.abi.HAND_CONTROLLER
+    let posed = (h.tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) != 0
+    let missing = controller && !posed && f.mode != bxr.abi.MODE_FLAT
     // A hand whose joints vanish is lost even if the host still lists it. One that never had any
     // is a host that only reports pinches.
-    let seen = pointing || ended || h.kind == bxr.abi.HAND_CONTROLLER
+    let seen = pointing || ended || (controller && !missing)
         || (bare && (joints || h.trigger > 0.0 || (!m.had_joints && h.tracked != 0)))
-    if !seen {
-        lose(mut s, mut m, dt)
-        return
+    if !seen { lose(mut s, mut m, dt) }
+    if missing {
+        let holding = s.source == .Controller
+        m.wait_trigger = !(holding && s.select.held) && analog(h.trigger, h.buttons, bxr.abi.BTN_TRIGGER) >= EDGE_TRIGGER.off
+        m.wait_squeeze = !(holding && s.grab.held) && analog(h.squeeze, h.buttons, bxr.abi.BTN_SQUEEZE) >= EDGE_TRIGGER.off
+        m.wait_menu = !(holding && s.menu.held) && (h.buttons & bxr.abi.BTN_SECONDARY) != 0
+        // An independent transient pointer can still use this hand's slot.
+        h.kind = bxr.abi.HAND_NONE
+        h.buttons = 0
+        h.trigger = 0.0
+        h.squeeze = 0.0
+        h.stick = math.Vec2.ZERO
+        h.linear_vel = math.Vec3.ZERO
+        h.angular_vel = math.Vec3.ZERO
     }
+    if !seen { return }
 
     let source: Source = if bare {
         .Hand
@@ -264,6 +284,7 @@ priv fn step(
     } else {
         .Controller
     }
+    let resumed = s.live && !s.tracked && s.source == .Controller && source == .Controller
     let since = dt + m.gap
     m.gap = 0.0
     if !s.live || s.source != source {
@@ -279,6 +300,11 @@ priv fn step(
 
     place(mut s, mut m, f, h, hand, joints, pointer, since)
     press(mut s, mut m, f, h, joints, pointing, dt)
+    // A release during the gap has no reliable drop point.
+    if resumed {
+        s.select.cancelled = s.select.up
+        s.grab.cancelled = s.grab.up
+    }
     if s.source == .Hand && !pointing { pin_aim(mut s, mut m, dt) }
     if joints { read_gesture(mut s, mut m, dt) } else { s.gesture = .None }
     if s.grab.up {
@@ -386,6 +412,11 @@ priv fn press(mut s: HandState, mut m: Memory, f: Frame, h: Hand, joints: bool, 
             edge = EDGE_DIGITAL
             grab = std.f32.max(select, squeeze)
             if (f.desktop.keys & bxr.abi.KEY_Q) != 0 { menu = 1.0 }
+        }
+        .Controller => {
+            if m.wait_trigger && !pointing { m.wait_trigger = trigger >= EDGE_TRIGGER.off; select = 0.0 }
+            if m.wait_squeeze { m.wait_squeeze = squeeze >= EDGE_TRIGGER.off; grab = 0.0 }
+            if m.wait_menu { m.wait_menu = menu > 0.0; menu = 0.0 }
         }
         _ => {}
     }

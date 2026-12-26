@@ -39,9 +39,9 @@ export function rig(g,mode=abi.MODE_VR) {
     b[abi.IN_DEVICE]=abi.DEVICE_QUEST
     b[abi.IN_REFRESH_HZ]=90
     b[abi.IN_BLEND]=mode===abi.MODE_AR?abi.BLEND_ALPHA:0
-    for(const {side=1,yaw=0,pitch=0,x=0,y=1.33,z=0,trigger=0,squeeze=0,stick=[0,0],extra=0,bare=false,curl=.15,lean=null} of hands){
+    for(const {side=1,yaw=0,pitch=0,x=0,y=1.33,z=0,trigger=0,squeeze=0,stick=[0,0],extra=0,bare=false,curl=.15,lean=null,tracked=abi.TRACKED_AIM|abi.TRACKED_GRIP} of hands){
       const at=abi.IN_HANDS+side*abi.HAND_STRIDE
-      b.set([abi.HAND_CONTROLLER,abi.TRACKED_AIM|abi.TRACKED_GRIP,extra+(trigger?1:0)+(squeeze?2:0),0,trigger,squeeze,...stick],at)
+      b.set([abi.HAND_CONTROLLER,tracked,extra+(trigger?1:0)+(squeeze?2:0),0,trigger,squeeze,...stick],at)
       b.set(pose(x,y,z,yaw,pitch),at+abi.HAND_GRIP)
       b.set(pose(x,y,z,yaw,pitch),at+abi.HAND_AIM)
       if(!bare)continue

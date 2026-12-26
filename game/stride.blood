@@ -60,8 +60,13 @@ fn Fit.extend(s: Fit,mut f: bxr.input.Frame) {
     let body=math.Quat.from_rotation_y(bxr.input.heading(f.head))
     for k in 0..2u64 {
         let h=f.hands[k]
+        let origin=h.grip.pos
+        if h.kind==bxr.abi.HAND_CONTROLLER && (h.tracked & bxr.abi.TRACKED_GRIP)==0 {
+            if (h.tracked & bxr.abi.TRACKED_AIM)==0 {continue}
+            origin=h.aim.pos
+        }
         let shoulder=f.head.pos.add(body.mul_vec3(xyz(if k==0 {-0.17} else {0.17},-0.25,0.0)))
-        let out=h.grip.pos.sub(shoulder)
+        let out=origin.sub(shoulder)
         let long=out.length()
         if long<=ELBOW || long>1.6 {continue}
         let add=out.scale((long-ELBOW)/long*(s.arm-1.0))
@@ -115,30 +120,39 @@ fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,busy: u64 = 2
         return
     }
     if g.view==4 || g.xr.ar || dt<=0.0 {return}
-    let walk=left.stick
-    let turn=right.stick.x
-    let clicks=f.hands[0].buttons
-    if busy==0 {walk=right.stick;turn=0.0;clicks=f.hands[1].buttons}
-    else if busy==1 {turn=0.0}
-    else if left.kind==bxr.abi.HAND_NONE || right.kind==bxr.abi.HAND_NONE {
+    let walker=if busy==0 {1u64} else {0}
+    let turner=1u64
+    let walk=g.xr.actors[walker].stick
+    let turn=if busy<2 {0.0f32} else {right.stick.x}
+    // A pose timeout is not a disconnect. Changing stick roles here could
+    // turn a sideways step into a snap or start walking with the other hand.
+    let no_left=left.kind==bxr.abi.HAND_NONE && f.hands[0].kind!=bxr.abi.HAND_CONTROLLER
+    let no_right=right.kind==bxr.abi.HAND_NONE && f.hands[1].kind!=bxr.abi.HAND_CONTROLLER
+    if busy>1 && (no_left || no_right) {
         // One controller does it all: forwards and back, and turning to the side.
-        let one=if left.kind==bxr.abi.HAND_NONE {1u64} else {0}
+        let one=if no_left {1u64} else {0}
         let stick=g.xr.actors[one].stick
         walk=if stick.y.abs()>=stick.x.abs() {math.Vec2.new(0.0,stick.y)} else {math.Vec2.ZERO}
         turn=if stick.x.abs()>stick.y.abs() {stick.x} else {0.0}
-        clicks=f.hands[one].buttons
+        walker=one
+        turner=one
     }
     // Leaning a raised thumb turns, the same way as the stick.
     for k in 0..2u64 {
         g.xr.fit.thumbs[k]=if thumb_lean(g.xr.tracker,f,k) is .Some(_) && busy>1 {g.xr.fit.thumbs[k]+dt} else {0.0}
         if g.xr.fit.thumbs[k]>0.16 && thumb_lean(g.xr.tracker,f,k) is .Some(lean) {turn=if lean.abs()<0.38 {0.0} else {clamp(lean*1.5,-1.0,1.0)}}
     }
-    if g.xr.turn.step(mut w.rig,turn,f.head.pos,dt)!=0.0 && g.xr.turn.snap>0.0 {
+    // Stop the easing tails on tracking loss. A held snap must not re-arm
+    // until the stick has actually returned to neutral.
+    if !g.xr.actors[walker].active {g.xr.walk=bxr.interact.Walk.new()}
+    if !g.xr.actors[turner].active && turn==0.0 {
+        if g.xr.turn.snap==0.0 {g.xr.turn=bxr.interact.Turn.new();g.xr.turn.snap=0.0}
+    } else if g.xr.turn.step(mut w.rig,turn,f.head.pos,dt)!=0.0 && g.xr.turn.snap>0.0 {
         g.xr.sound(mut w,bxr.abi.SND_CLICK,g.xr.head.pos,0.12,0.7)
     }
     let s=g.xr.fit
-    let click=clicks & bxr.abi.BTN_STICK !=0
-    if click && !s.clicked {s.hurry=!s.hurry}
+    let click=f.hands[walker].buttons & bxr.abi.BTN_STICK !=0
+    if g.xr.actors[walker].active && click && !s.clicked && g.xr.tracker.hands[walker].source!=.Pointer {s.hurry=!s.hurry}
     s.clicked=click
     if walk.length()<0.2 {s.hurry=false}
     let from=w.rig.pos
@@ -236,4 +250,18 @@ test "a longer reach leaves hands near the body alone" {
     s.extend(mut f)
     assert (f.hands[1].grip.pos.z+0.73).abs()<0.001
     assert (f.hands[0].grip.pos.z+0.2).abs()<0.001
+}
+
+test "extended reach uses the tracked aim when a seated controller has no grip pose" {
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_HEAD+1]=1.33
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    f.hands[1].kind=bxr.abi.HAND_CONTROLLER
+    f.hands[1].tracked=bxr.abi.TRACKED_AIM
+    f.hands[1].aim.pos=xyz(0.17,1.08,-0.5)
+    let s=Fit {arm:2.0}
+    s.extend(mut f)
+    assert (f.hands[1].aim.pos.z+0.73).abs()<0.001
+    assert (f.hands[1].aim.pos.y-1.08).abs()<0.001
 }

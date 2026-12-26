@@ -146,6 +146,37 @@ test "once a headset gazes, a pinch selects along the gaze and only once" {
     assert e.select_down == 4
 }
 
+test "a connected controller needs one pose and a press that started in view" {
+    let b = blank()
+    let t = Tracker.new()
+    let e = Edges {}
+    let w = hand_word(LEFT)
+    put_controller(mut b, LEFT, RELAXED.at, 0.0, 0.0)
+    tick(mut t, b, LEFT, mut e)
+    b[w + bxr.abi.HAND_TRACKED] = 0.0
+    b[w + bxr.abi.HAND_STICK_Y] = -1.0
+    b[w + bxr.abi.HAND_TRIGGER] = 1.0
+    run(mut t, b, LEFT, mut e, 5)
+    assert !t.left().tracked && t.left().live && t.left().stick == math.Vec2.ZERO
+    b[w + bxr.abi.HAND_TRACKED] = 2.0
+    tick(mut t, b, LEFT, mut e)
+    assert t.left().tracked && t.left().stick.y < -0.9 && e == Edges {}
+    b[w + bxr.abi.HAND_TRIGGER] = 0.0
+    tick(mut t, b, LEFT, mut e)
+    b[w + bxr.abi.HAND_TRACKED] = 1.0
+    b[w + bxr.abi.HAND_SQUEEZE] = 1.0
+    tick(mut t, b, LEFT, mut e)
+    b[w + bxr.abi.HAND_TRACKED] = 0.0
+    run(mut t, b, LEFT, mut e, 7)
+    assert t.left().grab.held && !t.left().tracked
+    b[w + bxr.abi.HAND_TRACKED] = 3.0
+    tick(mut t, b, LEFT, mut e)
+    assert t.left().grab.held && e == Edges { grab_down: 1 }
+    b[w + bxr.abi.HAND_TRACKED] = 0.0
+    run(mut t, b, LEFT, mut e, 50)
+    assert !t.left().live && e == Edges { grab_down: 1, grab_up: 1, cancelled: 1 }
+}
+
 test "a hand that vanishes briefly keeps hold, and one that stays away cancels" {
     let b = blank()
     let t = Tracker.new()
@@ -365,6 +396,24 @@ test "a pointer that names its hand selects with that hand, without any joints" 
     t.update(Frame.decode(b))
     assert t.hands[LEFT].select.held
     assert !t.hands[RIGHT].select.held
+}
+
+test "a pointer can use an untracked controller's slot without inheriting the stick or buttons" {
+    let b = blank()
+    let t = Tracker.new()
+    put_controller(mut b, LEFT, RELAXED.at, 1.0, 1.0)
+    b[hand_word(LEFT) + bxr.abi.HAND_TRACKED] = 0.0
+    b[hand_word(LEFT) + bxr.abi.HAND_STICK_Y] = -1.0
+    put_pointer(mut b, 0, RELAXED.at)
+    b[bxr.abi.IN_POINTERS] = bxr.abi.POINTER_LEFT.to_f32()
+    t.update(Frame.decode(b))
+    assert t.left().source == .Pointer && t.left().select.down && t.left().stick == math.Vec2.ZERO
+    clear_pointer(mut b, 0)
+    t.update(Frame.decode(b))
+    assert t.left().select.up && t.left().grab.up && !t.left().select.cancelled
+    b[hand_word(LEFT) + bxr.abi.HAND_TRACKED] = 3.0
+    t.update(Frame.decode(b))
+    assert !t.left().select.held && !t.left().grab.held && t.left().stick.y < -0.9
 }
 
 test "teleporting with something in hand is not a throw" {

@@ -144,17 +144,18 @@ fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     let a=g.xr.actors[k]
     let hand=g.xr.tracker.hands[k]
     let button=if s.squeeze {hand.grab} else {hand.select}
+    if hand.live && !a.active {return}
+    if !hand.live || (!s.sticky && button.cancelled) {
+        g.xr.shelf.hand=NO_HAND
+        g.xr.message(14,k)
+        return
+    }
     s.time+=f.dt
     let place=false
     if s.sticky {place=a.select.down || a.grab.down}
     else if button.up || !button.held {
         // A quick click carries the piece without holding the trigger down.
-        if hand.live && s.time<0.32 {s.sticky=true} else {place=true}
-    }
-    if !hand.live {
-        g.xr.shelf.hand=NO_HAND
-        g.xr.message(14,k)
-        return
+        if s.time<0.32 {s.sticky=true} else {place=true}
     }
     if a.active {
         let cursor=g.xr.cursor[k]

@@ -135,6 +135,36 @@ test('a lost tool hand gives the remaining controller a usable roller after trac
   assert.equal(tool(p).held,0)
 })
 
+test('a blind release of a catalogue sample never buys the last preview',async t=>{
+  const p=await room(t),{g}=p
+  const before=g.read(),bill=g.read(3)
+  p.grab(1,ITEM.book);p.frame(20)
+  p.point(1,ITEM.minis+1);p.set(1,{trigger:1});p.frame(30)
+  p.aim(1,[0,0,-.5]);p.frame(10)
+  assert.ok(p.where(ITEM.ghost).shown)
+  assert.equal(p.out[28],0)
+  p.set(1,{tracked:0,trigger:0});p.frame(8)
+  p.set(1,{tracked:3});p.frame(8)
+  assert.ok(!p.where(ITEM.ghost).shown)
+  assert.deepEqual(g.read(),before)
+  assert.deepEqual(g.read(3),bill)
+  assert.equal(g.status().undo,0)
+})
+
+test('a hidden controller cannot fire the roller on its last target or on return',async t=>{
+  const p=await room(t),{g}=p
+  g.command('xr',25,0)
+  g.command('comfort',12,30,0,0,.05,1,1,0x990022,0,1,1,1)
+  p.frame(6);p.aim(1,[0,1.4,-2.55])
+  const before=g.read()
+  p.set(1,{tracked:0,trigger:1});p.frame(9)
+  p.set(1,{tracked:3});p.frame(145)
+  assert.equal(tool(p).wet,0)
+  assert.deepEqual(g.read(),before)
+  p.set(1,{trigger:0});p.frame(3);p.press();p.frame(145)
+  assert.equal(g.read().rooms[0].sides[0].color,0x990022)
+})
+
 test('quick paint needs plaster under the pointer and another press for a second face',async t=>{
   const p=await room(t),{g}=p
   g.command('xr',25,0)
