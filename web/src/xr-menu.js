@@ -163,6 +163,10 @@ export class XRMenu {
       }else{
         if(result&&!(event===8&&result===11))a.fail(result)
         if(event===8&&result===11)this.notice('It already has this finish')
+        if(!result&&event>=24&&event<=27)this.notice(['Change undone','Change restored','Wet paint lifted · Redo to restore','Wet paint restored'][event-24])
+        if(event===28)this.notice(state.step===6?'Choose a color on the palette first':'Point at a wall, then sweep across it')
+        if(event===29)this.notice('Bring your hand back inside the room','error')
+        if(event===30)this.notice('Aim at the wall beside the glass')
         if((event===12||event===20)&&!result){
           a.brush={...a.brush,color:x,finish:y&255,trim:y>>>8}
           if(event===12){
@@ -178,7 +182,7 @@ export class XRMenu {
           this.measuring=!this.measuring
           if(!this.measuring)this.notice(length(this.distance,a.prefs))
         }
-        const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening'}[event]
+        const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening',24:'undo',25:'redo'}[event]
         if(edit){
           if(!result){a.sync(edit);this.visits.edited()}
           else a.read()

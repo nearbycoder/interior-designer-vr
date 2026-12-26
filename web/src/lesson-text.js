@@ -12,7 +12,7 @@ export const steps=[
   [say('Your tools','They wait at your lap. Look down and take the hammer.','They wait at your lap. Look down and pinch the hammer.'),
     say('That chest has to go','Swing at it. If you can’t reach it, point and pull the trigger.','Swing at it. If you can’t reach it, point and pinch.','swing')],
   [say('Pick up the roller','The hammer goes back on its own. Take the paint roller.'),
-    say('Choose a color','Dip the roller into the palette over your other hand.','Dip the roller into the palette over your other hand.','dip')],
+    say('Choose a color','Touch a color with the roller or point at it and tap the trigger.','Touch a color with the roller or point at it and pinch.','dip')],
   [say('Paint a wall','Hold the trigger and sweep the roller across the wall. Cover about half and the rest follows.','Hold a pinch and sweep the roller across the wall. Cover about half and the rest follows.','sweep')],
   [say('Open the catalogue','It is the red book on your tray.'),
     say('Take something you like','Point at a piece on the shelf and hold the trigger. The arrows show more.','Pinch a piece on the shelf and hold. The arrows show more.'),
@@ -25,7 +25,7 @@ export const steps=[
     say('This morning','Remember? Now look at what you made of it.')]
 ]
 export const hints={
-  1:'A longer reach helps from a chair.',2:'Can’t see it? Follow the arrow.',4:'You can also point at the floor and select it.',5:'Your tray follows you. Look down to find it.',6:'The palette floats over the hand without the roller.',
+  1:'A longer reach helps from a chair.',2:'Can’t see it? Follow the arrow.',4:'You can also point at the floor and select it.',5:'Your tray follows you. Look down to find it.',6:'Look above your free hand or tray for the palette.',
   7:'Any wall will do.',8:'Let go away from the room to put a piece back.',9:'The arc runs from morning to midnight.'
 }
 export function lessonText(step,phase,hands){

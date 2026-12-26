@@ -3,6 +3,7 @@
 namespace maison
 
 const HAMMERING: u32 = 7
+const COLLECTION_LABEL: u32 = 72  // LABEL_SIGN+22
 
 @derive(Copy)
 struct Touch {
@@ -35,6 +36,10 @@ fn tool_item(tool: u32) -> u32 {
     match tool {1 | 5 => ROLLER, 2 => TAPE, 7 => HAMMER, _ => 0}
 }
 
+fn Headset.palette_hand(h: Headset,k: u64) -> bool {
+    h.tool is 1 | 5 && h.tray.wield<2 && k!=h.tray.wield
+}
+
 /// Resting place on the tray, in its own axes.
 fn cradle(item: u32) -> bxr.input.Pose {
     let p=match item {
@@ -64,7 +69,7 @@ fn handle(item: u32) -> math.Vec3 {
 fn grasp(item: u32) -> f32 {
     match item {
         HOUSE | BOOK | HAMMER => 0.062, ROLLER | TABLET => 0.066, TAPE => 0.052, FIGURE => 0.034, UNDO | REDO => 0.024
-        84 | 85 | 86 => 0.12, LEAVE => 0.05, SUN => 0.043, SKIP => 0.045, KEYRING => 0.075, BELL => 0.062
+        84 | 85 | 86 => 0.12, LEAVE => 0.05, SUN => 0.043, SKIP => 0.045, KEYRING => 0.075, BELL => 0.062, COLLECTION_LABEL => 0.036
         _ => if item>=MINIS && item<HELD {0.082} else if item>=WELLS {0.029} else {0.03}
     }
 }
@@ -103,7 +108,9 @@ fn Game.feel(g: Game,k: u64) -> Touch {
     for item in HOUSE..FOLIOS+3 {
         if item is SUNARC | RACK | PALETTE | HELD | GHOST {continue}
         // Signs, labels and things on show are not for picking up.
-        if item>=WELLS+8 && !(item is LEAVE | 84 | 85 | 86) {continue}
+        if item>=WELLS+8 && !(item is LEAVE | 84 | 85 | 86 | COLLECTION_LABEL) {continue}
+        if item>=WELLS && item<WELLS+8 && k!=g.xr.tray.wield {continue}
+        if item==COLLECTION_LABEL && (k!=g.xr.tray.wield || g.lesson_on()) {continue}
         if !g.xr.kit.shown(item) || !g.lesson_allows(item) {continue}
         // The hand with the tool can put it back where it came from.
         if item==tool_item(g.xr.tool) && (k!=g.xr.tray.wield || !g.xr.kit.shown(TRAY) || g.lesson_on()) {continue}
@@ -128,7 +135,9 @@ fn Game.wield(mut g: Game,mut w: bxr.World,tool: u32,k: u64) {
     if g.xr.tool==1 {g.xr.tray.paints=true}
     g.xr.wreck.live=false
     g.xr.sound(mut w,if tool==0 {bxr.abi.SND_DROP} else {bxr.abi.SND_GRAB},g.xr.actors[k].pinch,0.5,1.0)
-    g.xr.message(13,k)
+    // During the lesson the tool goes home in the same frame as the edit.
+    // Keep that edit for the studio's autosave and brief.
+    if g.xr.event==0 {g.xr.message(13,k)}
 }
 
 fn Game.toggle_model(mut g: Game,mut w: bxr.World,k: u64) {
@@ -168,11 +177,8 @@ fn Game.use_item(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,item: u3
             g.xr.sound(mut w,SND_PAGE,at)
             g.xr.message(5,k)
         }
-        UNDO | REDO => {
-            let result=g.history(item==REDO)
-            g.xr.sound(mut w,if result==0 {bxr.abi.SND_CLICK} else {bxr.abi.SND_FAIL},at)
-            g.xr.message(2,k,result)
-        }
+        UNDO | REDO => g.retrace(mut w,k,item==REDO)
+        COLLECTION_LABEL => g.next_paints(mut w,k)
         SUN => {g.xr.tray.sun=k;g.xr.sound(mut w,bxr.abi.SND_GRAB,at,0.4)}
         FIGURE => {g.xr.tray.figure=k;g.xr.sound(mut w,bxr.abi.SND_GRAB,at,0.4)}
         KEYRING | BELL | SKIP => if g.xr.lesson.on {g.lesson_item(mut w,f,k,item)} else {g.ring_bell(mut w,k)}
@@ -192,9 +198,18 @@ fn Game.use_item(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,item: u3
     }
 }
 
+fn Game.next_paints(mut g: Game,mut w: bxr.World,k: u64) {
+    g.xr.tray.collection=(g.xr.tray.collection+1)%16
+    g.xr.tray.mixed=false
+    g.xr.tray.dipped=8
+    g.xr.sound(mut w,SND_PAGE,g.xr.actors[k].pinch,0.45,1.2)
+    g.xr.message(13,k)
+}
+
 fn Game.dip(mut g: Game,mut w: bxr.World,k: u64,i: u32) {
     if g.xr.tray.dipped==i {return}
     g.xr.tray.dipped=i
+    g.xr.stroke.refused=false
     g.xr.brush=pigment(g.xr.tray.collection,i.to_u64())
     g.xr.sound(mut w,SND_DIP,g.xr.kit.at(WELLS+i).pos)
     w.haptic(k.to_u32(),0.4,34.0)
@@ -220,12 +235,24 @@ fn Game.tray_input(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
                 g.xr.cursor[k]=Cursor {id:0,target:c,length:c.sub(a.aim.pos).length()}
             } else {g.xr.cursor[k]=Cursor {}}
         }
-        // A roller takes paint as soon as it touches a well.
-        if g.xr.tool is 1 | 5 && k==g.xr.tray.wield {
+        // Squeeze puts a tool back even when its ray still crosses a well.
+        if g.xr.tool!=0 && k==g.xr.tray.wield && a.grab.down && !a.select.held && !g.lesson_on() {
+            g.wield(mut w,0,k)
+            return true
+        }
+        // Adjacent wells are closer than the roller is wide. Choose one, with
+        // a little hysteresis so a resting hand doesn't buzz between two colors.
+        if g.xr.tool is 1 | 5 && k==g.xr.tray.wield && !a.select.held && !a.grab.held {
             let nap=tool_pose(a).point(xyz(0.0,0.0,-NAP))
+            let nearest=8u32
+            let best=0.05f32
             for i in 0..8u32 {
-                if g.xr.kit.shown(WELLS+i) && nap.sub(g.xr.kit.at(WELLS+i).pos).length()<0.05 {g.dip(mut w,k,i)}
+                if !g.xr.kit.shown(WELLS+i) {continue}
+                let gap=nap.sub(g.xr.kit.at(WELLS+i).pos).length()
+                let score=if i==g.xr.tray.dipped {gap-0.006} else {gap}
+                if gap<0.05 && score<best {nearest=i;best=score}
             }
+            if nearest<8 && nearest!=g.xr.tray.dipped {g.dip(mut w,k,nearest);return true}
         }
         let c=g.xr.spot(t.item).point(handle(t.item))
         let touching=t.near && key(t.item) && a.tip.sub(c).length()<grasp(t.item)
@@ -233,20 +260,13 @@ fn Game.tray_input(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
         if !touching {if t.item!=g.xr.tray.poked[k] || !t.near {g.xr.tray.poked[k]=0}} else {g.xr.tray.poked[k]=t.item}
         if t.item!=0 && (a.select.down || a.grab.down || fresh) && !(touching && !fresh && a.select.down) {
             g.xr.tray.poked[k]=t.item
+            if k==g.xr.tray.wield {g.xr.tray.primed=false}
             g.use_item(mut w,f,k,t.item)
             return true
         }
-        // The other hand flips through paint collections. Squeezing a tool puts it away.
-        if g.xr.tool is 1 | 5 && k!=g.xr.tray.wield && t.item==0 && a.select.down && !g.lesson_on() {
-            g.xr.tray.collection=(g.xr.tray.collection+1)%16
-            g.xr.tray.mixed=false
-            g.xr.tray.dipped=8
-            g.xr.sound(mut w,SND_PAGE,a.pinch,0.45,1.2)
-            g.xr.message(13,k)
-            return true
-        }
-        if g.xr.tool!=0 && k==g.xr.tray.wield && a.grab.down && !a.select.down && !g.lesson_on() {
-            g.wield(mut w,0,k)
+        // The other hand flips through paint collections.
+        if g.xr.palette_hand(k) && t.item==0 && a.select.down && !g.lesson_on() {
+            g.next_paints(mut w,k)
             return true
         }
     }
@@ -373,7 +393,7 @@ fn Game.lay_tray(mut g: Game,mut w: bxr.World,dt: f32) {
 /// Paint for the roller floats over the other hand, or over the tray when that hand is away.
 fn Game.lay_palette(mut g: Game,mut w: bxr.World,tray: bxr.input.Pose,visible: bool) {
     let show=g.xr.tool is 1 | 5 && !g.xr.hidden && !g.xr.panel.visible
-    let caption=LABEL_SIGN+22
+    let caption=COLLECTION_LABEL
     let sample=LABEL_SIGN+23
     if !show {
         g.xr.kit.hide(PALETTE)
@@ -394,7 +414,7 @@ fn Game.lay_palette(mut g: Game,mut w: bxr.World,tray: bxr.input.Pose,visible: b
     }
     let off=1-std.num.min(g.xr.tray.wield,1u64)
     let a=g.xr.actors[off]
-    let pose=tray.compose(bxr.input.Pose {pos:xyz(-0.2,0.15,-0.02),rot:orientation(0.0,14.0,0.0)})
+    let pose=tray.compose(bxr.input.Pose {pos:xyz(if off==0 {-0.2} else {0.2},0.15,-0.02),rot:orientation(0.0,14.0,0.0)})
     if a.active {
         let yaw=bxr.input.heading_of(a.grip.pos.sub(g.xr.head.pos))
         pose=bxr.input.Pose {pos:a.grip.pos,rot:math.Quat.from_rotation_y(yaw)}
@@ -406,6 +426,6 @@ fn Game.lay_palette(mut g: Game,mut w: bxr.World,tray: bxr.input.Pose,visible: b
         if on_step(g,DIP_ROLLER) {glow=std.f32.max(glow,0.22+0.2*std.f32.sin(g.xr.clock*5.0+i.to_f32()*0.7))}
         g.xr.kit.put(WELLS+i,pose.compose(bxr.input.Pose {pos:well(i.to_u64()),rot:math.Quat.IDENTITY}),if g.xr.tray.dipped==i {1.16} else {1.0},glow)
     }
-    g.xr.kit.put(caption,pose.compose(bxr.input.Pose {pos:xyz(0.0,0.071,-0.128),rot:orientation(0.0,-22.0,0.0)}),1.35)
+    g.xr.kit.put(caption,pose.compose(bxr.input.Pose {pos:xyz(0.0,0.082,-0.128),rot:orientation(0.0,-22.0,0.0)}),1.35+g.xr.warmth(caption)*0.3)
     g.xr.kit.put(sample,pose.compose(bxr.input.Pose {pos:xyz(0.0,0.03,-0.115),rot:orientation(0.0,-22.0,0.0)}),1.35)
 }

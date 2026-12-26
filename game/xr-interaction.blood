@@ -75,6 +75,8 @@ fn Game.touch_surface(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64) {
     }
     if tool==1 {
         let .Some(v)=g.plan.find_piece(id) else { return }
+        g.xr.tray.primed=false
+        if g.lesson_on() {g.xr.message(28,k);return}
         let _=g.select_id(id)
         let brush=g.xr.brush
         let args=[brush.color.to_f32(),v.accent.to_f32(),v.metal.to_f32(),brush.finish.to_f32(),v.kelvin.to_f32(),v.power.to_f32(),0.0]
@@ -100,6 +102,15 @@ fn Game.xr_frame(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     g.xr.suggested=g.model_point(f.head.pos.add(ahead))
     g.xr.tracker.update(f)
     g.xr.actors=bxr.interact.actors(g.xr.tracker,f)
+    // A brief tracking gap freezes the tool. If the source is gone, the
+    // remaining hand can finish the job without reaching for an empty slot.
+    let hand=g.xr.tray.wield
+    if hand<2 && !g.xr.tracker.hands[hand].live && g.xr.actors[1-hand].active {
+        g.xr.tray.wield=1-hand
+        g.xr.tray.primed=false
+        g.xr.wreck.live=false
+        g.xr.stroke.wet=false
+    }
     g.xr.map_room(f)
     if g.xr.plane_revision && g.view==4 { g.dirty=true }
     let busy=g.xr.tray.hot[0].item!=0 || g.xr.tray.hot[1].item!=0 || g.xr.tray.sun<2 || g.xr.shelf.hand<2
@@ -169,13 +180,13 @@ fn Game.interact(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         g.xr.pressed[k]=down
         if click {
             if k==0 { g.toggle_model(mut w,k) } else {
-                let result=g.history(false)
-                g.xr.message(2,k,result)
+                g.retrace(mut w,k,false)
             }
             return
         }
-        if !a.active || cursor.panel || g.xr.tray.hot[k].item!=0 || !(a.select.down || a.grab.down) { continue }
+        if !a.active || cursor.panel || g.xr.palette_hand(k) || g.xr.tray.hot[k].item!=0 || !(a.select.down || a.grab.down) { continue }
         if on_step(g,TAKE_KEY) || on_step(g,FITTING) || on_step(g,REVEAL) { continue }
+        if cursor.blocked {g.xr.message(29,k);return}
         let free=g.xr.tool==0 || (g.xr.tray.wield<2 && g.xr.tray.wield!=k)
         if free && a.grab.down {
             let near=g.near_piece(a.pinch)

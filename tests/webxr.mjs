@@ -349,6 +349,36 @@ export async function emulation(run,url,fast){
       await scene(2)
       await page.evaluate(at=>player.stow(at),slot)
       assert.equal(await page.evaluate(()=>{const g=document.querySelector('#game').session.a.g;g.command('xr',22);return g.args[6]}),0,'the hammer goes back')
+      if(fast){
+        // Try a patch with the left hand and the two tray buttons with the right.
+        const paint=await page.evaluate(async()=>{
+          const menu=document.querySelector('#game').session,g=menu.a.g
+          const read=()=>{g.command('xr',22);return g.args[2]}
+          const {roller,undo,redo,wells}=player.ITEM
+          player.rest()
+          const slot=player.where(roller).at
+          await player.take(roller,'left')
+          await player.take(wells+2,'left')
+          g.command('xr',22)
+          const dipped=g.args[1]
+          player.rest('left')
+          await player.aim([-1.6,1.6,-2.8],'left')
+          await player.press(1,'left');await player.press(0,'left')
+          const wet=read()
+          await player.take(undo)
+          const lifted=read(),tip=menu.tip
+          await player.take(redo)
+          const back=read()
+          await player.aim(slot,'left');await player.press(1,'left');await player.press(0,'left')
+          return {dipped,wet,lifted,tip,back,edits:menu.a.plan.changes}
+        })
+        assert.equal(paint.dipped,2)
+        assert.ok(paint.wet>0)
+        assert.equal(paint.lifted,0)
+        assert.match(paint.tip,/Wet paint lifted/)
+        assert.equal(paint.back,paint.wet)
+        assert.equal(paint.edits,0)
+      }
       const bought=await page.evaluate(()=>{
         const a=document.querySelector('#game').session.a,g=a.g
         for(let i=0;i<200;i++)if(!g.command('buy',0,Math.sin(i*2.3)*2.4,Math.cos(i*1.7)*2,[0,90,180,270][i%4])){a.sync('buy');return a.plan.pieces.find(p=>!p.original).id}

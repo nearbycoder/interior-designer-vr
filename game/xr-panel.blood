@@ -236,7 +236,7 @@ fn Headset.tools(mut h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr
         let at=1+k*4
         let holding=h.tray.wield==k && tool_item(h.tool)!=0
         let item=h.tray.hot[k].item!=0
-        let live=point.panel || item || (point.id>0 && (point.id<SURFACE_ID || h.tool!=0 || h.shelf.hand==k))
+        let live=point.panel || item || (!h.palette_hand(k) && point.id>0 && (point.id<SURFACE_ID || h.tool!=0 || h.shelf.hand==k))
         let color=if point.panel || item {0xeba058u32} else if h.code!=0 {0xe33935} else if live {0xffd685} else {0xd9cfbf}
         let origin=if a.kind==bxr.abi.HAND_CONTROLLER {a.aim.pos.add(a.aim.forward().scale(0.02))} else {a.aim.pos}
         let end=point.target

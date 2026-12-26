@@ -286,10 +286,12 @@ export class Signs {
     }
     if(state.tool===1||state.tool===5){
       a.g.command('xr',22)
-      const [collection,,painted]=a.g.args
+      const [collection,,painted,,,,,,side]=a.g.args
       menu.painted=painted
-      this.label(22,styles[collection].name)
-      this.label(23,finishes[a.brush.finish],'',true)
+      this.label(22,styles[collection].name+(state.on?'':'   ›'))
+      const progress=Math.min(100,Math.floor(painted/(side<4?.56:.4)*20)*5)
+      const surface=side===4?'Floor':side===5?'Ceiling':'Wall'
+      this.label(23,finishes[a.brush.finish],painted>0?surface+' · '+progress+'%':'',true)
     }
     if(state.tool===2)this.label(31,length(state.distance,a.prefs),'',true)
     if(this.dirty){

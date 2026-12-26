@@ -41,6 +41,21 @@ fn Room.aperture(r: Room,side: u64) -> Aperture {
     if s.span>0.0 {s.frame()} else {r.standard(side,s.opening)}
 }
 
+/// Coordinates are measured to the right from inside, including on the two
+/// mirrored faces. A window interrupts plaster, but still stops a hand.
+fn Room.in_opening(r: Room,side: u64,p: math.Vec3) -> bool {
+    let profile=r.sides[side].opening
+    if profile==0 {return false}
+    if profile==3 {return true}
+    let a=r.aperture(side)
+    let u=match side {0=>p.x-r.x,1=>p.z-r.z,2=>r.x-p.x,_=>r.z-p.z}
+    let x=(u-a.offset).abs()
+    let radius=a.span*0.5
+    if x>=radius || p.y<a.sill || p.y>=a.head {return false}
+    let crown=p.y-(a.head-radius)
+    profile!=4 || crown<=0.0 || x*x+crown*crown<radius*radius
+}
+
 fn Aperture.fits(a: Aperture,profile: u32,width: f32,h: f32) -> bool {
     if a.span==0.0 {return a.offset==0.0 && a.sill==0.0 && a.head==0.0}
     if a.span<0.36 || a.span+2.0*a.offset.abs()>width-0.2399 || a.head>h-0.1199 {return false}

@@ -30,7 +30,21 @@ fn Game.touch(mut g: Game) {
     g.revision += 1
 }
 
+/// A restored snapshot has its own furniture, walls and room indices. No
+/// falling pieces, cracks or paint from the discarded room can follow it.
+fn Game.clear_gestures(mut g: Game) {
+    if !g.xr.active {return}
+    g.unlift()
+    g.xr.hold=Hold {}
+    g.xr.shelf.hand=NO_HAND
+    g.xr.stroke=Stroke {}
+    g.xr.wreck=Wreck {}
+    g.xr.wreckage=Wreckage {}
+    g.xr.tray.primed=false
+}
+
 fn Game.reset_session(mut g: Game) {
+    g.clear_gestures()
     g.past.clear()
     g.future.clear()
     g.room = 0
@@ -78,6 +92,7 @@ fn Game.history(mut g: Game, redo: bool) -> u32 {
         g.future.push(g.plan.clone())
         g.plan = move last
     }
+    g.clear_gestures()
     g.preview = false
     g.room = std.num.min(g.room,g.plan.rooms.len().to_u32()-1)
     if g.plan.find_piece(g.selected) is .None { g.selected = 0 }
@@ -91,6 +106,7 @@ fn Game.commit(mut g: Game, move next: Plan, selected: u32, room: u32, hours: u3
     if g.past.len() >= MAX_HISTORY { g.past = g.past.slice(1,g.past.len()) }
     g.past.push(g.plan.clone())
     g.future.clear()
+    if g.xr.stroke.paused {g.xr.stroke=Stroke {}}
     next.hours += hours
     if record_work { next.changes += 1 }
     g.plan = move next
@@ -396,14 +412,17 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
                 let finish = uint(a[3],FINISH_COUNT-1)
                 let top=if a[6]>0.0 {uint(a[6],FINISH_COUNT)} else {v.worktop}
                 let changed = v.color != color || v.accent != accent || v.metal != metal || v.finish != finish || top!=v.worktop
+                let kelvin=uint(clamp(a[4],1800.0,7000.0),7000)
+                let power=uint(a[5],100)
+                if !changed && v.kelvin==kelvin && v.power==power {return UNCHANGED}
                 v.worktop=top
                 if changed { hours = v.restore() }
                 v.color = color
                 v.accent = accent
                 v.metal = metal
                 v.finish = finish
-                v.kelvin = uint(clamp(a[4],1800.0,7000.0),7000)
-                v.power = uint(a[5],100)
+                v.kelvin = kelvin
+                v.power = power
                 p.pieces[i] = v
             }
             15 => p.pieces[i].locked = !v.locked

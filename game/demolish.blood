@@ -124,6 +124,7 @@ fn Game.swing(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     g.xr.wreck.live=true
     let cursor=g.xr.cursor[k]
     if !ready || cursor.panel || g.xr.tray.hot[k].item!=0 {return false}
+    if cursor.blocked {return false}
     if a.select.down {
         g.xr.wreck.nod=0.16
         if cursor.id!=0 {g.strike(mut w,k,cursor.id,cursor.target); return true}
@@ -133,6 +134,7 @@ fn Game.swing(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     let path=head.sub(last)
     let speed=path.length()/std.f32.max(f.dt,0.004)
     if speed<1.15 || path.length()>0.9 {return false}
+    if !g.reaches(last) {return false}
     // The head sweeps a short segment every frame. Test both what it entered and what it crossed.
     let id=g.near_piece(head)
     let at=head

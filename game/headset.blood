@@ -27,7 +27,7 @@ struct Hold {
     changed: bool = false
 }
 
-@derive(Copy)
+@derive(Copy,Eq)
 struct XRBrush {
     color: u32 = 0x9ba889
     finish: u32 = 0
@@ -55,6 +55,7 @@ struct Cursor {
     target: math.Vec3 = math.Vec3.ZERO
     length: f32 = 0.0
     panel: bool = false
+    blocked: bool = false
     u: f32 = 0.0
     v: f32 = 0.0
 }
@@ -159,7 +160,9 @@ fn Headset.settings(mut h: Headset,a: [f32]) {
     h.tool=uint(a[6],7)
     if tool_item(h.tool)==0 {h.tray.wield=NO_HAND}
     else if h.tray.wield>1 {h.tray.wield=h.tracker.primary()}
-    h.brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],FINISH_COUNT-1),trim:uint(a[9],3)}
+    let brush=XRBrush {color:uint(a[7],0xffffff),finish:uint(a[8],FINISH_COUNT-1),trim:uint(a[9],3)}
+    if brush!=h.brush {h.tray.dipped=8;h.stroke.refused=false}
+    h.brush=brush
     h.scale=clamp(a[10],0.72,1.35)
     h.quick=a[11]>0.0
     h.fit.arm=clamp(a[12],1.0,2.5)
@@ -265,7 +268,7 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
     if command==22 {
         a[0]=g.xr.tray.collection.to_f32()
         a[1]=g.xr.tray.dipped.to_f32()
-        a[2]=if g.xr.stroke.total>0 {g.xr.stroke.done.to_f32()/g.xr.stroke.total.to_f32()} else {0.0}
+        a[2]=if g.xr.stroke.total>0 && !g.xr.stroke.paused {g.xr.stroke.done.to_f32()/g.xr.stroke.total.to_f32()} else {0.0}
         a[3]=g.xr.wreck.hits.to_f32()
         // What the hand with the tool points at.
         let k=std.num.min(g.xr.tray.wield,1u64)
@@ -273,6 +276,7 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         a[5]=g.xr.cursor[k].id.to_f32()
         a[6]=g.xr.tool.to_f32()
         a[7]=if g.xr.stroke.refused {1.0} else {0.0}
+        a[8]=if g.xr.stroke.owner!=0 {((g.xr.stroke.owner-SURFACE_ID)%8).to_f32()} else {-1.0}
     }
     if command==23 {g.xr.tray.toast=a[1]>0.0}
     if command==24 {

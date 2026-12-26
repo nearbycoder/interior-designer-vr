@@ -1,7 +1,35 @@
 namespace maison
 
+/// A ray starts at the controller, which can be beyond a partition with
+/// extended reach. Check the short segment from the eyes to the hand first.
+fn Game.reaches(g: Game,hand: math.Vec3) -> bool {
+    if g.view!=0 {return true}
+    let eye=g.xr.head.pos
+    if hand.y<0.0 {return false}
+    for r in g.plan.rooms {
+        let x=eye.x-r.x
+        let z=eye.z-r.z
+        let u=hand.x-r.x
+        let v=hand.z-r.z
+        let inside=x.abs()<=r.w*0.5 && z.abs()<=r.d*0.5
+        if inside && r.use_id!=6 && hand.y>r.h {return false}
+        if inside && u.abs()<=r.w*0.5 && v.abs()<=r.d*0.5 {return true}
+        for i in 0..4u64 {
+            let from=r.near_side(x,z,i.to_u32())
+            let to=r.near_side(u,v,i.to_u32())
+            if (from<0.0)==(to<0.0) {continue}
+            let at=eye.lerp(hand,from/(from-to))
+            let along=if i%2==0 {at.x-r.x} else {at.z-r.z}
+            if along.abs()>r.wall_width(i)*0.5+0.06 || at.y>r.h {continue}
+            if !(r.sides[i].opening is 1 | 3 | 4) || !r.in_opening(i,at) {return false}
+        }
+    }
+    true
+}
+
 fn Game.aim(g: Game,w: bxr.World,a: bxr.interact.Actor) -> Cursor {
     let ray=a.aim
+    if !g.reaches(ray.pos) {return Cursor {blocked:true}}
     let dir=ray.forward()
     let point=Cursor { length:std.f32.min(g.xr.reach,1.51) }
     if w.pick(ray.pos,dir,g.xr.reach) is .Some(hit) {
@@ -38,6 +66,7 @@ fn Game.near_piece(g: Game,p: math.Vec3) -> u32 {
         let margin=std.f32.max(dx,std.f32.max(dy,dz))
         if margin<best { best=margin;found=v.id }
     }
+    if found!=0 && !g.reaches(p) {return 0}
     found
 }
 
@@ -207,4 +236,22 @@ fn Game.jump(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,k: u64,target: math
     g.xr.sound(mut w,bxr.abi.SND_WHOOSH,g.xr.actors[k].pinch,0.45)
     g.xr.message(7,k)
     g.dirty=true
+}
+
+test "extended reach respects the spring of an arch, the jambs and closed glass" {
+    let g=Game {}
+    let r=Room {w:4.0,d:3.0,h:2.7}
+    r.sides[0].set_frame(4,Aperture {span:1.6,offset:0.5,head:2.3})
+    g.plan.rooms.push(move r)
+    g.xr.head.pos=xyz(0.5,1.5,-1.15)
+    assert g.reaches(xyz(0.5,1.5,-1.85))
+    assert !g.reaches(xyz(2.2,1.5,-1.85))
+    g.xr.head.pos=xyz(1.17,2.15,-1.15)
+    assert !g.reaches(xyz(1.17,2.15,-1.85))
+    g.xr.head.pos=xyz(0.5,1.5,-1.15)
+    g.plan.rooms[0].sides[0].set_frame(5,Aperture {})
+    assert !g.reaches(xyz(0.5,1.5,-1.85))
+    assert g.reaches(xyz(0.5,1.5,-1.44))
+    g.view=3
+    assert g.reaches(xyz(0.5,1.5,-1.85))
 }

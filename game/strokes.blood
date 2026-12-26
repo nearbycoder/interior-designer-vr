@@ -22,6 +22,7 @@ struct Stroke {
     v: f32 = 0.0
     // A touching or triggered roller this frame, and whether the last frame was.
     wet: bool = false
+    paused: bool = false
     wave: f32 = 0.0
     noise: f32 = 0.0
     refused: bool = false
@@ -40,6 +41,22 @@ fn extent(r: Room,side: u32) -> math.Vec2 {
 fn Game.drop_stroke(mut g: Game,mut w: bxr.World) {
     for e in g.xr.stroke.marks {w.despawn(e)}
     g.xr.stroke=Stroke {}
+}
+
+/// A wet pass isn't a purchase. Undo hides it first, and Redo can put the
+/// same coverage back without charging for a wall or losing the last edit.
+fn Game.retrace(mut g: Game,mut w: bxr.World,k: u64,redo: bool) {
+    let paint=g.xr.stroke.owner!=0 && g.xr.stroke.paused==redo
+    let result=0u32
+    if paint {
+        g.xr.stroke.paused=!redo
+        g.xr.stroke.wet=false
+        g.xr.tray.primed=false
+        for e in g.xr.stroke.marks {w.set_shown(e,redo)}
+        if redo && g.xr.stroke.marks.len()==0 {g.coat(mut w)}
+    } else { result=g.history(redo) }
+    g.xr.sound(mut w,if result==0 {bxr.abi.SND_CLICK} else {bxr.abi.SND_FAIL},g.xr.actors[k].pinch)
+    g.xr.message(if paint {if redo {27} else {26}} else if redo {25} else {24},k,result)
 }
 
 /// Evenly spaced lines from `a` to `b`, with the nearest ones moved onto the two edges of an opening.
@@ -158,7 +175,7 @@ fn Game.dry(mut g: Game,mut w: bxr.World,dt: f32) {
 /// Another edit cleared the world while paint was still wet.
 fn Game.remark(mut g: Game,mut w: bxr.World) {
     g.xr.stroke.marks.clear()
-    if g.xr.stroke.owner==0 {return}
+    if g.xr.stroke.owner==0 || g.xr.stroke.paused {return}
     if ((g.xr.stroke.owner-SURFACE_ID)/8).to_u64()>=g.plan.rooms.len() {g.xr.stroke=Stroke {}; return}
     g.coat(mut w)
 }
@@ -223,7 +240,7 @@ test "wet paint reaches every point around a door and never the door" {
 
 /// Runs every frame while the roller is out. Returns true when it used the frame.
 fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
-    if g.xr.stroke.wave>0.0 {
+    if g.xr.stroke.wave>0.0 && !g.xr.stroke.paused {
         g.xr.stroke.wave+=f.dt*7.5
         let u=g.xr.stroke.u
         let v=g.xr.stroke.v
@@ -246,6 +263,7 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
             }
         }
         g.drop_stroke(mut w)
+        g.xr.tray.primed=false
         let k=std.num.min(g.xr.tray.wield,1u64)
         g.xr.sound(mut w,if status==0 {bxr.abi.SND_CHIME} else {bxr.abi.SND_FAIL},g.xr.actors[k].pinch,0.5)
         g.xr.message(8,k,status)
@@ -258,11 +276,19 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     if !a.active {g.xr.stroke.wet=false; return false}
     if !a.select.held {g.xr.tray.primed=true}
     let cursor=g.xr.cursor[k]
-    let owner=if g.xr.tray.primed && a.select.held && !cursor.panel && cursor.id>=SURFACE_ID && g.xr.tray.hot[k].item==0 {cursor.id} else {0u32}
+    if !g.xr.tray.primed || cursor.panel || cursor.blocked || g.xr.tray.hot[k].item!=0 {
+        g.xr.stroke.wet=false
+        if !a.select.held {g.xr.stroke.refused=false}
+        return false
+    }
+    if on_step(g,DIP_ROLLER) {
+        if a.select.down {g.xr.message(28,k)}
+        return true
+    }
+    let owner=if a.select.held && cursor.id>=SURFACE_ID {cursor.id} else {0u32}
     // A pass that runs over an edge onto the ceiling or the next wall is still about the first one.
     // Another surface takes a new press.
     let mine=g.xr.stroke.owner
-    if owner!=0 && mine!=0 && owner!=mine && g.xr.stroke.done>0 && !a.select.down {owner=0}
     let hit=cursor.target
     let reach=cursor.length
     // Contact needs no button at all.
@@ -273,7 +299,9 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
     if dx.abs()<r.w*0.5+0.3 && dz.abs()<r.d*0.5+0.3 && nap.y>0.0 && nap.y<r.h {
         let touching=false
         for side in 0..4u32 {
-            if r.sides[side.to_u64()].opening!=3 && r.near_side(dx,dz,side)<0.11 {
+            let face=side.to_u64()
+            let gap=r.near_side(dx,dz,side)
+            if gap>= -0.05 && gap<0.11 && !r.in_opening(face,nap) {
                 // In a corner it touches two walls, and goes on with the one it was on.
                 let id=SURFACE_ID+g.room*8+side
                 if touching && id!=mine {continue}
@@ -284,13 +312,28 @@ fn Game.roll(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) -> bool {
             }
         }
     }
+    if owner!=0 && mine!=0 && owner!=mine && !g.xr.stroke.paused && !a.select.down && (a.select.held || g.xr.stroke.wet) {owner=0}
+    if owner!=0 && (owner-SURFACE_ID)%8<4 {
+        let face=((owner-SURFACE_ID)%8).to_u64()
+        let wall=g.plan.rooms[((owner-SURFACE_ID)/8).to_u64()]
+        if wall.sides[face].opening is 2 | 5 && wall.in_opening(face,hit) {
+            if a.select.down {g.xr.tray.primed=false;g.xr.message(30,k)}
+            g.xr.stroke.wet=false
+            return true
+        }
+    }
+    if owner!=0 && on_step(g,PAINT_WALL) && (owner-SURFACE_ID)%8>=4 {
+        if a.select.down {g.xr.message(28,k)}
+        g.xr.stroke.wet=false
+        return true
+    }
     if owner==0 {
         g.xr.stroke.wet=false
         if !a.select.held {g.xr.stroke.refused=false}
         return false
     }
     if g.xr.stroke.refused {return true}
-    if g.xr.stroke.owner!=owner || g.xr.stroke.brush.color!=g.xr.brush.color || g.xr.stroke.brush.finish!=g.xr.brush.finish {
+    if g.xr.stroke.paused || g.xr.stroke.owner!=owner || g.xr.stroke.brush!=g.xr.brush {
         let code=g.begin_stroke(mut w,owner)
         if code!=0 {
             g.xr.stroke.refused=true
