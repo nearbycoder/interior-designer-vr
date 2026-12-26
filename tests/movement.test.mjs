@@ -187,6 +187,35 @@ test('bare hands walk by swinging both arms and stop when the arms do',async()=>
   const rest=p.head();p.frame(30)
   assert.deepEqual(p.head(),rest)
 })
+test('a seated jog starts straight ahead while looking to either side of the room',async()=>{
+  for(const look of [-1.2,1.2]){
+    const p=await house(),{g}=p
+    const [x,,z]=p.head()
+    for(let i=-30;i<=90;i++){
+      const t=Math.max(0,i/90)
+      for(const side of [0,1]){
+        const reach=(side?-1:1)*.17*Math.sin(t*2*Math.PI*1.2)
+        p.set(side,{bare:true,x:side?.23:-.23,y:.85+.4*reach,z:-.2-reach,pitch:0,curl:.5})
+      }
+      p.step(p.hands,[],p.height,look*Math.sin(t*1.7))
+    }
+    const [tx,,tz]=g.x.input.subarray(abi.IN_HEAD)
+    assert.ok(z-tz>.4,'forward travel after a second: '+(z-tz))
+    near(tx,x,.1)
+    g.free()
+  }
+})
+test('recentering during a jog does not slide the player past the arrival point',async()=>{
+  const p=await house(),{g}=p
+  const start=p.head()
+  stroll(p,105)
+  assert.ok(start[2]-p.head()[2]>.2)
+  g.command('xr',1)
+  const arrival=p.head()
+  p.frame(45)
+  assert.deepEqual(p.head(),arrival)
+  g.free()
+})
 test('arms that move together, or a walk set to teleport only, go nowhere',async()=>{
   for(const [options,apart] of [[{},0],[{pace:0},Math.PI]]){
     const p=await house(options)

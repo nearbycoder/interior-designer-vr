@@ -27,8 +27,8 @@ export function rig(g,mode=abi.MODE_VR) {
   let tick=0
   const camera=new Camera().face([0,1.33,0],[0,1.33,-1],88)
   camera.aspect=1
-  return (hands=[],planes=[],height=1.33)=>{
-    camera.face([0,height,0],[0,height,-1],88)
+  return (hands=[],planes=[],height=1.33,look=0)=>{
+    camera.face([0,height,0],[-Math.sin(look),height,-Math.cos(look)],88)
     const {x}=g
     const b=x.input
     b.fill(0)

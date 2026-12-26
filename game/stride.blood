@@ -34,6 +34,8 @@ fn Fit.wanted(s: Fit) -> f32 {
 
 /// Measures the player afresh.
 fn Fit.measure(mut s: Fit,height: f32) {
+    // After recentering, neither momentum nor a partial stroke belongs to the new position.
+    s.swing=bxr.interact.Swing.new()
     s.tracked=height
     s.unlike=0.0
     s.lift=s.wanted()
