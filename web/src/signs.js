@@ -252,7 +252,12 @@ export class Signs {
     const tip=menu.tip&&!menu.visible?menu.tip:''
     this.part('toast',tip&&tip+menu.error,0,420,1024,92,()=>{
       this.plate(12,428,1000,76,38,menu.error?'#8d2540':'#41563f','#f3dcb2')
-      this.text(tip,512,467,35,'#fffaf0',930,{align:'center',weight:700})
+      const lines=this.lines(tip,37,930,sans,700)
+      if(lines.length<2)this.text(tip,512,467,39,'#fffaf0',930,{align:'center',weight:700})
+      else{
+        this.text(lines[0],512,450,31,'#fffaf0',930,{align:'center',weight:700})
+        this.text(lines.slice(1).join(' '),512,483,31,'#fffaf0',930,{align:'center',weight:700})
+      }
     })
     const lean=state.on
     this.label(0,state.view===3?'Step inside':'Dollhouse')

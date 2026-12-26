@@ -3,8 +3,11 @@ namespace maison
 /// A ray starts at the controller, which can be beyond a partition with
 /// extended reach. Check the short segment from the eyes to the hand first.
 fn Game.reaches(g: Game,hand: math.Vec3) -> bool {
+    g.clear_path(g.xr.head.pos,hand)
+}
+
+fn Game.clear_path(g: Game,eye: math.Vec3,hand: math.Vec3) -> bool {
     if g.view!=0 {return true}
-    let eye=g.xr.head.pos
     if hand.y<0.0 {return false}
     for r in g.plan.rooms {
         let x=eye.x-r.x
@@ -164,10 +167,25 @@ fn Game.holding(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     let delta=g.model_point(dest).sub(hold.point)
     if !hold.changed && delta.length()<0.028 && (angle-start.angle).abs()<4.9 && (hold.scale-1.0).abs()<0.016 { return }
     let elevation=if start.mount()==2 || start.mount()==3 {std.f32.max(0.0,start.y+delta.y)} else {-1.0f32}
-    let args=[start.x+delta.x,start.z+delta.z,angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},start.w*hold.scale,start.h*hold.scale,start.d*hold.scale,elevation,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    // The grip follows world space. Only convert back to room coordinates
+    // once we know which floor is under the center of the piece.
+    let home=g.plan.rooms[start.room.to_u64()]
+    let center=xyz(home.x+start.x+delta.x,dest.y,home.z+start.z+delta.z)
+    let room=start.room
+    if g.view!=4 && g.room_at(center) is .Some(index) {room=index}
+    let r=g.plan.rooms[room.to_u64()]
+    if start.mount()==3 && room!=start.room {elevation=-1.0}
+    // A chair picked through an opening can move out of sight even if
+    // it stays in its original room. Check the full ray across a wall.
+    let across=(a.aim.pos.x-r.x).abs()>r.w*0.5 || (a.aim.pos.z-r.z).abs()>r.d*0.5
+    let args=[center.x-r.x,center.z-r.z,angle,g.xr.snap,if g.xr.align {1.0f32} else {0.0},start.w*hold.scale,start.h*hold.scale,start.d*hold.scale,elevation,(room+1).to_f32(),0.0,0.0,0.0,0.0,0.0,0.0]
     let was_bad=g.invalid
     g.xr.code=g.perform(mut w,30,mut args)
     if g.preview {
+        if !g.reaches(a.aim.pos) || (across && (!g.clear_path(a.aim.pos,dest) || !g.clear_path(dest,center))) {
+            g.invalid=BEHIND_WALL
+            g.xr.code=g.invalid
+        }
         if g.xr.lift.id!=start.id {g.unlift();g.heave(mut w,start,k)}
         else {g.dirty=false}
     }

@@ -117,7 +117,7 @@ function surface(a) {
     ${pair(choose('material','Material',finishes,b.finish),a.wall<4||a.wall===6?choose('trim','Trim',trims,b.trim):'')}
     <div class="material-grid">${samples.map(n=>'<button data-action="material" data-id="'+n+'" title="'+finishes[n]+'" aria-label="'+finishes[n]+'" aria-pressed="'+(b.finish===n)+'" class="mat-'+n+'" style="--c:'+color(defaultFinish(n,a.plan.style))+'"></button>').join('')}</div>
     ${cost('Surface area',a.prefs.units==='ft'?(quote.area*10.76391).toFixed(1)+' ft²':quote.area.toFixed(2)+' m²')}
-    ${a.priced?cost('Budget change',moneyDelta(quote.cost)):''}
+    ${a.priced?cost('Budget change',moneyDelta(quote.cost))+cost('Work time',quote.hours+' h'):''}
     <div class="apply-row">${button('paint','Apply finish','check','btn wine')}${button('paint-mode','Roller','paint-roller','btn secondary','aria-pressed="'+(a.tool==='paint')+'"')}</div>
     ${info(a.tool==='paint'?'Select a surface or a piece in the scene to apply the sample.':'Select a wall in the scene or choose a surface above.')}
   </div>`

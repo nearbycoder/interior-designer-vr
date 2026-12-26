@@ -220,6 +220,37 @@ export async function emulation(run,url,fast){
       }
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
+  await run('A seated move in IWER warns at a jamb and follows the chair into the next room',async({page,pick,ready,action,shot})=>{
+    await headsetPage(page,quest,false)
+    await page.goto(url+'#play')
+    await ready()
+    await action('xr')
+    if(!fast)await page.setViewportSize(stereoSize)
+    await enter(page,pick,'vr',false,fast)
+    await page.evaluate(async()=>{
+      const m=document.querySelector('#game').session,{a}=m
+      await a.start({mode:1,property:0,variant:2,style:0})
+      m.call(2,0);m.call(25,0)
+      a.op('buy',64,-1.8,0)
+      player.rest('left');player.rest()
+      await player.until(20)
+      await player.aim([-1.8,.44,0])
+      await player.press(1)
+      await player.aim([-2.55,.44,0])
+      await player.until(6)
+    })
+    const read=()=>page.evaluate(()=>{
+      const m=document.querySelector('#game').session,{a}=m
+      return {tip:m.tip,code:m.placement,room:a.plan.pieces[0].room}
+    })
+    assert.deepEqual(await read(),{code:3,tip:'Slide the piece away from the doorway.',room:0})
+    await shot('xr-clearance')
+    await page.evaluate(async()=>{await player.aim([-4.51,.44,-.77]);await player.until(8)})
+    assert.deepEqual(await read(),{code:0,tip:'',room:0})
+    await page.evaluate(async()=>{await player.press(0);await player.until(12)})
+    assert.equal((await read()).room,1)
+    await page.evaluate(()=>session.end())
+  },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   for(const hands of fast?[false,true]:[false]){
     await run('The first day teaches walking, tools, paint, furniture and light with '+(hands?'bare hands':'controllers'),async({page,pick,ready,action,shot,sheet})=>{
       await headsetPage(page,hands?android:quest,hands)

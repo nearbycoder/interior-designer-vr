@@ -21,7 +21,7 @@ fn Surface.set_frame(mut s: Surface,profile: u32,ap: Aperture) {
     s.head=ap.head
 }
 fn Aperture.mirror(a: Aperture) -> Aperture {
-    Aperture {span:a.span,offset:-a.offset,sill:a.sill,head:a.head}
+    Aperture {span:a.span,offset:if a.offset==0.0 {0.0} else {-a.offset},sill:a.sill,head:a.head}
 }
 fn Room.wall_width(r: Room,side: u64) -> f32 {if side%2==0 {r.w} else {r.d}}
 fn Room.standard(r: Room,side: u64,profile: u32) -> Aperture {

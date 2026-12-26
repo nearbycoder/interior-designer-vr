@@ -8,12 +8,13 @@ export const OP = Object.freeze({
 })
 
 export const messages = [
-  '', 'Keep the entire piece inside the room.', 'There’s another piece in the way.', 'Leave the doorway clear.',
-  'This would exceed the project budget.', 'Select a piece first.', 'This option is locked.', 'The studio needs more cash.',
+  '', 'Turn the piece or bring it inside the wall.', 'Move clear of the other furniture.', 'Slide the piece away from the doorway.',
+  'Over budget. Try a cheaper option or undo an edit.', 'Select a piece first.', 'This option is locked.', 'The studio needs more cash.',
   'This design isn’t supported.', 'This project is at capacity.', 'This view is read-only.', 'Make a change first.',
   'There isn’t enough clear space here.', 'There are no more changes in that direction.',
   'Choose a solid wall or move clear of glazing.', 'Change the width or number of bays to fit these units.',
-  'Leave room for the frame on both sides and above the opening.'
+  'Leave room for the frame on both sides and above the opening.',
+  'Aim through a doorway or use the dollhouse.'
 ]
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()

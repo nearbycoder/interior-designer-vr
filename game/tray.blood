@@ -386,7 +386,7 @@ fn Game.lay_tray(mut g: Game,mut w: bxr.World,dt: f32) {
         g.xr.kit.put(clock,tray.compose(cradle(SUNARC)).compose(bxr.input.Pose {pos:xyz(0.0,0.022,0.0),rot:math.Quat.IDENTITY}),0.95)
     } else {g.xr.kit.hide(clock)}
     g.lay_palette(mut w,tray,visible)
-    if g.xr.tray.toast && !g.xr.panel.visible && !hidden {g.xr.kit.put(TOAST_SIGN,g.xr.ahead(xyz(0.0,-0.13,-0.98),0.0,-7.0))}
+    if g.xr.tray.toast && !g.xr.panel.visible && !hidden {g.xr.kit.put(TOAST_SIGN,g.xr.ahead(xyz(0.0,-0.13,-0.98),0.0,-7.0),1.22)}
     else {g.xr.kit.hide(TOAST_SIGN)}
 }
 

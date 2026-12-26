@@ -148,9 +148,9 @@ A tray follows you at your lap. Reach for a thing and pull the trigger or pinch,
 
 Tap a lamp or a fireplace to switch it on or off. Squeeze to put a tool back, or press over its empty place on the tray.
 
-The two round buttons undo and redo. While the roller is out, Undo lifts an unfinished coat first. Redo puts the wet paint back. A completed surface counts as one edit, including its cost and work hours.
+The two round buttons undo and redo. While the roller is out, Undo lifts an unfinished coat first. Redo puts the wet paint back. A completed surface counts as one edit, including its cost and work hours. The tablet quotes the extra work before you apply a finish. **All walls** skips matching walls and open spans. If you rebuild a partition, both sides regain their finishes and their current material costs.
 
-Whatever you can pick up or press gets a warm edge as you reach for it, and your fingertip glows when it is close enough to touch. A carried piece trails and leans a little behind your hand. The frame on the floor shows where it will stand: let go and it drops into place, or glides back to where it was if it doesn't fit. You can catch it again on the way down.
+Whatever you can pick up or press gets a warm edge as you reach for it, and your fingertip glows when it is close enough to touch. A carried piece trails and leans a little behind your hand. Guide it through a doorway or move it between rooms in the dollhouse. The frame on the floor shows where it will stand. If a warning appears, keep holding and move or turn the piece until it clears. Let go to place it, or release while blocked to send it home. You can catch it again on the way down.
 
 ### Meet the client
 

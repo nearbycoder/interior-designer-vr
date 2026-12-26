@@ -5,7 +5,7 @@ import { daily, documentFor, localId } from './storage.js'
 import { clamp } from './camera.js'
 import { Sound } from './sound.js'
 import { packLayout } from './models.js'
-import { toast, productName } from './ui.js'
+import { toast, productName, money } from './ui.js'
 
 export const SURFACE=16000000
 export const walls=['North wall','East wall','South wall','West wall','Floor','Ceiling','All walls']
@@ -101,11 +101,10 @@ export class Workspace {
   get camera(){return this.scene.camera}
   get brushQuote(){
     const {g,wall,brush:b}=this
-    if(g.command('quote',wall,b.color,b.finish,b.trim))return {cost:0,area:0,changed:false}
-    const [cost,area,changed]=g.args
-    return {cost,area,changed:!!changed}
+    if(g.command('quote',wall,b.color,b.finish,b.trim))return {cost:0,area:0,changed:false,hours:0}
+    const [cost,area,changed,hours]=g.args
+    return {cost,area,changed:!!changed,hours}
   }
-  get brushCost(){return this.brushQuote.cost}
   freshRecord(name) {
     const plan=this.g.read()
     const taken=this.vault.list().map(p=>p.name)
@@ -221,6 +220,7 @@ export class Workspace {
       if(!this.quiet)this.sound.play(['paint','finish','opening'].includes(op)?'paint':['present'].includes(op)?'reveal':'place')
       else this.sound.play(op==='paint'?'paint':'select')
       this.save()
+      this.xr?.visits?.edited()
     }
     if(op==='room'){
       if(this.view==='plan'&&this.elevation>=0)this.pan=null
@@ -315,7 +315,10 @@ export class Workspace {
     }
   }
   applyBrush(){
-    const b=this.brush
+    const b=this.brush,q=this.brushQuote
+    if(!q.changed)return this.alert(q.area?'This finish is already in place.':'Choose a wall with a solid section.')
+    const excess=this.report.cost+q.cost-this.plan.budget
+    if(this.priced&&excess>0)return this.alert(money(excess)+' over budget. Try a less costly finish.','error')
     if(this.op('paint',this.wall,b.color,b.finish,b.trim))this.alert(walls[this.wall]+' refinished','ok')
   }
   setTab(tab){

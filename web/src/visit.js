@@ -3,6 +3,7 @@ import { categories, families, finishes, unpack } from '../../content/catalog.mj
 import { visits, praise, wallLines, paperLines, floorLines, kept, restored, gone, missing, overspent, thrifty } from '../../content/visits.mjs'
 import { newSeed } from './storage.js'
 import { SURFACE, facts, canStart } from './workspace.js'
+import { requestHint } from './advice.js'
 
 // The poses in figure.blood.
 export const POSE=Object.freeze({still:0,wave:1,cover:2,gasp:3,clap:4,point:5,think:6,heart:7,cheer:8,explain:9,shrug:10})
@@ -147,6 +148,7 @@ export class Visits {
   }
   count(){
     const now=facts(this.a.plan).map(q=>q.have>=q.count)
+    now.push((this.a.report||this.a.g.read(3)).personal===100)
     const last=this.met
     this.met=now
     return last?now.findIndex((v,i)=>v&&!last[i]):-1
@@ -158,10 +160,12 @@ export class Visits {
     this.dear=heirloom(this.a.g)
     const i=this.count()
     if(i<0)return
-    const {a}=this,need=a.plan.needs[i],fresh=a.plan.pieces.filter(p=>!p.original&&families[unpack(p.sku).family].tag===need.tag)
-    if(fresh.length)a.g.command('xr',29,fresh[fresh.length-1].id)
+    const {a}=this,need=a.plan.needs[i]
+    const tag=need?.tag??this.client.nearby
+    const fresh=a.plan.pieces.findLast(p=>!p.original&&families[unpack(p.sku).family].tag===tag&&(tag!==3||p.power>0))
+    if(fresh)a.g.command('xr',29,fresh.id)
     const left=this.met.filter(v=>!v).length
-    this.menu.notice(left?categories[need.tag]+': done. '+left+(left>1?' wishes':' wish')+' to go.':'That’s everything on the list. Ring the bell!','ok')
+    this.menu.notice(left?(need?categories[tag]:'Personal touch')+' done. '+left+(left>1?' wishes':' wish')+' to go.':'That’s everything on the list. Ring the bell!','ok')
   }
   /** The seconds left to ring again pass with the game, so a stutter or a pause never spends them. */
   pass(dt){if(this.asked>0)this.asked-=dt}
@@ -179,8 +183,8 @@ export class Visits {
     if(!a.plan.changes)return menu.notice('Change something first, then ring again.','error')
     if(this.asked<=0){
       this.asked=15
-      const open=this.met.filter(v=>!v).length
-      return menu.notice(open?open+(open>1?' wishes are':' wish is')+' still open. Ring again to show it anyway.':'Ready? Ring again to show '+first(this.client.name)+'.','ok')
+      const hint=requestHint(a.plan,a.report||a.g.read(3))
+      return menu.notice(hint?hint+' Ring again to show anyway.':'Ready? Ring again to show '+first(this.client.name)+'.','ok')
     }
     this.asked=0
     this.present()

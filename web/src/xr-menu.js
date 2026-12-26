@@ -55,6 +55,7 @@ export class XRMenu {
     this.painted=0
     this.targets=[]
     this.tip=''
+    this.placement=0
     this.expires=0
     this.changed=true
     this.groups={}
@@ -142,6 +143,21 @@ export class XRMenu {
     const a=this.a
     this.visits.pass(a.g.x.input[IN_DT])
     this.tool=state.tool
+    // Between events the simulation reports the current drop result. Keep
+    // one notice up while blocked, then clear it as soon as the piece fits.
+    const placement=event?0:out[28]
+    if(placement!==this.placement){
+      this.placement=placement
+      if(placement){
+        this.notice(messages[placement],'error')
+        this.expires=Infinity
+      }else if(this.expires===Infinity){
+        this.tip=''
+        this.urgent=true
+        a.g.command('xr',23,0)
+        this.refresh()
+      }
+    }
     if(this.visible!==visible||view!==this.view){
       this.visible=visible
       this.view=view
@@ -184,7 +200,7 @@ export class XRMenu {
         }
         const edit={2:'move',8:'paint',16:'finish',18:'buy',19:a.status.selected?'remove':'opening',24:'undo',25:'redo'}[event]
         if(edit){
-          if(!result){a.sync(edit);this.visits.edited()}
+          if(!result)a.sync(edit)
           else a.read()
           if(this.tool===4&&!result)this.tool=0
           if(event===18&&!result)this.go('inspect')
@@ -568,7 +584,7 @@ export class XRMenu {
     this.row(533,[['Fine steps',()=>this.fine=!this.fine,!!this.fine],['Done · '+color(current),()=>this.go(key==='brush'?'surface':'materials'),true]])
   }
   page_surface(){
-    const {a}=this,b=a.brush
+    const {a}=this,b=a.brush,q=a.brushQuote
     this.pair(107,['Surface',walls[a.wall],k=>{
       a.wall=wrap(a.wall+k,7)
       if(a.wall<6)a.brush={...a.r.sides[a.wall]}
@@ -579,13 +595,21 @@ export class XRMenu {
       this.preferences()
     }])
     this.colors(207,b.color,c=>{b.color=c;this.preferences()})
-    this.pair(293,['Trim',trims[b.trim],k=>{b.trim=wrap(b.trim+k,4);this.preferences()}],['Inspiration',styles[a.filter.style].name,k=>{
+    if(a.wall===4||a.wall===5){
+      this.box(32,293,474,82,'#f2ece2')
+      this.text('Surface area',269,314,19,grey,'center')
+      this.text(a.prefs.units==='ft'?(q.area*10.76391).toFixed(1)+' ft²':q.area.toFixed(2)+' m²',269,347,28,ink,'center')
+    }else this.step(32,293,474,'Trim',trims[b.trim],k=>{b.trim=wrap(b.trim+k,4);this.preferences()})
+    this.step(518,293,474,'Inspiration',styles[a.filter.style].name,k=>{
       a.filter.style=wrap(a.filter.style+k,16)
       b.color=styles[a.filter.style].palette[5];this.preferences()
-    }])
+    })
     this.row(391,[['Mix color',()=>{this.mixTarget='brush';this.go('mix')}],['Pin sample',()=>this.sample(b.color,b.finish)],['Eyedropper',()=>this.use(6)],['Board',()=>this.go('board')]])
-    this.row(479,[[a.priced?'Apply · '+moneyDelta(a.brushCost):'Apply to '+walls[a.wall],()=>a.applyBrush(),true],['Use roller',()=>this.use(1)],['Pointer',()=>this.use(0,false),this.tool===0]])
-    this.text('Point the roller at a surface or a piece, then press the trigger.',34,587,24,grey)
+    this.row(479,[[a.priced?'Apply · '+moneyDelta(q.cost):'Apply to '+walls[a.wall],()=>a.applyBrush(),true],['Use roller',()=>this.use(1)],['Pointer',()=>this.use(0,false),this.tool===0]])
+    const left=a.plan.budget-a.report.cost-q.cost
+    const estimate=!q.area?'Open span · Choose another surface.':!q.changed?'This finish is already in place.':
+      a.priced?q.hours+' h of work · '+money(Math.abs(left))+(left<0?' over budget':' left after applying'):'Point the roller at a surface or piece and press the trigger.'
+    this.text(estimate,34,587,24,a.priced&&left<0?wine:grey)
   }
   sample(color,finish){
     const {a}=this

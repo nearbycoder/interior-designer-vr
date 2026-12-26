@@ -169,7 +169,7 @@ fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
             let r=g.plan.rooms[index.to_u64()]
             let v=s.piece
             v.room=index
-            if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE {v.h=r.h}
+            if v.full_height() {v.h=r.h}
             // The front turns to the player. The wrist and the stick turn it further.
             if !s.shown {
                 let eye=g.model_point(g.xr.head.pos)
@@ -182,6 +182,7 @@ fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
             if !s.checked || v.room!=s.piece.room || v.angle!=s.piece.angle || p.sub(s.target).length()>0.02 {
                 let was=s.code
                 s.code=g.plan.settle(mut v,p.x-r.x,p.z-r.z,g.xr.snap,g.xr.align)
+                if s.code==0 && g.plan.budget>0 && g.plan.cost(g.firm,v.price)>g.plan.budget {s.code=OVER_BUDGET}
                 s.target=p
                 s.piece=v
                 s.checked=true
@@ -210,6 +211,7 @@ fn Game.carry(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         g.xr.message(18,k,code)
         return
     }
+    if s.shown {g.xr.code=s.code}
     g.xr.shelf=s
 }
 

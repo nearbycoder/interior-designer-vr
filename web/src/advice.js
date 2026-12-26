@@ -1,7 +1,8 @@
 import { challenges } from '../../content/commissions.mjs'
 import { clients } from '../../content/world.mjs'
-import { roles } from '../../content/catalog.mjs'
+import { categories, roles } from '../../content/catalog.mjs'
 import { money } from './ui.js'
+import { facts, typeOf } from './workspace.js'
 
 export function portraitTile(id){
   return {src:'assets/art/clients'+(id>=12?'-'+(Math.floor(id/12)+1):'')+'.webp',row:Math.floor(id%12/4),col:id%4}
@@ -22,13 +23,24 @@ export function challenge(plan,report){
   return {...c,progress,done:report.condition===100}
 }
 
+export function requestHint(plan,report){
+  const need=facts(plan).find(q=>q.have<q.count)
+  if(need){
+    const matching=plan.pieces.filter(v=>typeOf(v).tag===need.tag)
+    if(need.tag===3&&matching.some(v=>!v.original&&!v.power))return 'Switch on a new or refinished light.'
+    const old=matching.find(v=>v.original&&!v.locked)
+    return categories[need.tag]+' · '+(old?'Refinish the '+typeOf(old).name.toLowerCase()+'.':'Add or refinish '+(need.count-need.have)+' more.')
+  }
+  return report.personal<100?clients[plan.client].detail:''
+}
+
 export function suggestion(plan,report){
   const c=clients[plan.client]
   const room=roles[plan.rooms[0].use_id].toLowerCase()
   const theme=challenge(plan,report)
   if(plan.changes===0)return 'Select a client request to open the matching collection, or give an existing piece a new finish.'
   if(report.hours>plan.days*8)return 'You’re over the schedule. Undo recent work or submit now with a time penalty.'
-  if(report.requirements<100)return 'Work through the remaining requests. Restoring a piece costs a fraction of its new price.'
+  if(report.requirements<100)return requestHint(plan,report)
   if(report.personal<100)return 'In the '+room+', '+c.detail[0].toLowerCase()+c.detail.slice(1)
   if(theme&&!theme.done)return theme.detail
   if(report.coverage<100)return 'Carry the design into a second room. A new finish or piece counts.'

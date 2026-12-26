@@ -5,6 +5,7 @@ fn Piece.style(v: Piece) -> u32 { (v.sku / 4) % 16 }
 fn Piece.form(v: Piece) -> u32 { v.sku % 4 }
 fn Piece.mount(v: Piece) -> u32 { family(v.kind()).mount }
 fn Piece.tag(v: Piece) -> u32 { family(v.kind()).tag }
+fn Piece.full_height(v: Piece) -> bool {v.mount()==5 || v.kind() is COLUMN | STOVE}
 
 fn tier(sku: u32) -> u32 {
     let f = family(sku / 64)
@@ -155,6 +156,8 @@ fn Plan.position(p: Plan, mut v: Piece, x: f32, z: f32, snap: f32, align: bool) 
         v.on_wall(r,r.nearest(x,z))
         return
     }
+    let grid=v
+    let edge=v
     if align {
         let dx = v.span(0.0)
         let dz = v.span(90.0)
@@ -162,6 +165,7 @@ fn Plan.position(p: Plan, mut v: Piece, x: f32, z: f32, snap: f32, align: bool) 
         let edge_z = r.d*0.5 - dz
         if (x.abs()-edge_x).abs() < 0.10 { v.x = std.f32.copysign(edge_x,x) }
         if (z.abs()-edge_z).abs() < 0.10 { v.z = std.f32.copysign(edge_z,z) }
+        edge=v
         for b in p.pieces {
             if b.room != v.room || b.id == v.id { continue }
             if (x-b.x).abs() < 0.045 { v.x = b.x }
@@ -174,6 +178,18 @@ fn Plan.position(p: Plan, mut v: Piece, x: f32, z: f32, snap: f32, align: bool) 
         }
     }
     if v.mount() == 4 { p.rest(mut v) }
+    // A neighboring center or edge is only a suggestion. Prefer the wall,
+    // then the original grid point, if a magnet would spoil a clear spot.
+    if align && v.group==0 && (v.x!=grid.x || v.z!=grid.z) && p.valid(v)!=0 {
+        if v.x!=edge.x || v.z!=edge.z {
+            if edge.mount()==4 {p.rest(mut edge)}
+            if p.valid(edge)==0 {v=edge;return}
+        }
+        if grid.x!=edge.x || grid.z!=edge.z {
+            if grid.mount()==4 {p.rest(mut grid)}
+            if p.valid(grid)==0 {v=grid}
+        }
+    }
 }
 
 /// Check the actual opening in wall coordinates. Window treatments can span glass.

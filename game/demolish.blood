@@ -262,7 +262,10 @@ fn Game.opening_at(g: Game,id: u32,p: math.Vec3) -> (u32,[f32;6]) {
             a=[side.to_f32(),kind.to_f32(),span,at,q.sill,q.head]
             let plan=g.plan.clone()
             let code=plan.change_opening(room,a)
-            if code==0 && g.plan.budget>0 && plan.cost(g.firm)>g.plan.budget {code=OVER_BUDGET}
+            if code==0 && g.plan.budget>0 {
+                plan.remeasure()
+                if plan.cost(g.firm)>g.plan.budget {code=OVER_BUDGET}
+            }
             if code==0 {return (0,a)}
             if first==0 {first=code}
         }
@@ -276,4 +279,15 @@ fn Game.break_wall(mut g: Game,id: u32,p: math.Vec3) -> u32 {
     if code!=0 {return code}
     g.enter_room((id-SURFACE_ID)/8+1)
     g.edit(21,a)
+}
+
+test "a window can pay for itself by reducing the cost of the finish" {
+    let g=Game {}
+    g.plan.rooms.push(Room {w:6.0,d:5.0,h:4.4})
+    assert g.edit(20,[0.0,728123.0,6.0,1.0])==0
+    g.plan.budget=g.plan.cost(g.firm)
+    let (code,a)=g.opening_at(SURFACE_ID,xyz(0.0,1.5,-2.5))
+    assert code==0
+    assert g.edit(21,a)==0
+    assert g.plan.cost(g.firm)<g.plan.budget
 }

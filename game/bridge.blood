@@ -214,6 +214,8 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         a[0]=p.cost(g.firm).to_f32()-g.plan.cost(g.firm).to_f32()
         a[1]=area
         a[2]=if code==UNCHANGED {0.0} else {1.0}
+        if code!=UNCHANGED {p.hours+=p.finish_hours(g.plan,room,side)}
+        a[3]=(p.time(g.firm)-g.plan.time(g.firm)).to_f32()
         return 0
     }
     if op == 30 || op == 54 {
@@ -253,6 +255,7 @@ fn Game.perform(mut g: Game, mut w: bxr.World, op: u32, mut a: [f32]) -> u32 {
         let p = g.plan.clone()
         let i = p.index(ghost.id)
         if i >= p.pieces.len() { return NO_PIECE }
+        if ghost.same_pose(p.pieces[i]) {return 0}
         let result = p.replace(i,ghost)
         if result != 0 { return result }
         return g.commit(move p,ghost.id,ghost.room,0)

@@ -7,7 +7,7 @@ const MAX_ROOMS: u64 = 12
 const MAX_HISTORY: u64 = 64
 const PI: f32 = 3.14159265
 
-@derive(Copy, std.Json)
+@derive(Copy, Eq, std.Json)
 struct Surface {
     color: u32 = 0xe4dacf
     finish: u32 = 0
@@ -19,6 +19,8 @@ struct Surface {
     head: f32 = 0.0
     trim: u32 = 1
     cost: u32 = 0
+    // A removed wall has no area to bill, but each side keeps its chosen finish.
+    refinished: bool = false
 }
 
 @derive(std.Json)

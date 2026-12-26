@@ -14,6 +14,7 @@ const SEALED: u32 = 10
 const UNCHANGED: u32 = 11
 const NO_SPACE: u32 = 12
 const NO_HISTORY: u32 = 13
+const BEHIND_WALL: u32 = 17
 
 fn Game.close_draft(mut g: Game) {
     if !g.showing_draft { return }
@@ -95,7 +96,7 @@ fn Game.history(mut g: Game, redo: bool) -> u32 {
     g.clear_gestures()
     g.preview = false
     g.room = std.num.min(g.room,g.plan.rooms.len().to_u32()-1)
-    if g.plan.find_piece(g.selected) is .None { g.selected = 0 }
+    if g.plan.find_piece(g.selected) is .Some(v) {g.room=v.room} else {g.selected=0}
     g.touch()
     0
 }
@@ -145,7 +146,11 @@ fn Plan.remeasure(mut p: Plan) {
     for i in 0..p.rooms.len() {
         for side in 0..6u64 {
             let s=p.rooms[i].sides[side]
-            if s.cost>0 { p.rooms[i].sides[side].cost=p.rooms[i].finish_quote(side,s.finish,s.trim) }
+            // Older saves mark paid finishes only by their cost.
+            if s.refinished || s.cost>0 {
+                p.rooms[i].sides[side].refinished=true
+                p.rooms[i].sides[side].cost=p.rooms[i].finish_quote(side,s.finish,s.trim)
+            }
         }
     }
 }
@@ -154,11 +159,12 @@ fn paint(mut p: Plan, room: u64, side: u64, color: u32, finish: u32, trim: u32) 
     if side >= 6 || finish >= FINISH_COUNT { return INVALID }
     let r = p.rooms[room]
     let s = r.sides[side]
-    if s.finish == finish && s.color == color && s.trim == trim { return UNCHANGED }
+    if s.finish==finish && s.color==color && (side>=4 || s.trim==trim) {return UNCHANGED}
     if r.area(side)==0.0 { return UNCHANGED }
     s.finish = finish
     s.color = color
-    s.trim = trim
+    if side<4 {s.trim=trim}
+    s.refinished=true
     s.cost = r.finish_quote(side,finish,trim)
     p.rooms[room].sides[side] = s
     0
@@ -175,6 +181,17 @@ fn Plan.apply_finish(mut p: Plan, room: u64, a: [f32]) -> u32 {
         }
     }
     if any { 0 } else { UNCHANGED }
+}
+
+/// A batch has the same five-hour cap as a design scheme. Only count
+/// the faces that actually changed, even when one wall is an open span.
+fn Plan.finish_hours(p: Plan,before: Plan,room: u64,side: u32) -> u32 {
+    if side!=6 {return if side==4 {4} else {2}}
+    let hours=0u32
+    for i in 0..4u64 {
+        if before.rooms[room].sides[i]!=p.rooms[room].sides[i] {hours+=2}
+    }
+    std.num.min(hours,5u32)
 }
 
 fn Plan.check_room(p: Plan, room: u32, backing: bool = true) -> u32 {
@@ -208,7 +225,7 @@ fn Plan.resize(mut p: Plan, room: u64, w: f32, d: f32, h: f32) -> u32 {
             if v.room.to_u64() != j { continue }
             if v.mount() == 3 { v.y += p.rooms[j].h-was.h }
             if v.mount() == 2 { v.on_wall(p.rooms[j],was.nearest(v.x,v.z)) }
-            if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE { v.h = p.rooms[j].h }
+            if v.full_height() { v.h = p.rooms[j].h }
             p.pieces[i] = v
         }
         let check = p.check_room(j.to_u32())
@@ -294,6 +311,7 @@ fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
         let next=accompany(prev,v,p.pieces[j])
         if next.mount()==2 { next.on_wall(p.rooms[v.room.to_u64()],p.rooms[v.room.to_u64()].nearest(next.x,next.z)) }
         if next.mount()==3 { next.y=p.rooms[v.room.to_u64()].h-next.h }
+        if next.full_height() && prev.room!=v.room {next.h=p.rooms[v.room.to_u64()].h}
         p.pieces[j]=next
     }
     p.pieces[i]=v
@@ -315,6 +333,13 @@ fn Plan.replace(mut p: Plan, i: u64, v: Piece) -> u32 {
     0
 }
 
+/// A snap back to the starting pose must leave a pending redo intact.
+fn Piece.same_pose(v: Piece,other: Piece) -> bool {
+    v.room==other.room && (v.x-other.x).abs()<0.00001 && (v.y-other.y).abs()<0.00001 &&
+    (v.z-other.z).abs()<0.00001 && v.w==other.w && v.h==other.h && v.d==other.d &&
+    (std.f32.rem_euclid(v.angle-other.angle+180.0,360.0)-180.0).abs()<0.0001
+}
+
 fn transform(p: Plan, mut v: Piece, a: [f32]) {
     let was=v
     v.angle = clamp(a[2],-3600.0,3600.0)
@@ -328,7 +353,7 @@ fn transform(p: Plan, mut v: Piece, a: [f32]) {
         let gap=p.rooms[was.room.to_u64()].h-was.h-was.y
         v.y=room.h-v.h-gap
     }
-    if v.room!=was.room && v.mount()==5 { v.h=room.h }
+    if v.room!=was.room && v.full_height() {v.h=room.h}
     p.position(mut v,a[0],a[1],a[3],a[4]>0.0)
 }
 
@@ -345,7 +370,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         if !p.tier_ok(g.firm,sku) { return LOCKED }
         let v = piece(sku)
         v.room = g.room
-        if v.mount()==5 || v.kind()==COLUMN || v.kind()==STOVE { v.h = p.rooms[room].h }
+        if v.full_height() { v.h = p.rooms[room].h }
         if a[3] > 0.0 {
             v.color = uint(a[4],0xffffff)
             v.accent = uint(a[5],0xffffff)
@@ -373,6 +398,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         match op {
             11 => {
                 transform(p,mut v,a)
+                if v.same_pose(p.pieces[i]) {return 0}
                 let result = p.replace(i,v)
                 if result != 0 { return result }
                 now = v.room
@@ -457,7 +483,7 @@ fn Game.edit(mut g: Game, op: u32, a: [f32]) -> u32 {
         if p.mode == CAREER && finish is 6 | 26 && unlocked(g.firm) == 0 { return LOCKED }
         let code=p.apply_finish(room,a)
         if code!=0 { return code }
-        hours = if side == 6 { 5 } else if side == 4 { 4 } else { 2 }
+        hours=p.finish_hours(g.plan,room,side)
     } else if op == 21 {
         let status=p.change_opening(room,a)
         if status!=0 {return status}

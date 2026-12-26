@@ -13,8 +13,8 @@ fn Plan.spend(p: Plan) -> u32 {
 
 fn Firm.has(f: Firm, role: u32) -> bool { (f.team & (1u32 << role)) != 0 }
 
-fn Plan.cost(p: Plan, f: Firm) -> u32 {
-    let amount = p.spend()
+fn Plan.cost(p: Plan, f: Firm, extra: u32 = 0) -> u32 {
+    let amount = p.spend()+extra
     if professional(p.mode) && f.has(1) { amount*9/10 } else { amount }
 }
 
