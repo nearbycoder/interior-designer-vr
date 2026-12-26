@@ -92,6 +92,7 @@ async function start(a,ar,lesson=false){
     menu.preferences()
     menu.refresh()
     if(lesson)startLesson(a).catch(error=>menu.notice(error.message,'error'))
+    else if(!ar)menu.visits.open(false)
     let previous=0
     function tick(now,frame){
       if(ended||xr.ended)return

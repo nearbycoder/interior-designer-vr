@@ -211,7 +211,7 @@ fn Game.hover(mut g: Game,mut w: bxr.World,dt: f32) {
         let s=g.xr.hover[k]
         let a=g.xr.actors[k]
         let id=0u32
-        if a.active && !g.xr.cursor[k].panel && !g.xr.palette_hand(k) && !g.xr.cursor[k].blocked && g.xr.tray.hot[k].item==0 && g.xr.hold.hand>1 && g.xr.shelf.hand>1 && g.xr.model_hand>1 && !g.xr.hidden && !g.before {
+        if a.active && !g.attending() && !g.xr.cursor[k].panel && !g.xr.palette_hand(k) && !g.xr.cursor[k].blocked && g.xr.tray.hot[k].item==0 && g.xr.hold.hand>1 && g.xr.shelf.hand>1 && g.xr.model_hand>1 && !g.xr.hidden && !g.before {
             id=if g.xr.cursor[k].id<SURFACE_ID {g.xr.cursor[k].id} else {0}
             if g.xr.tool==0 || g.xr.tray.wield!=k {
                 let near=g.near_piece(a.pinch)

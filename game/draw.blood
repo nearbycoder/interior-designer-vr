@@ -10,6 +10,8 @@ struct Drawing {
     // Every part's entity and its own tint, for the light around a piece. Glass has a tint of 0.
     handles: Vec<bxr.Entity> = []
     tints: Vec<u32> = []
+    // Selection, grid and spacing marks can leave a photo without rebuilding the room.
+    guides: Vec<bxr.Entity> = []
     // Lathed parts of things held close to the eye.
     fine: bool = false
     // The piece in the air is left out, except for the light it gives.
@@ -28,6 +30,10 @@ struct Drawing {
     editing: u32 = 0
     component: u32 = 0
     cut: u32 = 0
+}
+
+fn Drawing.note_guides(mut d: Drawing,first: u64) {
+    for i in first..d.handles.len() {d.guides.push(d.handles[i])}
 }
 
 fn tint(rgb: u32) -> u32 {

@@ -86,6 +86,17 @@ fn Game.direct(mut g: Game,mut w: bxr.World,a: [f32]) -> u32 {
     g.xr.visit.stars=uint(a[4],5)
     g.xr.menu(false)
     g.xr.shelf.open=false
+    if scene is BEFORE | OFFERS {
+        // Keep the chosen color, but nothing in the hands belongs in a
+        // finished room. The redraw clears the unfinished coat and cracks.
+        g.clear_gestures()
+        g.xr.tool=0
+        g.xr.ruler=0
+        g.xr.tray.wield=NO_HAND
+        g.xr.tray.toast=false
+        g.xr.tray.hot=[Touch {};2]
+        g.dirty=true
+    }
     if scene==OFFERS || scene==VERDICT || scene==REACT {g.enter_scene(mut w,scene);return 0}
     if g.view==3 {g.view=0;g.xr.reset=true}
     g.fade_to(scene)
@@ -119,7 +130,7 @@ fn Game.company(g: Game) -> u64 {if g.xr.cast.len()>1 && g.xr.cast[1].who<99 {2}
 /// Everyone goes and the room is an ordinary room again.
 fn Game.dismiss(mut g: Game,mut w: bxr.World,scene: u32) {
     let v=g.xr.visit.scene
-    if g.before && v==BEFORE {g.before=false;g.dirty=true}
+    if g.before && v==BEFORE {g.before=false;g.dirty=true;g.xr.reset=true}
     for i in 0..g.xr.cast.len() {
         if g.xr.cast[i].on && !g.xr.panel.visible {g.xr.veil.close(3.4,0.02)}
         g.xr.cast[i].on=false
@@ -187,6 +198,22 @@ fn Game.stage(mut g: Game,out: f32,side: f32) {
     }
 }
 
+/// A new wing has no "before". Start in the nearest old room. A demolition
+/// can also have shifted the index of a room that stayed in the same place.
+fn Game.original_room(g: Game) -> u32 {
+    if g.xr.visit.scene!=BEFORE {return g.room}
+    let room=g.plan.rooms[g.room.to_u64()]
+    let nearest=0u32
+    let best=1e9f32
+    for i in 0..g.start.rooms.len() {
+        let r=g.start.rooms[i]
+        let gap=(room.x-r.x).abs()+(room.z-r.z).abs()
+        if gap<0.01 {return i.to_u32()}
+        if gap<best {best=gap;nearest=i.to_u32()}
+    }
+    if g.room.to_u64()<g.start.rooms.len() {g.room} else {nearest}
+}
+
 fn Game.enter_scene(mut g: Game,mut w: bxr.World,scene: u32) {
     g.xr.visit.scene=scene
     g.xr.visit.line=0
@@ -216,15 +243,15 @@ fn Game.enter_scene(mut g: Game,mut w: bxr.World,scene: u32) {
         COVER => {
             g.before=false
             g.dirty=true
+            let head=g.xr.head.pos
+            if g.plan.walkable(head.x,head.z)!=g.room+1 {g.xr.reset=true}
             g.xr.visit.opened=0
             g.xr.visit.idle=0.0
             g.xr.visit.alone=false
             g.xr.visit.holds=[99u64;2]
-            g.xr.visit.goal=0.16
             g.xr.visit.dim=0.16
             g.choose_covers()
-            g.stage(1.5,-0.62)
-            for i in 0..g.company() {g.xr.cast[i].act(COVER_EYES)}
+            g.xr.visit.goal=if g.xr.visit.queue.len()==0 {1.0} else {0.16}
         }
         REACT => {g.xr.visit.goal=1.0}
         VERDICT => {g.xr.visit.lit=0;g.xr.visit.goal=1.0}
@@ -508,7 +535,7 @@ fn Game.nudged(g: Game) -> bool {
 }
 
 /// The visit has the room to itself: a trigger moves the talk along instead of picking things up.
-fn Game.attending(g: Game) -> bool {g.xr.visit.scene is HELLO | BEFORE | COVER | REACT | VERDICT}
+fn Game.attending(g: Game) -> bool {g.xr.visit.scene==HELLO || g.xr.visit.scene>=BEFORE || g.xr.visit.next>=BEFORE}
 
 fn Game.ring_bell(mut g: Game,mut w: bxr.World,k: u64) {
     g.xr.visit.bell=0.7
@@ -521,6 +548,11 @@ fn Game.ring_bell(mut g: Game,mut w: bxr.World,k: u64) {
 fn Game.visit_frame(mut g: Game,mut w: bxr.World,dt: f32) {
     if g.xr.lesson.on || g.xr.ar {return}
     let s=g.xr.visit.scene
+    // Stage the visitors after the rig has arrived in the finished room.
+    if s==COVER && !g.xr.cast[0].on {
+        g.stage(1.5,-0.62)
+        for i in 0..g.company() {g.xr.cast[i].act(COVER_EYES)}
+    }
     // One message a frame, and never one that hides another.
     if g.xr.visit.tell && g.xr.event==0 {g.xr.visit.tell=false;g.xr.message(22,g.xr.tracker.primary())}
     g.xr.visit.bell=std.f32.max(0.0,g.xr.visit.bell-dt)
@@ -637,7 +669,8 @@ fn Game.lay_visit(mut g: Game) {
     } else if !g.xr.lesson.on {g.xr.kit.hide(BELL);g.xr.kit.hide(BELL_LABEL+LABEL_SIGN)}
     if rest && s==WORK {g.xr.kit.put(JOB,tray.compose(bxr.input.Pose {pos:xyz(-0.665,0.085,0.03),rot:orientation(24.0,-46.0,0.0)}))}
     else {g.xr.kit.hide(JOB)}
-    let talk=!off && g.xr.visit.next==0 && (s is BEFORE | VERDICT || (s is HELLO | REACT && (g.xr.visit.said || g.xr.kit.shown(CARD_SIGN))) || (s==COVER && g.xr.visit.opened==0))
+    let pull=s==COVER && g.xr.visit.opened==0 && g.xr.visit.queue.len()>0
+    let talk=!off && g.xr.visit.next==0 && (s is BEFORE | VERDICT || (s is HELLO | REACT && (g.xr.visit.said || g.xr.kit.shown(CARD_SIGN))) || pull)
     if talk {
         let card=g.xr.ahead(xyz(0.0,-0.42,-1.12),0.0,-16.0)
         let size=0.86f32

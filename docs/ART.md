@@ -16,11 +16,14 @@ Use a recent Chrome or Chromium with WebGL 2. Build once from the repository roo
 npm run build
 node tools/photography.mjs --atlas --homes --force
 node tools/headset.mjs
+node tools/willow.mjs
 node tools/film.mjs
 npm run build
 ```
 
 The first photography task creates one atlas per style and form under [catalog](../web/assets/catalog) and renders the [properties](../web/assets/rooms). The second plays a job through an emulated headset and saves the [headset pictures](../web/assets/headset). The [film](../web/assets/film) uses the same scenes, with the sounds the game asked for at each moment, and requires FFmpeg. The committed source images, audio clips, photographs and film are reused in the normal build. Neither an external model nor audio software is needed to serve the site. Exact pixels from a new capture can vary with GPU, timing and browser.
+
+The [Willow Cottage shoot](../tools/willow.mjs) plays Lena Martín’s commission in the built game. The [original room](../web/assets/headset/willow-before.webp) and [finished lounge](../web/assets/headset/willow-after.webp) share a seated viewpoint and morning light. The other two pictures show the [last coat of limewash](../web/assets/headset/willow-paint.webp) and [Lena’s reaction](../web/assets/headset/willow-reveal.webp). To refresh just those four WebP files, run `node tools/willow.mjs` between builds.
 
 ## Editorial concepts
 

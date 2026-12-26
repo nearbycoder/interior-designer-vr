@@ -132,10 +132,22 @@ export class Visits {
     this.lines=lines
     lines.forEach((l,i)=>this.a.g.command('xr',28,i,l.who||0,l.pose,seconds(l.text),l.target||0))
   }
-  play(scene,stars=0){return !this.a.g.command('xr',27,scene,this.lines.length,this.a.plan.client,stars)}
+  play(scene,stars=0){
+    if(this.a.g.command('xr',27,scene,this.lines.length,this.a.plan.client,stars))return false
+    if(scene===SCENE.before||scene===SCENE.offers){
+      this.menu.tip=''
+      this.menu.tool=0
+      this.menu.measuring=false
+    }
+    return true
+  }
   /** A project opened. A new job starts with its client at the door. */
   open(fresh){
     this.asked=0
+    this.line=0
+    this.lines=[]
+    this.offers=[]
+    this.result=null
     this.met=null
     this.dear=null
     this.scene=0
@@ -180,9 +192,12 @@ export class Visits {
     const {a,menu}=this
     if(a.plan.mode===2&&!a.plan.complete)return menu.notice('Sell the home from the tablet when you’re ready.')
     if(!this.job)return this.browse()
-    if(!a.plan.changes)return menu.notice('Change something first, then ring again.','error')
+    a.g.command('xr',22)
+    const wet=a.g.args[2]>0
+    if(!a.plan.changes)return menu.notice(wet?'Finish the coat before ringing again.':'Change something first, then ring again.','error')
     if(this.asked<=0){
       this.asked=15
+      if(wet)return menu.notice('Finish the wet paint, or ring again to discard it and present.')
       const hint=requestHint(a.plan,a.report||a.g.read(3))
       return menu.notice(hint?hint+' Ring again to show anyway.':'Ready? Ring again to show '+first(this.client.name)+'.','ok')
     }
@@ -214,7 +229,6 @@ export class Visits {
       a.g.command('xr',30,this.lines.length)
     }
     if(scene===SCENE.offers&&!this.offers.length)this.offers=offers(a.g,a.firm,a.plan.client)
-    if(scene===SCENE.hello)this.offers=[]
   }
 }
 export const describeOffer=o=>({name:o.client.name,title:o.client.title,place:o.site.name,mode:modes[o.options.mode].name,needs:o.deal.needs.map(q=>categories[q.tag])})

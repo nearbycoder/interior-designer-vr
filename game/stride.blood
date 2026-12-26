@@ -166,10 +166,11 @@ fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,busy: u64 = 2
     if pace>0.0001 {
         let shift=w.rig.pos.sub(from)
         let carried=if busy<2 {g.xr.hold.start.id} else {0u32}
-        let at=g.plan.advance(f.head.pos,shift.x,shift.z,carried)
+        let original=g.before && g.xr.visit.scene==BEFORE
+        let at=if original {g.start.advance(f.head.pos,shift.x,shift.z)} else {g.plan.advance(f.head.pos,shift.x,shift.z,carried)}
         gone=xyz(at.x-f.head.pos.x,0.0,at.z-f.head.pos.z).length()
         w.rig.pos=from.add(at.sub(f.head.pos))
-        if busy>1 {
+        if busy>1 && !original {
             let before=g.room
             g.enter_room(g.plan.walkable(at.x,at.z))
             if g.room!=before {g.xr.message(9,0)}
@@ -177,7 +178,7 @@ fn Game.locomotion(mut g: Game,mut w: bxr.World,f: bxr.input.Frame,busy: u64 = 2
         s.step+=gone
         if s.step>0.68 {
             s.step=0.0
-            let floor=g.plan.rooms[g.room.to_u64()].sides[4].finish
+            let floor=if original {g.start.rooms[g.original_room().to_u64()].sides[4].finish} else {g.plan.rooms[g.room.to_u64()].sides[4].finish}
             let soft=floor is 1 | 2 | 11 | 30
             g.xr.sound(mut w,if soft {SND_RUG} else {SND_FOOT},f.head.pos.add(xyz(0.0,-1.5,0.0)),if s.hurry {0.5} else {0.34},0.94+0.12*unit(uint(g.xr.clock*90.0,400000)))
         }

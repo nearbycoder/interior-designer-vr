@@ -92,7 +92,9 @@ fn Drawing.shell(mut d: Drawing,mut w: bxr.World,r: Room,index: u32,view: u32,gr
     d.box(mut w,ground.finish,ground.color,0.0,-0.065,0.0,r.w+0.119,0.13,r.d+0.119)
     if grid && d.focus==index {
         d.owner = 0
+        let first=d.handles.len()
         d.form(mut w,QUAD,LATTICE,0xe2c180,0.0,0.026,0.0,r.w,r.d,1.0,0.0,-90.0)
+        d.note_guides(first)
     }
     let ceiling = r.sides[5]
     if !cutaway && r.use_id != 6 {
@@ -151,7 +153,11 @@ fn Drawing.item(mut d: Drawing,mut w: bxr.World, plan: Plan,r: Room,v: Piece,hig
     if v.mount() != 1 && v.y<0.048 && !d.simple {
         d.shadow(mut w,0.0,0.0,v.w*1.37+0.2,v.d*1.37+0.2,0.026)
     }
-    if highlight { d.outline(mut w,v,invalid) }
+    if highlight {
+        let first=d.handles.len()
+        d.outline(mut w,v,invalid)
+        d.note_guides(first)
+    }
 }
 
 fn Drawing.compose(mut d: Drawing,mut w: bxr.World,plan: Plan,room: u32,view: u32,
@@ -199,6 +205,7 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
     w.clear()
     g.drawing.owners.clear()
     g.drawing.handles.clear()
+    g.drawing.guides.clear()
     g.drawing.tints.clear()
     let view = if g.inspecting {5u32} else {g.view}
     daylight(mut w,if g.inspecting {13.2} else if g.xr.lesson.reveal>0.0 {11.0} else {g.time},view)
@@ -220,12 +227,17 @@ fn Game.draw(mut g: Game,mut w: bxr.World) {
             g.drawing.root = g.anchor
             g.drawing.scale = if view==3 {g.mini} else {1.0}
         }
-        if g.before { g.drawing.compose(mut w,g.start,g.room,view,0,false,false,g.ghost,false) }
+        if g.before { g.drawing.compose(mut w,g.start,g.original_room(),view,0,false,false,g.ghost,false) }
         else if g.showing_draft { g.drawing.compose(mut w,g.draft,g.room,view,0,g.grid,false,g.ghost,false) }
         else { g.drawing.compose(mut w,g.plan,g.room,view,if g.guides {g.selected} else {0},g.grid,g.preview,g.ghost,g.invalid!=0,g.xr.lift.id) }
     }
     if g.xr.active {
-        if g.distances && !g.before && !g.showing_draft && g.guides {g.guidelines(mut w)}
+        if g.distances && !g.before && !g.showing_draft && g.guides {
+            let first=g.drawing.handles.len()
+            g.guidelines(mut w)
+            g.drawing.note_guides(first)
+        }
+        if g.xr.hidden {for e in g.drawing.guides {w.set_shown(e,false)}}
         if view==4 {g.xr.paint_surfaces(mut w)}
         g.xr.build(mut w)
         g.remark(mut w)

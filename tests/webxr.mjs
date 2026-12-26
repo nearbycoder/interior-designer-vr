@@ -387,7 +387,6 @@ export async function emulation(run,url,fast){
           const read=()=>{g.command('xr',22);return g.args[2]}
           const {roller,undo,redo,wells}=player.ITEM
           player.rest()
-          const slot=player.where(roller).at
           await player.take(roller,'left')
           await player.take(wells+2,'left')
           g.command('xr',22)
@@ -400,7 +399,8 @@ export async function emulation(run,url,fast){
           const lifted=read(),tip=menu.tip
           await player.take(redo)
           const back=read()
-          await player.aim(slot,'left');await player.press(1,'left');await player.press(0,'left')
+          // Leave the wet roller in hand throughout the double ring.
+          player.rest('left')
           return {dipped,wet,lifted,tip,back,edits:menu.a.plan.changes}
         })
         assert.equal(paint.dipped,2)
@@ -418,7 +418,14 @@ export async function emulation(run,url,fast){
       // The first ring asks, the second one means it.
       const bell=()=>page.evaluate(async()=>{await player.until(20);await player.take(player.ITEM.bell);await player.until(12)})
       await bell();assert.equal((await visit()).scene,2)
+      if(fast)assert.match(await page.evaluate(()=>document.querySelector('#game').session.tip),/wet paint/i)
       await bell();await scene(3)
+      assert.deepEqual(await page.evaluate(()=>{
+        const {roller,palette,toast}=player.ITEM
+        const {a}=document.querySelector('#game').session
+        a.g.command('xr',22)
+        return [a.g.args[2],a.g.args[6],...[roller,palette,toast].map(item=>player.where(item).shown)]
+      }),[0,0,false,false,false])
       await scene(4)
       const sheets=await page.evaluate(()=>document.querySelector('#game').session.a.g.status().room>=0)
       assert.ok(sheets)
@@ -453,8 +460,22 @@ export async function emulation(run,url,fast){
       assert.notEqual(wanted,job.client)
       await page.evaluate(()=>player.take(player.ITEM.folders+1))
       await scene(1)
-      const next=await page.evaluate(()=>{const p=document.querySelector('#game').session.a.plan;return [p.client,p.complete,p.changes]})
-      assert.deepEqual(next,[wanted,false,0])
+      const next=await page.evaluate(()=>{const {a,visits}=document.querySelector('#game').session;return [a.plan.client,a.plan.complete,a.plan.changes,visits.offers.length,!!visits.result]})
+      assert.deepEqual(next,[wanted,false,0,0,false])
+      if(fast&&!hands){
+        await page.evaluate(async()=>{await document.querySelector('#game').session.a.save();await session.end()})
+        await pick('#game:not([data-immersive])').waitFor()
+        await page.reload()
+        await ready()
+        await action('xr')
+        await enter(page,pick,'vr',false,fast)
+        await driver(page,false)(949,41) // put the tablet away to see the tray
+        const resumed=await page.evaluate(()=>{
+          const {a,visits}=document.querySelector('#game').session
+          return [a.plan.client,visits.scene,player.where(player.ITEM.job).shown,a.vault.list().filter(d=>d.plan.complete).length,a.firm.projects]
+        })
+        assert.deepEqual(resumed,[wanted,2,true,1,1],'resume the next brief without replaying the greeting or paying twice')
+      }
     },{viewport:{width:1400,height:738},deviceScaleFactor:fast?1:0.25})
   }
   await run('A seated player reviews a career offer, paints, presents and reopens the portfolio',async({page,ready,action,pick,shot,sheet})=>{

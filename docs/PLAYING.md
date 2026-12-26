@@ -156,7 +156,9 @@ Whatever you can pick up or press gets a warm edge as you reach for it, and your
 
 A new job starts with the client in the room. They say hello, tell you what they want and point at the one thing they hope you keep. Pull the trigger to hear the next line, or pick up a tool to get going. A small list of their wishes stands beside the tray, and each one sparkles as it comes true.
 
-Ring the bell on the tray when you are ready, and once more to confirm. The room goes back to how it was for a moment. Then it is dark, everything new is under a sheet and the client covers their eyes. Take hold of a sheet, near or far, and pull. When the last one is off they look around and tell you about the things you actually did. Stars, the fee, a tip and your reputation follow, then three folders with the next jobs. Take one, or choose **Stay here**.
+Ring the bell on the tray when you are ready, and once more to confirm. If a coat is still wet, finish it before confirming to keep it in the design. The second ring puts away the tools and discards unfinished paint.
+
+Take a last look at the original room. The lights dim and the client covers their eyes. Take hold of a sheet, near or far, and pull. If there is nothing to uncover, the lights come back up on their own. The client looks around and tells you about the things you actually did. Stars, the fee, a tip and your reputation follow, then three folders with the next jobs. Take one, or choose **Stay here**. When you reopen a job in VR, the list beside the tray shows what you still have to do.
 
 ### Getting around
 

@@ -170,16 +170,19 @@ fn Headset.settings(mut h: Headset,a: [f32]) {
     if h.tool!=2 { h.ruler=0 }
 }
 
+fn Game.leave_xr(mut g: Game,mut w: bxr.World) {
+    // A comparison started by the visit or tutorial belongs to the headset.
+    if g.xr.visit.scene==BEFORE || g.xr.lesson.reveal>0.0 {g.before=false}
+    g.xr=Headset {}
+    w.rig=bxr.input.Rig {}
+    g.view=0
+    g.preview=false
+    g.dirty=true
+}
+
 fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
     let command=uint(a[0],99)
-    if command==0 {
-        g.xr=Headset {}
-        w.rig=bxr.input.Rig {}
-        g.view=0
-        g.preview=false
-        g.dirty=true
-        return 0
-    }
+    if command==0 {g.leave_xr(mut w);return 0}
     if command==1 { g.xr.reset=true }
     if command==2 { g.xr.menu(a[1]!=0.0) }
     if command is 3 | 4 | 5 {
@@ -235,7 +238,10 @@ fn Game.xr_action(mut g: Game,mut w: bxr.World,mut a: [f32]) -> u32 {
         g.xr.target.y=clamp(g.xr.target.y+a[1],0.18,1.68)
         g.anchor_model()
     }
-    if command==15 { g.xr.hidden=a[1]>0.0 }
+    if command==15 {
+        g.xr.hidden=a[1]>0.0
+        for e in g.drawing.guides {w.set_shown(e,!g.xr.hidden)}
+    }
     if command==16 {
         let v=g.plan.find_piece(g.selected)
         if v is .None {return NO_PIECE}
@@ -362,12 +368,7 @@ fn Game.center_model(mut g: Game,head: bxr.input.Pose) {
 
 fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
     if f.mode==bxr.abi.MODE_FLAT {
-        if g.xr.active {
-            g.xr=Headset {}
-            w.rig=bxr.input.Rig {}
-            g.preview=false
-            g.dirty=true
-        }
+        if g.xr.active {g.leave_xr(mut w)}
         return
     }
     if !g.xr.active {
@@ -405,7 +406,17 @@ fn Game.prepare_xr(mut g: Game,mut w: bxr.World,f: bxr.input.Frame) {
         }
         let r=g.plan.rooms[g.room.to_u64()]
         let pos=g.plan.start_position(g.room)
-        let face=bxr.input.heading_of(xyz(r.x-pos.x,0.0,r.z-pos.z))
+        let center=xyz(r.x,0.0,r.z)
+        if g.before && g.xr.visit.scene==BEFORE {
+            // Match the finished viewpoint when both layouts are clear.
+            let room=g.original_room()
+            if g.start.walkable(pos.x,pos.z)!=room+1 {
+                pos=g.start.start_position(room)
+                let old=g.start.rooms[room.to_u64()]
+                center=xyz(old.x,0.0,old.z)
+            }
+        }
+        let face=bxr.input.heading_of(center.sub(pos))
         w.rig.stand(f.head,xyz(pos.x,g.xr.fit.lift,pos.z),face)
     }
 }

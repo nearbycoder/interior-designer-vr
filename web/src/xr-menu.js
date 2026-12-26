@@ -85,6 +85,10 @@ export class XRMenu {
   projectChanged(concept=false,fresh=false) {
     if(concept)this.view=4
     this.groups={}
+    this.tip=''
+    this.placement=0
+    this.measuring=false
+    this.a.g.command('xr',23,0)
     this.tool=0
     this.side=0
     this.preferences()

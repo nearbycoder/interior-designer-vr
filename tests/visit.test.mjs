@@ -5,6 +5,7 @@ import { clients } from '../content/world.mjs'
 import { families, categories, sku, unpack } from '../content/catalog.mjs'
 import { visits, praise } from '../content/visits.mjs'
 import { Studio } from '../web/src/studio.js'
+import { ITEM, Player } from './player.mjs'
 import { POSE, colorName, heirloom, helloLines, offers, reactLines, starsFor, Visits } from '../web/src/visit.js'
 
 const module=await WebAssembly.compile(readFileSync(new URL('../.build/maison.wasm',import.meta.url)))
@@ -131,4 +132,103 @@ test('the bell asks once, and the time to ring again passes with the game',async
   for(let i=0;i<1100;i++)v.pass(1/72)
   v.answer(0)
   assert.deepEqual([said.length,shown],[3,1],'after a quarter of a minute it asks again')
+})
+
+async function seated(t){
+  const p=new Player(await job())
+  t.after(()=>p.g.free())
+  p.frame(70)
+  return p
+}
+function scene(p,next){
+  for(let i=0;i<560;i++)if(p.frame()[21]===22&&p.out[22]===next){p.frame(8);return}
+  assert.fail('never reached scene '+next)
+}
+
+test('the bell warns about an unfinished coat, then puts away the roller without changing the design',async t=>{
+  const p=await seated(t),{g}=p
+  const menu={a:{g,plan:g.read(),priced:true},notice(text){this.tip=text;g.command('xr',23,1)}}
+  const v=new Visits(menu)
+  v.open(false)
+  p.grab(0,ITEM.roller);p.grab(0,ITEM.wells+2);p.rest(0)
+  p.aim(0,[-1.6,1.7,-2.8]);p.press(0)
+  g.command('xr',22)
+  assert.ok(g.args[2]>0)
+  v.answer(0)
+  assert.match(menu.tip,/coat|paint/i)
+  assert.equal(v.asked,0)
+  assert.equal(g.command('paint',3,0x345267,0,1),0)
+  const finished=menu.a.plan=g.read()
+  menu.a.report=g.read(3)
+  v.answer(0);p.frame(8)
+  assert.match(menu.tip,/wet paint/i)
+  assert.ok(p.where(ITEM.palette).shown)
+  v.answer(0)
+  scene(p,3)
+  assert.equal(menu.tip,'')
+  assert.ok(p.where(ITEM.card).shown)
+  for(const id of [ITEM.toast,ITEM.roller,ITEM.palette,ITEM.wells])assert.ok(!p.where(id).shown)
+  g.command('xr',22)
+  assert.deepEqual([g.args[1],g.args[2],g.args[5],g.args[6]],[2,0,0,0],'keep the swatch, clear the patch and the room ray')
+  assert.deepEqual(g.read(),finished)
+})
+
+test('the next-job folders own both hands until Stay here returns the room controls',async t=>{
+  const p=await seated(t),{g}=p
+  p.grab(1,ITEM.tape)
+  p.rest(1);p.aim(1,[-1.6,1.7,-2.8]);p.press()
+  g.command('xr',27,7,0,g.read().client)
+  scene(p,7);p.frame(24)
+  assert.ok(p.where(ITEM.folders).shown)
+  assert.ok(!p.where(ITEM.tape).shown)
+  p.events.length=0
+  p.rest(1);p.aim(1,[1.8,2.7,-2.8]);p.press()
+  assert.deepEqual(p.events,[],'a miss on a folder cannot touch anything behind it')
+  p.grab(0,ITEM.leave);p.frame(8)
+  assert.equal(p.events.at(-1).u,4)
+  assert.ok(p.where(ITEM.bell).shown)
+  p.grab(1,ITEM.hammer)
+  assert.equal(p.out[26]>>8&15,7)
+})
+
+for(const op of ['extend','resize'])test('the reveal stands in a real room before and after '+op,async t=>{
+  const p=await seated(t),{g}=p
+  const [original]=g.read().rooms
+  const inside=({x,z,w,d},[u,,v])=>Math.abs(u-x)<w/2&&Math.abs(v-z)<d/2
+  assert.equal(g.command('clear'),0)
+  assert.equal(op==='extend'?g.command('extend',0,0,4):g.command('resize',10,9,3),0)
+  const room=g.status().room
+  assert.equal(g.command('paint',0,0x346671,0,1),0)
+  const plan=g.read()
+  g.command('xr',27,3,0,plan.client,3)
+  scene(p,3)
+  assert.ok(inside(original,p.head()),'the starting view must be inside the original lounge')
+  scene(p,4)
+  assert.ok(inside(plan.rooms[room],p.head()),'the sheets are in the remodeled room')
+  assert.equal(g.status().room,room)
+})
+
+test('a floor-only makeover shows the floor without asking the player to pull nonexistent sheets',async t=>{
+  const p=await seated(t),{g}=p
+  assert.equal(g.command('paint',4,0x865333,13,0),0)
+  g.command('xr',27,3,0,g.read().client,3)
+  scene(p,4);p.frame(75)
+  assert.ok(!p.where(ITEM.card).shown)
+  assert.ok(!p.where(ITEM.beacon).shown)
+  scene(p,6)
+  assert.ok(p.where(ITEM.card).shown)
+})
+
+test('leaving XR before the curtain falls returns to the editable project without charging the client',async t=>{
+  const p=await seated(t),{g}=p
+  assert.equal(g.command('paint',0,0x895322,0,1),0)
+  const plan=g.read(),firm=g.read(2)
+  g.command('xr',27,3,0,plan.client,3)
+  scene(p,3)
+  assert.equal(g.status().before,true)
+  g.command('xr',0)
+  assert.equal(g.status().before,false)
+  assert.deepEqual(g.read(),plan)
+  assert.deepEqual(g.read(2),firm)
+  assert.equal(g.command('undo'),0)
 })

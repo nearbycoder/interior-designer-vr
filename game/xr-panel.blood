@@ -222,9 +222,15 @@ fn Headset.hand_shape(h: Headset,k: u64,holding: bool) -> u32 {
 fn Headset.tools(mut h: Headset,mut w: bxr.World,view: u32,mini: f32,anchor: bxr.input.Pose,f: bxr.input.Frame) {
     if h.entities.len()<POOL { return }
     for e in h.entities { w.set_shown(e,false) }
+    // A photo lasts one frame. Hide the kit immediately and leave its springs
+    // where they were so the tray is back at full size on the next frame.
+    if h.hidden {
+        for e in h.kit.entities {w.set_shown(e,false)}
+        for i in 0..ITEMS {h.kit.spots[i].fresh=true}
+        return
+    }
     h.load_roller(mut w)
     h.kit.flush(mut w,clamp(f.dt,0.0,0.06))
-    if h.hidden { return }
     h.blinkers(mut w)
     h.curtain(mut w,clamp(f.dt,0.0,0.06))
     let panel=h.panel
@@ -294,4 +300,36 @@ fn Headset.write(h: Headset,mut out: [u32],view: u32,room: u32,selected: u32) {
     out[29]=uint(h.a.sub(h.b).length()*1000.0,1000000)
     out[30]=room
     out[31]=h.mapped
+}
+
+test "a single photo frame has no tray or selection marks and does not rebuild the room" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    assert g.begin(CAREER,0,7,0,0,99)==0
+    let words=[0.0f32;2048]
+    words[bxr.abi.IN_MODE]=bxr.abi.MODE_VR.to_f32()
+    words[bxr.abi.IN_DT]=0.0111
+    words[bxr.abi.IN_HEAD+1]=1.33
+    words[bxr.abi.IN_HEAD+6]=1.0
+    let f=bxr.input.Frame.decode(words)
+    g.selected=3
+    g.distances=true
+    for _ in 0..40u64 {g.prepare_xr(mut w,f);update(mut g,mut w,f)}
+    let draws=g.draw_id
+    assert g.drawing.guides.len()>=12
+    let n=0u64
+    for e in g.xr.kit.entities {if w.shown(e) {n+=1}}
+    assert n>10
+    let args=[15.0f32,1.0]
+    assert g.xr_action(mut w,mut args)==0
+    update(mut g,mut w,f)
+    for e in g.drawing.guides {assert !w.shown(e)}
+    for e in g.xr.kit.entities {assert !w.shown(e)}
+    args[1]=0.0
+    assert g.xr_action(mut w,mut args)==0
+    update(mut g,mut w,f)
+    let back=0u64
+    for e in g.xr.kit.entities {if w.shown(e) {back+=1}}
+    for e in g.drawing.guides {assert w.shown(e)}
+    assert back==n && g.draw_id==draws && g.selected==3
 }
