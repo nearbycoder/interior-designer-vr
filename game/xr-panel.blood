@@ -67,7 +67,8 @@ fn Headset.panel_input(mut h: Headset,mut w: bxr.World,f: bxr.input.Frame) {
             return
         }
         if !h.panel.visible || h.hold.hand!=NO_HAND || h.model_hand!=NO_HAND || h.shelf.hand<2 || h.tray.sun<2 { continue }
-        if h.panel.finger(a) is .Some(point) {
+        if h.panel.finger(a) is .Some(tip) {
+            let point=tip
             let deep=point.length
             point.length=0.0
             h.cursor[k]=point

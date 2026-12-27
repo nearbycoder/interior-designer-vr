@@ -91,8 +91,7 @@ if(process.argv.includes('--android')){
   const target=readdirSync(toolchains).find(d=>d.includes('linux')||d.includes('darwin'))
   const bin=join(toolchains,target,'bin'),clang=join(bin,'clang')
   const so=join(out,'libmaison.android.so')
-  run('blood',['build','game','--emit','cdylib','--target','android-arm64','-o',so],
-    {BLOOD_CC:join(root,'native/cc-android.sh'),BXR_NDK_CLANG:clang})
+  run('blood',['build','game','--emit','cdylib','--target','android-arm64','-o',so],{BLOOD_CC:clang})
   run(clang,[...warnings,'--target=aarch64-linux-android29','-Wl,-z,max-page-size=16384','-ldl','-o',join(out,'replay.android')])
   const elf=execFileSync(join(bin,'llvm-readelf'),['-h','--dyn-syms','--wide','-l',so],{encoding:'utf8'})
   assert.match(elf,/Machine:\s+AArch64/)

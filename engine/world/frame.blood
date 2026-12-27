@@ -183,10 +183,14 @@ priv fn cull(
 
 @inline(always) @overflow(wrap)
 priv fn cull_as(
-    planes: [f32; 24], other: [f32; 24], apart: bool,
+    eye: [f32; 24], second: [f32; 24], apart: bool,
     pos: [math.Vec3], reach: [f32], group: [u32], used: u64,
     mut seen: [u32], mut tally: [Tally],
 ) -> u64 {
+    // Copies, which nothing written below can change. The planes are then read once and not for every four spheres.
+    let planes: [f32; 24] = [0.0; 24]
+    let other: [f32; 24] = [0.0; 24]
+    for k in 0..24u64 { planes[k] = eye[k]; other[k] = second[k] }
     let n: u64 = 0
     let i: u64 = 0
     while i < used {
