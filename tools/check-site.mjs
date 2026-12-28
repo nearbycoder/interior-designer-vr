@@ -33,6 +33,8 @@ assert.ok([...graph.values()].some(script=>script.includes('maison.wasm?v='+file
 assert.ok(!html.includes('<!--symbols-->')&&html.includes('id="i-mark"'))
 for(const name of ['app.js','app.css','maison.wasm'])check(name,500)
 check('icon.svg',120)
+for(const {src} of JSON.parse(readFileSync('dist/manifest.webmanifest','utf8')).icons)check(src,1000)
+check('assets/icons/apple-touch-icon.png',1000)
 for(const name of ['prints','clients','clients-2'])check('assets/art/'+name+'.webp',5000)
 for(const p of properties){
   check('assets/rooms/'+p.id+'.webp',5000)

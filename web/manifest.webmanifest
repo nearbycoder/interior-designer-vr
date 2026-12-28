@@ -1,0 +1,29 @@
+{
+  "id": "/interior-designer-vr/",
+  "name": "Interior Designer VR",
+  "short_name": "Interior VR",
+  "description": "Meet clients, renovate their homes with your own hands and step inside your work.",
+  "start_url": "./#play",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2b201c",
+  "theme_color": "#2b201c",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
