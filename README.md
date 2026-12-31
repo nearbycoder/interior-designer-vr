@@ -34,7 +34,7 @@ The target devices are Meta Quest 3, Quest 3S and Android XR through their WebXR
 
 ## Build and run
 
-Use Blood 0.0.24, Clang and LLD 19 or later, Node 22 or later and npm. The optional installer checks pinned hashes on supported Linux and macOS hosts. If you already have Blood on your PATH you can skip it.
+Use Blood 0.0.28, Clang and LLD 19 or later, Node 22 or later and npm. The optional installer checks pinned hashes on supported Linux and macOS hosts. If you already have Blood on your PATH you can skip it.
 
 ```sh
 .github/install-blood.sh
